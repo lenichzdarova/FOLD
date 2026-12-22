@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Entities/FOLDEntity.h"
+#include "Navigation/FOLDGridPath.h"
+#include "Navigation/FOLDGridReservations.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FOLDNavigationSubsystem.generated.h"
 
@@ -25,6 +27,21 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category="Navigation")
 	TSubclassOf<UNavigationQueryFilter> Filter;
+
+	UPROPERTY(EditDefaultsOnly, Category="Navigation", meta=(ClampMin="1", ClampMax="1000"))
+	int32 ActionPointsPerStep = 1;
+};
+
+USTRUCT(BlueprintType)
+struct FALLOUTOLD_API FFOLDMovePlan
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category="Navigation")
+	TArray<FVector> Steps;
+
+	UPROPERTY(BlueprintReadOnly, Category="Navigation")
+	int32 ActionPoints = 0;
 };
 
 UCLASS(Config=Game, BlueprintType)
@@ -33,6 +50,9 @@ class FALLOUTOLD_API UFOLDNavigationSubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
 	UFUNCTION(BlueprintCallable, Category="Navigation", meta=(DeprecatedFunction,
 		DeprecationMessage="Use FOLDPlayModeSubsystem.SetMode"))
 	void SetCombatMode(bool bEnabled);
@@ -40,15 +60,32 @@ public:
 	UFUNCTION(BlueprintPure, Category="Navigation")
 	bool IsInCombat() const;
 
-	// The first point is the center of the starting cell. Never returns a partial route.
+	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Navigation")
+	bool PlanCombatMove(APawn* Agent, FVector Destination, FFOLDMovePlan& OutPlan) const;
+
+	// Compatibility with callers that only need the centers.
 	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Navigation")
 	bool FindCombatPath(APawn* Agent, FVector Destination, TArray<FVector>& OutPoints) const;
 
 	bool PrepareMove(AAIController& Controller, FAIMoveRequest& Request, float InteractionRange,
-		TArray<FVector>& OutSteps) const;
-	bool CanTakeStep(AAIController& Controller, const FVector& Destination) const;
+		FFOLDMovePlan& OutPlan) const;
+	FOLDGrid::EPathStatus AdvanceCombatPath(AAIController& Controller, const FAIMoveRequest& Request,
+		float InteractionRange, FOLDGrid::FPathSearch& Search, int32 Budget, FFOLDMovePlan& OutPlan) const;
+	bool ReserveRoute(UObject& Owner, const FFOLDMovePlan& Plan);
+	void ReleaseRoute(UObject& Owner) { Reservations.Release(Owner); }
+	bool CanTakeStep(AAIController& Controller, const FVector& Destination, const UObject& Owner) const;
+
+	float GetCellSize() const { return CellSize; }
+	uint32 GetReservationRevision() const { return Reservations.GetRevision(); }
+	int32 GetStepCost(const APawn& Agent) const;
+	bool BeginArea(APawn& Agent, int32 MaxSteps, FOLDGrid::FReachableArea& Area) const;
+	bool AdvanceArea(APawn& Agent, int32 Budget, FOLDGrid::FReachableArea& Area) const;
 
 private:
+	FOLDGrid::FReservations Reservations;
+	bool HasValidGrid() const;
+	void InvalidateRoutes();
+
 	UPROPERTY(Config)
 	float CellSize = 100.f;
 

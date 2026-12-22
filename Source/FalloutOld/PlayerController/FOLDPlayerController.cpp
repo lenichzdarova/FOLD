@@ -1,6 +1,7 @@
 #include "PlayerController/FOLDPlayerController.h"
 
 #include "EnhancedInputComponent.h"
+#include "PlayerController/FOLDNavigationPreview.h"
 #include "PlayerController/FOLDSelectionComponent.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
 #include "PlayerController/PlayerControllerConfig.h"
@@ -10,6 +11,7 @@
 
 AFOLDPlayerController::AFOLDPlayerController()
 {
+	CreateDefaultSubobject<UFOLDNavigationPreview>(TEXT("NavigationPreview"));
 	CreateDefaultSubobject<UFOLDSelectionComponent>(TEXT("Selection"));
 	CreateDefaultSubobject<UFOLDInteractionPresenter>(TEXT("InteractionPresenter"));
 }

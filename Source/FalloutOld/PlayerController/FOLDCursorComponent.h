@@ -14,6 +14,7 @@ public:
 	UFOLDCursorComponent();
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 	void Refresh();
+	const FFOLDInteractionOption* GetPrimaryOption() const { return Options.IsEmpty() ? nullptr : &Options[0]; }
 	const FFOLDInteractionQuery& GetFocus() const { return Focus; }
 
 	UFUNCTION(BlueprintPure, Category="Interaction")

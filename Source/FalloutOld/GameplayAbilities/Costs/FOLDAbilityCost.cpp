@@ -59,17 +59,22 @@ bool FFOLDCostPlan::CanAffordItems(const UFOLDCharacterInstance* Character, FGam
 	return true;
 }
 
+int32 FFOLDCostPlan::AvailableActionPoints(const UAbilitySystemComponent& ASC)
+{
+	const auto* Set = ASC.GetSet<UFOLDActionPointSet>();
+	if (!Set) return 0;
+	const float Base = ASC.GetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute());
+	const float Current = Set->GetCurrentPoints();
+	if (!FMath::IsFinite(Base) || !FMath::IsFinite(Current)) return 0;
+	return FMath::FloorToInt32(FMath::Clamp(static_cast<double>(FMath::Min(Current, Base)), 0., double(MAX_int32)));
+}
+
 bool FFOLDCostPlan::CanAfford(const UAbilitySystemComponent& ASC, FGameplayTagContainer* Failures) const
 {
-	if (ActionPoints > 0)
+	if (ActionPoints > 0 && ActionPoints > AvailableActionPoints(ASC))
 	{
-		const auto* Set = ASC.GetSet<UFOLDActionPointSet>();
-		if (!Set || Set->GetCurrentPoints() < ActionPoints ||
-			ASC.GetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute()) < ActionPoints)
-		{
-			if (Failures) Failures->AddTag(FOLDTags::CostAP);
-			return false;
-		}
+		if (Failures) Failures->AddTag(FOLDTags::CostAP);
+		return false;
 	}
 	return Items.IsEmpty() || CanAffordItems(CharacterForCost(ASC), Failures);
 }

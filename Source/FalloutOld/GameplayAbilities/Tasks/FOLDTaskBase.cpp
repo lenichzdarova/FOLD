@@ -14,10 +14,20 @@ void UFOLDTaskBase::Activate()
 	Following = Controller ? Controller->GetPathFollowingComponent() : nullptr;
 	Navigation = Pawn && Pawn->GetWorld() ? Pawn->GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>() : nullptr;
 	if (!Following.IsValid() || !Navigation.IsValid() ||
-		!Navigation->PrepareMove(*Controller, MoveRequest, InteractionRange, Steps))
+		!Navigation->PrepareMove(*Controller, MoveRequest, InteractionRange, Plan))
 	{
 		Finish(false);
 		return;
+	}
+
+	if (!Plan.Steps.IsEmpty())
+	{
+		bReserved = Navigation->ReserveRoute(*this, Plan);
+		if (!bReserved)
+		{
+			Finish(false);
+			return;
+		}
 	}
 
 	Listener = Following->OnRequestFinished.AddUObject(this, &UFOLDTaskBase::OnMoveComplete);
@@ -26,7 +36,7 @@ void UFOLDTaskBase::Activate()
 
 void UFOLDTaskBase::StartNextMove()
 {
-	const bool bGrid = !Steps.IsEmpty();
+	const bool bGrid = !Plan.Steps.IsEmpty();
 	while (!bFinished)
 	{
 		auto* Controller = MoveController.Get();
@@ -41,13 +51,13 @@ void UFOLDTaskBase::StartNextMove()
 		FAIMoveRequest Leg = MoveRequest;
 		if (bGrid)
 		{
-			if (!Steps.IsValidIndex(NextStep))
+			if (!Plan.Steps.IsValidIndex(NextStep))
 			{
 				Finish(true);
 				return;
 			}
-			const FVector Goal = Steps[NextStep++];
-			if (!Navigation->CanTakeStep(*Controller, Goal))
+			const FVector Goal = Plan.Steps[NextStep++];
+			if (!Navigation->CanTakeStep(*Controller, Goal, *this))
 			{
 				Finish(false);
 				return;
@@ -88,7 +98,7 @@ void UFOLDTaskBase::OnMoveComplete(FAIRequestID Request, const FPathFollowingRes
 {
 	if (bFinished || !RequestID.IsValid() || Request != RequestID) return;
 	RequestID = FAIRequestID::InvalidRequest;
-	if (Result.IsSuccess() && !Steps.IsEmpty()) StartNextMove();
+	if (Result.IsSuccess() && !Plan.Steps.IsEmpty()) StartNextMove();
 	else Finish(Result.IsSuccess());
 }
 
@@ -107,6 +117,11 @@ void UFOLDTaskBase::OnDestroy(bool bInOwnerFinished)
 {
 	bFinished = true;
 	OnFinished.Unbind();
+	if (bReserved && Navigation.IsValid())
+	{
+		Navigation->ReleaseRoute(*this);
+		bReserved = false;
+	}
 	if (UPathFollowingComponent* Path = Following.Get())
 	{
 		Path->OnRequestFinished.Remove(Listener);

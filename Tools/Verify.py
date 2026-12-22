@@ -18,6 +18,8 @@ EXPECTED_TESTS = {
     "FOLD.Character.Registry",
     "FOLD.Grid.ShortestPath",
     "FOLD.Grid.Floors",
+    "FOLD.Grid.ReachableArea",
+    "FOLD.Grid.Reservations",
     "FOLD.Navigation.BlueprintParents",
     "FOLD.PlayMode.Input",
     "FOLD.PlayMode.Transitions",

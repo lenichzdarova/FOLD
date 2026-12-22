@@ -12,6 +12,7 @@ class FALLOUTOLD_API AHUDBase : public AHUD
 	GENERATED_BODY()
 
 public:
+	virtual void DrawHUD() override;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	TSubclassOf<UWidgetCharacterSheet> CharacterSheet;

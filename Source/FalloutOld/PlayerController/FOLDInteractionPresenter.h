@@ -14,6 +14,7 @@ class FALLOUTOLD_API UFOLDInteractionPresenter : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	bool IsMenuOpen() const { return bMenuOpen; }
 	void PrimaryAction();
 	void OpenMenu();
 	void Cancel();

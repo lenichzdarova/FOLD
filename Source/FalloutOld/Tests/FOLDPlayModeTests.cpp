@@ -40,13 +40,22 @@ bool FFOLDPlayModeTransitions::RunTest(const FString& Parameters)
 		TestFalse(TEXT("Reject a recursive toggle"), Modes->ToggleCombatMode());
 	});
 
+	FFOLDMovePlan Route;
+	Route.Steps.Add(FVector(50, 50, 0));
+	auto* Owner = NewObject<UObject>();
+	auto* Other = NewObject<UObject>();
+	TestFalse(TEXT("No reservations during exploration"), Navigation->ReserveRoute(*Owner, Route));
 	TestTrue(TEXT("Initial exploration"), Modes->GetModeTag() == FOLDTags::ModeExploration);
 	TestFalse(TEXT("No-op"), Modes->SetMode(EFOLDPlayMode::Exploration));
 	TestFalse(TEXT("Reject invalid enum"), Modes->SetMode(static_cast<EFOLDPlayMode>(255)));
 	TestTrue(TEXT("Enter without an opponent"), Modes->ToggleCombatMode());
 	TestTrue(TEXT("Combat tag"), Modes->GetModeTag() == FOLDTags::ModeCombat);
+	TestTrue(TEXT("Combat route"), Navigation->ReserveRoute(*Owner, Route));
 	TestFalse(TEXT("Do not restart combat"), Modes->SetMode(EFOLDPlayMode::Combat));
+	TestFalse(TEXT("No-op preserves claims"), Navigation->ReserveRoute(*Other, Route));
+	const uint32 Revision = Navigation->GetReservationRevision();
 	TestTrue(TEXT("Leave combat"), Modes->ToggleCombatMode());
+	TestTrue(TEXT("Leaving invalidates routes"), Navigation->GetReservationRevision() != Revision);
 	TestTrue(TEXT("Return to exploration"), Modes->GetModeTag() == FOLDTags::ModeExploration);
 	TestFalse(TEXT("Commands resumed"), Modes->IsApplyingMode());
 	TestEqual(TEXT("Exactly two changes"), ApplyCount, 2);

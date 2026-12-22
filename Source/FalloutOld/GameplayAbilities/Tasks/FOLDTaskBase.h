@@ -5,10 +5,10 @@
 #include "Abilities/Tasks/AbilityTask.h"
 #include "AITypes.h"
 #include "Navigation/PathFollowingComponent.h"
+#include "Navigation/FOLDNavigationSubsystem.h"
 #include "FOLDTaskBase.generated.h"
 
 class AAIController;
-class UFOLDNavigationSubsystem;
 
 // One command owns one live path request, even when crossing several combat cells.
 UCLASS(Abstract)
@@ -35,7 +35,8 @@ private:
 	TWeakObjectPtr<UPathFollowingComponent> Following;
 	TWeakObjectPtr<AAIController> MoveController;
 	TWeakObjectPtr<UFOLDNavigationSubsystem> Navigation;
-	TArray<FVector> Steps;
+	FFOLDMovePlan Plan;
+	bool bReserved = false;
 	int32 NextStep = 0;
 	FDelegateHandle Listener;
 	FAIRequestID RequestID = FAIRequestID::InvalidRequest;

@@ -14,6 +14,7 @@ struct FALLOUTOLD_API FFOLDCostPlan
 	int64 ActionPoints = 0;
 	TMap<UFOLDItemDefinition*, int64> Items;
 
+	static int32 AvailableActionPoints(const UAbilitySystemComponent& ASC);
 	bool CanAfford(const UAbilitySystemComponent& ASC, FGameplayTagContainer* Failures) const;
 	bool CanAffordItems(const UFOLDCharacterInstance* Character, FGameplayTagContainer* Failures) const;
 	void Spend(UAbilitySystemComponent& ASC) const;

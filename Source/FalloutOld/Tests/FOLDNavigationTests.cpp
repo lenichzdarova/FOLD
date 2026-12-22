@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Navigation/FOLDGridPath.h"
+#include "Navigation/FOLDGridReservations.h"
 #include "Navigation/GridActor.h"
 #include "Navigation/NavTargetActor.h"
 
@@ -21,7 +22,7 @@ bool FFOLDGridPathTest::RunTest(const FString& Parameters)
 			&& !Blocked.Contains(Desired);
 	};
 	const auto IsGoal = [&](const FVector& Point) { return Point == Goal; };
-	const auto Estimate = [&](const FVector& Point) { return FVector::Dist(Point, Goal); };
+	const auto Estimate = [&](const FVector& Point) { return FOLDGrid::MinimumSteps(Point, Goal, 100.); };
 	TestTrue(TEXT("Diagonal route"), FOLDGrid::FindPath(Start, 100., 32, Step, IsGoal, Estimate, Path));
 	TestTrue(TEXT("Shortest route crosses center"), Path == TArray<FVector>{Start, FVector(150, 150, 0), Goal});
 	Blocked.Add(FVector(150, 50, 0));
@@ -64,6 +65,90 @@ bool FFOLDGridFloorsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Reach upper floor"), FOLDGrid::FindPath(Origin, 100., 8, Step, Done,
 		[](const FVector&) { return 0.; }, Path));
 	TestTrue(TEXT("Separate nodes at same XY"), Path == Ramp);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDGridAreaTest, "FOLD.Grid.ReachableArea",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDGridAreaTest::RunTest(const FString& Parameters)
+{
+	const FVector Start(-50, 50, 0);
+	const FVector Goal(150, 150, 0);
+	const FVector Wall(50, 50, 0);
+	const auto Step = [&](const FVector&, const FVector& Desired, FVector& Next)
+	{
+		Next = Desired;
+		return Next != Wall;
+	};
+	const auto IsGoal = [&](const FVector& Point) { return Point == Goal; };
+	const auto Estimate = [&](const FVector& Point) { return FOLDGrid::MinimumSteps(Point, Goal, 100.); };
+	FOLDGrid::FReachableArea Area;
+	Area.Begin(Start, 100., 0, 3, 100);
+	Area.Advance(1, Step);
+	TestFalse(TEXT("Yield between rings"), Area.IsComplete());
+	TestEqual(TEXT("One obstacle excludes two diagonals and one exit"), Area.GetCells().Num(), 6);
+	Area.Advance(100, Step);
+	TestTrue(TEXT("Finish within the radius"), Area.IsComplete());
+	bool bFound = false;
+	for (const auto& Cell : Area.GetCells())
+	{
+		TestTrue(TEXT("Never cross the wall or exceed the budget"), Cell.Point != Wall && Cell.Steps <= 3);
+		if (Cell.Point == Goal) bFound = Cell.Steps == 3;
+	}
+	TestTrue(TEXT("Reach by a three-step detour"), bFound);
+
+	FOLDGrid::FPathSearch Search;
+	TArray<FVector> Path;
+	TestTrue(TEXT("Hover path yields"), Search.Advance(Start, 100., 100, 1, Step, IsGoal, Estimate, Path)
+		== FOLDGrid::EPathStatus::Searching);
+	TestTrue(TEXT("No incomplete hover route"), Path.IsEmpty());
+	TestTrue(TEXT("Resume same path"), Search.Advance(Start, 100., 100, 100, Step, IsGoal, Estimate, Path)
+		== FOLDGrid::EPathStatus::Found);
+	TArray<FVector> Command;
+	TestTrue(TEXT("Full command"), FOLDGrid::FindPath(Start, 100., 100, Step, IsGoal, Estimate, Command));
+	TestTrue(TEXT("Same route and cost"), Path == Command && Path.Num() == 4);
+
+	Area.Begin(Start, 100., 1, 0, 100);
+	TestTrue(TEXT("No free move to a neighboring start"), Area.GetCells().IsEmpty());
+	Area.Begin(Start, 100., 0, 0, 100);
+	Area.Advance(1, Step);
+	TestEqual(TEXT("Free alignment only"), Area.GetCells().Num(), 1);
+	Area.Begin(Start, 100., 0, 4, 3);
+	Area.Advance(100, Step);
+	TestEqual(TEXT("Cell cap"), Area.GetCells().Num(), 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDGridReservationsTest, "FOLD.Grid.Reservations",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDGridReservationsTest::RunTest(const FString& Parameters)
+{
+	FOLDGrid::FReservations Claims;
+	UObject* First = NewObject<UObject>();
+	UObject* Second = NewObject<UObject>();
+	const FVector A(-50, 50, 0), B(50, 50, 0), C(150, 50, 0), Upper(50, 50, 300);
+	TestTrue(TEXT("Reserve entire first route"), Claims.TryClaim(*First, {A, B}));
+	const uint32 Revision = Claims.GetRevision();
+	TestTrue(TEXT("Route belongs to its command"), Claims.Owns(A, *First));
+	TestFalse(TEXT("Owner may traverse"), Claims.IsBlocked(B, First));
+	TestTrue(TEXT("Other request must detour"), Claims.IsBlocked(B, Second));
+	TestFalse(TEXT("Reject conflicts atomically"), Claims.TryClaim(*Second, {C, B}));
+	TestFalse(TEXT("No partial claims"), Claims.IsBlocked(C));
+	TestEqual(TEXT("No invalidation on rejection"), Claims.GetRevision(), Revision);
+	TestTrue(TEXT("A different floor remains usable"), Claims.TryClaim(*Second, {Upper}));
+	Claims.Release(*First);
+	TestFalse(TEXT("Cancellation frees first route"), Claims.IsBlocked(A) || Claims.IsBlocked(B));
+	TestTrue(TEXT("Claim on another floor survives"), Claims.IsBlocked(Upper));
+	TestTrue(TEXT("Can reuse after cancellation"), Claims.TryClaim(*Second, {B, C}));
+	Claims.Release(*First);
+	TestTrue(TEXT("Stale cleanup cannot release a replacement"), Claims.IsBlocked(B));
+	Claims.Release(*Second);
+	TestFalse(TEXT("No remaining claims"), Claims.IsBlocked(B) || Claims.IsBlocked(C) || Claims.IsBlocked(Upper));
+	TestTrue(TEXT("Reserve again before mode change"), Claims.TryClaim(*First, {A, B}));
+	Claims.Reset();
+	TestFalse(TEXT("Previous mode cannot continue walking"), Claims.Owns(A, *First) || Claims.IsBlocked(B));
 	return true;
 }
 

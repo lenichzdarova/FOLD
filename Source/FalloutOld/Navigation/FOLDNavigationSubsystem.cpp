@@ -16,6 +16,7 @@
 #include "Navigation/FOLDGridPath.h"
 #include "NavigationData.h"
 #include "NavigationSystem.h"
+#include "Subsystems/SubsystemCollection.h"
 
 namespace
 {
@@ -45,12 +46,16 @@ namespace
 		float Radius = 0.f;
 		float HalfHeight = 0.f;
 
-		explicit FFOLDAgentQuery(AAIController& InController)
+		const FOLDGrid::FReservations& Reservations;
+		const UObject* Owner;
+
+		FFOLDAgentQuery(AAIController& InController, const FOLDGrid::FReservations& InReservations,
+			const UObject* InOwner = nullptr)
 			: Controller(InController), Agent(*InController.GetPawn()), Settings(GetNavigationSettings(Agent)),
 			  System(FNavigationSystem::GetCurrent<UNavigationSystemV1>(Agent.GetWorld())),
 			  Data(System ? System->GetNavDataForProps(Agent.GetNavAgentPropertiesRef(), Agent.GetNavAgentLocation(), FVector::ZeroVector) : nullptr),
 			  Filter(Settings.Filter ? Settings.Filter : Controller.GetDefaultNavigationFilterClass()),
-			  Feet(Agent.GetNavAgentLocation())
+			  Feet(Agent.GetNavAgentLocation()), Reservations(InReservations), Owner(InOwner)
 		{
 			if (Data) QueryFilter = UNavigationQueryFilter::GetQueryFilter(*Data, &Controller, Filter);
 			Agent.GetSimpleCollisionCylinder(Radius, HalfHeight);
@@ -95,9 +100,61 @@ namespace
 			if (!Project(Desired, 1.f, Out) || FVector::DistSquared2D(Out, Desired) > 0.01) return false;
 			Out.X = Desired.X;
 			Out.Y = Desired.Y;
-			return ClearSegment(From, Out);
+			return !Reservations.IsBlocked(Out, Owner) && ClearSegment(From, Out);
+		}
+
+		int32 InitialSteps(double CellSize, const FVector& Start) const
+		{
+			// Alignment within the current cell is free. Escaping to a neighbor costs a step.
+			return FVector::DistSquared2D(FOLDGrid::Center(Feet, CellSize), Start) > 1. ? 1 : 0;
+		}
+
+		bool FindStart(double CellSize, FVector& Start) const
+		{
+			if (Feet.ContainsNaN()) return false;
+			// A free-roaming pawn can enter combat next to a wall with its cell center off mesh.
+			const FVector Center = FOLDGrid::Center(Feet, CellSize);
+			if (Step(Feet, Center, Start)) return true;
+			const FVector Directions[] = {FVector(1, 0, 0), FVector(0, 1, 0), FVector(-1, 0, 0), FVector(0, -1, 0)};
+			double BestDistance = TNumericLimits<double>::Max();
+			for (const FVector& Direction : Directions)
+			{
+				FVector Candidate;
+				if (!Step(Feet, Center + Direction * CellSize, Candidate)) continue;
+				const double Distance = FVector::DistSquared(Feet, Candidate);
+				if (Distance < BestDistance)
+				{
+					Start = Candidate;
+					BestDistance = Distance;
+				}
+			}
+			return BestDistance < TNumericLimits<double>::Max();
 		}
 	};
+}
+
+void UFOLDNavigationSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	if (auto* Modes = Collection.InitializeDependency<UFOLDPlayModeSubsystem>())
+	{
+		Modes->BeforeModeChange().AddUObject(this, &UFOLDNavigationSubsystem::InvalidateRoutes);
+	}
+}
+
+void UFOLDNavigationSubsystem::Deinitialize()
+{
+	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>())
+	{
+		Modes->BeforeModeChange().RemoveAll(this);
+	}
+	InvalidateRoutes();
+	Super::Deinitialize();
+}
+
+void UFOLDNavigationSubsystem::InvalidateRoutes()
+{
+	Reservations.Reset();
 }
 
 void UFOLDNavigationSubsystem::SetCombatMode(bool bEnabled)
@@ -114,72 +171,124 @@ bool UFOLDNavigationSubsystem::IsInCombat() const
 	return Modes && Modes->IsInCombat();
 }
 
+bool UFOLDNavigationSubsystem::HasValidGrid() const
+{
+	return FMath::IsFinite(CellSize) && CellSize >= 10.f && MaxExpandedCells > 0;
+}
+
+int32 UFOLDNavigationSubsystem::GetStepCost(const APawn& Agent) const
+{
+	return FMath::Clamp(GetNavigationSettings(Agent).ActionPointsPerStep, 1, 1000);
+}
+
 bool UFOLDNavigationSubsystem::FindCombatPath(APawn* Agent, FVector Destination, TArray<FVector>& OutPoints) const
 {
-	OutPoints.Reset();
+	FFOLDMovePlan Plan;
+	const bool bFound = PlanCombatMove(Agent, Destination, Plan);
+	OutPoints = MoveTemp(Plan.Steps);
+	return bFound;
+}
+
+bool UFOLDNavigationSubsystem::PlanCombatMove(APawn* Agent, FVector Destination, FFOLDMovePlan& OutPlan) const
+{
+	OutPlan = {};
 	auto* Controller = IsValid(Agent) ? Cast<AAIController>(Agent->GetController()) : nullptr;
 	if (!IsInCombat() || !Controller || Controller->GetPawn() != Agent) return false;
 	FAIMoveRequest Request(Destination);
-	return PrepareMove(*Controller, Request, 0.f, OutPoints);
+	return PrepareMove(*Controller, Request, 0.f, OutPlan);
+}
+
+bool UFOLDNavigationSubsystem::BeginArea(APawn& Agent, int32 MaxSteps, FOLDGrid::FReachableArea& Area) const
+{
+	auto* Controller = Cast<AAIController>(Agent.GetController());
+	if (!Controller || Controller->GetPawn() != &Agent || Agent.GetWorld() != GetWorld()
+		|| !IsInCombat() || !HasValidGrid()) return false;
+	const FFOLDAgentQuery Query(*Controller, Reservations);
+	FVector Start;
+	if (!Query.FindStart(CellSize, Start)) return false;
+	Area.Begin(Start, CellSize, Query.InitialSteps(CellSize, Start), MaxSteps, FMath::Min(MaxExpandedCells, 4096));
+	return true;
+}
+
+bool UFOLDNavigationSubsystem::AdvanceArea(APawn& Agent, int32 Budget, FOLDGrid::FReachableArea& Area) const
+{
+	auto* Controller = Cast<AAIController>(Agent.GetController());
+	if (!Controller || Controller->GetPawn() != &Agent || Agent.GetWorld() != GetWorld() || !IsInCombat()) return false;
+	const FFOLDAgentQuery Query(*Controller, Reservations);
+	Area.Advance(Budget, [&Query](const FVector& From, const FVector& Desired, FVector& Next)
+	{
+		return Query.Step(From, Desired, Next);
+	});
+	return true;
+}
+
+bool UFOLDNavigationSubsystem::ReserveRoute(UObject& Owner, const FFOLDMovePlan& Plan)
+{
+	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	return Modes && Modes->IsInCombat() && !Modes->IsApplyingMode() && Reservations.TryClaim(Owner, Plan.Steps);
 }
 
 bool UFOLDNavigationSubsystem::PrepareMove(AAIController& Controller, FAIMoveRequest& Request,
-	float InteractionRange, TArray<FVector>& OutSteps) const
+	float InteractionRange, FFOLDMovePlan& OutPlan) const
 {
-	OutSteps.Reset();
+	if (IsInCombat())
+	{
+		FOLDGrid::FPathSearch Search;
+		return AdvanceCombatPath(Controller, Request, InteractionRange, Search, MaxExpandedCells, OutPlan)
+			== FOLDGrid::EPathStatus::Found;
+	}
+
+	OutPlan = {};
 	if (!IsValid(Controller.GetPawn()) || Controller.GetWorld() != GetWorld() || !Request.IsValid()) return false;
 	const bool bApproach = Request.IsMoveToActorRequest();
 	AActor* Target = bApproach ? Request.GetGoalActor() : nullptr;
 	if (bApproach && (!IsValid(Target) || Target->GetWorld() != GetWorld()
 		|| !FMath::IsFinite(InteractionRange) || InteractionRange <= 0.f)) return false;
 
-	const FFOLDAgentQuery Query(Controller);
+	const FFOLDAgentQuery Query(Controller, Reservations);
 	if (!Query.Data || Query.Feet.ContainsNaN() || Request.GetDestination().ContainsNaN()) return false;
 	Request.SetNavigationFilter(Query.Filter);
 	Request.SetAllowPartialPath(false);
 	Request.SetUsePathfinding(true);
 	Request.SetCanStrafe(true);
 	Request.SetReachTestIncludesAgentRadius(false);
-	if (!IsInCombat())
+	if (bApproach)
 	{
-		if (bApproach)
-		{
-			// Keep the actor as a moving goal. The interaction validates reach on arrival.
-			Request.SetAcceptanceRadius(FMath::Max(1.f, InteractionRange * 0.6f));
-			return true;
-		}
-		FVector Projected;
-		if (!Query.Project(Request.GetGoalLocation(), Query.Settings.ClickRadius, Projected)) return false;
-		Request.SetGoalLocation(Projected);
-		Request.SetProjectGoalLocation(false);
-		Request.SetRequireNavigableEndLocation(true);
-		Request.SetAcceptanceRadius(1.f);
+		// Keep the actor as a moving goal. The interaction validates reach on arrival.
+		Request.SetAcceptanceRadius(FMath::Max(1.f, InteractionRange * 0.6f));
 		return true;
 	}
+	FVector Projected;
+	if (!Query.Project(Request.GetGoalLocation(), Query.Settings.ClickRadius, Projected)) return false;
+	Request.SetGoalLocation(Projected);
+	Request.SetProjectGoalLocation(false);
+	Request.SetRequireNavigableEndLocation(true);
+	Request.SetAcceptanceRadius(1.f);
+	return true;
+}
 
-	if (!FMath::IsFinite(CellSize) || CellSize < 10.f || MaxExpandedCells <= 0) return false;
-	// A free-roaming pawn can enter combat next to a wall with its cell center off mesh.
-	const FVector Center = FOLDGrid::Center(Query.Feet, CellSize);
-	FVector Start = FVector::ZeroVector;
-	if (!Query.Step(Query.Feet, Center, Start))
-	{
-		const FVector Directions[] = {FVector(1, 0, 0), FVector(0, 1, 0), FVector(-1, 0, 0), FVector(0, -1, 0)};
-		double BestDistance = TNumericLimits<double>::Max();
-		for (const FVector& Direction : Directions)
-		{
-			FVector Candidate;
-			if (!Query.Step(Query.Feet, Center + Direction * CellSize, Candidate)) continue;
-			const double Distance = FVector::DistSquared(Query.Feet, Candidate);
-			if (Distance < BestDistance)
-			{
-				Start = Candidate;
-				BestDistance = Distance;
-			}
-		}
-		if (BestDistance == TNumericLimits<double>::Max()) return false;
-	}
+FOLDGrid::EPathStatus UFOLDNavigationSubsystem::AdvanceCombatPath(AAIController& Controller,
+	const FAIMoveRequest& Request, float InteractionRange, FOLDGrid::FPathSearch& Search, int32 Budget,
+	FFOLDMovePlan& OutPlan) const
+{
+	using FOLDGrid::EPathStatus;
+	OutPlan = {};
+	if (!HasValidGrid() || !IsInCombat() || Controller.GetWorld() != GetWorld()
+		|| !IsValid(Controller.GetPawn()) || !Request.IsValid()) return EPathStatus::Failed;
+	const bool bApproach = Request.IsMoveToActorRequest();
+	AActor* Target = bApproach ? Request.GetGoalActor() : nullptr;
+	if (bApproach && (!IsValid(Target) || Target->GetWorld() != GetWorld()
+		|| !FMath::IsFinite(InteractionRange) || InteractionRange <= 0.f)) return EPathStatus::Failed;
+	const FFOLDAgentQuery Query(Controller, Reservations);
+	FVector Start;
+	if (!Query.FindStart(CellSize, Start)) return EPathStatus::Failed;
 	FVector Goal = FVector::ZeroVector;
-	if (!bApproach && !Query.Project(FOLDGrid::Center(Request.GetGoalLocation(), CellSize), 1.f, Goal)) return false;
+	if (!bApproach)
+	{
+		const FVector Desired = FOLDGrid::Center(Request.GetGoalLocation(), CellSize);
+		if (!Query.Project(Desired, 1.f, Goal) || FVector::DistSquared2D(Desired, Goal) > 0.01
+			|| Reservations.IsBlocked(Goal)) return EPathStatus::Failed;
+	}
 
 	const FVector AgentOffset = Query.Agent.GetActorLocation() - Query.Feet;
 	const FBox TargetBounds = bApproach ? Target->GetComponentsBoundingBox(false) : FBox(ForceInit);
@@ -194,18 +303,27 @@ bool UFOLDNavigationSubsystem::PrepareMove(AAIController& Controller, FAIMoveReq
 	};
 	const auto Estimate = [&](const FVector& Point) -> double
 	{
-		if (!bApproach) return FVector::Dist2D(Point, Goal);
+		if (!bApproach) return FOLDGrid::MinimumSteps(Point, Goal, CellSize);
 		if (!TargetBounds.IsValid) return 0.;
 		const FVector Origin = Point + AgentOffset;
-		return FMath::Max(0., FVector::Dist(Origin, TargetBounds.GetClosestPointTo(Origin)) - InteractionRange);
+		return FMath::Max(0., FOLDGrid::MinimumSteps(Origin, TargetBounds.GetClosestPointTo(Origin), CellSize)
+			- InteractionRange / CellSize);
 	};
-	return FOLDGrid::FindPath(Start, CellSize, FMath::Min(MaxExpandedCells, 4096), Step, IsGoal, Estimate, OutSteps);
+	const EPathStatus Status = Search.Advance(Start, CellSize, FMath::Min(MaxExpandedCells, 4096), Budget,
+		Step, IsGoal, Estimate, OutPlan.Steps);
+	if (Status == EPathStatus::Found)
+	{
+		OutPlan.ActionPoints = (OutPlan.Steps.Num() - 1 + Query.InitialSteps(CellSize, Start)) * GetStepCost(Query.Agent);
+	}
+	return Status;
 }
 
-bool UFOLDNavigationSubsystem::CanTakeStep(AAIController& Controller, const FVector& Destination) const
+bool UFOLDNavigationSubsystem::CanTakeStep(AAIController& Controller, const FVector& Destination,
+	const UObject& Owner) const
 {
 	if (!IsInCombat() || !IsValid(Controller.GetPawn()) || Controller.GetWorld() != GetWorld()) return false;
-	const FFOLDAgentQuery Query(Controller);
+	if (!Reservations.Owns(Destination, Owner)) return false;
+	const FFOLDAgentQuery Query(Controller, Reservations, &Owner);
 	FVector CurrentFloor;
 	if (!Query.Step(Query.Feet, Destination, CurrentFloor) || !Destination.Equals(CurrentFloor, 2.)) return false;
 
