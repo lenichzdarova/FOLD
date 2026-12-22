@@ -1,5 +1,3 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -9,15 +7,14 @@
 #include "Engine/DataAsset.h"
 #include "InputConfig.generated.h"
 
-/**
- * 
- */
 UCLASS(Blueprintable, BlueprintType)
 class FALLOUTOLD_API UInputConfig : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
 
-	public:
+public:
+	const UInputAction* FindToggleCombatAction() const;
+
 	UPROPERTY(EditAnywhere)
 	TObjectPtr<UInputMappingContext> InputMappingContext;
 	UPROPERTY(EditAnywhere)

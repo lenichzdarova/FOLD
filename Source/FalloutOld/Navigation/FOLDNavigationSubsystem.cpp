@@ -1,6 +1,7 @@
 #include "Navigation/FOLDNavigationSubsystem.h"
 
 #include "AIController.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 #include "AITypes.h"
 #include "Character/FOLDCharacterExtensionComponent.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -101,16 +102,23 @@ namespace
 
 void UFOLDNavigationSubsystem::SetCombatMode(bool bEnabled)
 {
-	if (bCombat == bEnabled) return;
-	bCombat = bEnabled;
-	OnModeChanged.Broadcast();
+	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>())
+	{
+		Modes->SetMode(bEnabled ? EFOLDPlayMode::Combat : EFOLDPlayMode::Exploration);
+	}
+}
+
+bool UFOLDNavigationSubsystem::IsInCombat() const
+{
+	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	return Modes && Modes->IsInCombat();
 }
 
 bool UFOLDNavigationSubsystem::FindCombatPath(APawn* Agent, FVector Destination, TArray<FVector>& OutPoints) const
 {
 	OutPoints.Reset();
 	auto* Controller = IsValid(Agent) ? Cast<AAIController>(Agent->GetController()) : nullptr;
-	if (!bCombat || !Controller || Controller->GetPawn() != Agent) return false;
+	if (!IsInCombat() || !Controller || Controller->GetPawn() != Agent) return false;
 	FAIMoveRequest Request(Destination);
 	return PrepareMove(*Controller, Request, 0.f, OutPoints);
 }
@@ -132,7 +140,7 @@ bool UFOLDNavigationSubsystem::PrepareMove(AAIController& Controller, FAIMoveReq
 	Request.SetUsePathfinding(true);
 	Request.SetCanStrafe(true);
 	Request.SetReachTestIncludesAgentRadius(false);
-	if (!bCombat)
+	if (!IsInCombat())
 	{
 		if (bApproach)
 		{
@@ -196,7 +204,7 @@ bool UFOLDNavigationSubsystem::PrepareMove(AAIController& Controller, FAIMoveReq
 
 bool UFOLDNavigationSubsystem::CanTakeStep(AAIController& Controller, const FVector& Destination) const
 {
-	if (!bCombat || !IsValid(Controller.GetPawn()) || Controller.GetWorld() != GetWorld()) return false;
+	if (!IsInCombat() || !IsValid(Controller.GetPawn()) || Controller.GetWorld() != GetWorld()) return false;
 	const FFOLDAgentQuery Query(Controller);
 	FVector CurrentFloor;
 	if (!Query.Step(Query.Feet, Destination, CurrentFloor) || !Destination.Equals(CurrentFloor, 2.)) return false;

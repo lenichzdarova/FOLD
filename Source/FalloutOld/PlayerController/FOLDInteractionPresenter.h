@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 #include "Mechanics/Interaction/FOLDInteraction.h"
 #include "FOLDInteractionPresenter.generated.h"
 
@@ -19,7 +20,13 @@ public:
 	void ShowNotice(const FText& Message);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
+protected:
+	virtual void BeginPlay() override;
+
 private:
+	UFUNCTION()
+	void HandleModeChanged(EFOLDPlayMode PreviousMode, EFOLDPlayMode NewMode);
+
 	bool SnapshotFocus();
 	void Select(int32 Index);
 	void SendCommand(const FFOLDInteractionOption* Choice);

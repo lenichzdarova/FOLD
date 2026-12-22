@@ -1,5 +1,7 @@
 #include "PlayerController/FOLDPlayerInputHandler.h"
 #include "Core/FOLDGameplayTags.h"
+#include "Core/FOLDPlayModeSubsystem.h"
+#include "Engine/World.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -15,11 +17,20 @@ void UFOLDPlayerInputHandler::BindInputEvents()
 	CameraMove = GetInputActionFromConfig(FOLDTags::InputCameraMove);
 	CameraRotate = GetInputActionFromConfig(FOLDTags::InputCameraRotate);
 
+	if (const auto* ToggleCombat = Config->FindToggleCombatAction())
+	{
+		InputComponent->BindAction(ToggleCombat, ETriggerEvent::Started, this, &UFOLDPlayerInputHandler::OnToggleCombat);
+	}
 	if (Action) InputComponent->BindAction(Action, ETriggerEvent::Started, this, &UFOLDPlayerInputHandler::OnCursorAction);
 	if (RequestContext) InputComponent->BindAction(RequestContext, ETriggerEvent::Started, this, &UFOLDPlayerInputHandler::OnCursorContext);
 	if (Cancel) InputComponent->BindAction(Cancel, ETriggerEvent::Started, this, &UFOLDPlayerInputHandler::OnCancel);
 	if (CameraMove) InputComponent->BindAction(CameraMove,ETriggerEvent::Triggered, this, &UFOLDPlayerInputHandler::OnCameraMove);
 	if (CameraRotate) InputComponent->BindAction(CameraRotate, ETriggerEvent::Triggered, this, &UFOLDPlayerInputHandler::OnCameraRotate);
+}
+
+void UFOLDPlayerInputHandler::OnToggleCombat()
+{
+	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()) Modes->ToggleCombatMode();
 }
 
 void UFOLDPlayerInputHandler::OnCursorAction(const FInputActionValue& InputValue)

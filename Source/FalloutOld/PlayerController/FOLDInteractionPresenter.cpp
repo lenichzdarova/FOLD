@@ -11,6 +11,26 @@
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 
+void UFOLDInteractionPresenter::BeginPlay()
+{
+	Super::BeginPlay();
+	const auto* PC = Cast<APlayerController>(GetOwner());
+	if (!PC || !PC->IsLocalController()) return;
+	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>())
+	{
+		Modes->OnModeChanged.AddUniqueDynamic(this, &UFOLDInteractionPresenter::HandleModeChanged);
+	}
+}
+
+void UFOLDInteractionPresenter::HandleModeChanged(EFOLDPlayMode PreviousMode, EFOLDPlayMode NewMode)
+{
+	Focus = {};
+	Options.Reset();
+	ShowNotice(NewMode == EFOLDPlayMode::Combat
+		? NSLOCTEXT("FOLD", "CombatMode", "Бой")
+		: NSLOCTEXT("FOLD", "ExplorationMode", "Исследование"));
+}
+
 bool UFOLDInteractionPresenter::SnapshotFocus()
 {
 	auto* Cursor = GetOwner()->FindComponentByClass<UFOLDCursorComponent>();
@@ -129,6 +149,10 @@ void UFOLDInteractionPresenter::ClosePopup()
 
 void UFOLDInteractionPresenter::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (auto* Modes = GetWorld() ? GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr)
+	{
+		Modes->OnModeChanged.RemoveDynamic(this, &UFOLDInteractionPresenter::HandleModeChanged);
+	}
 	ClosePopup();
 	Super::EndPlay(Reason);
 }

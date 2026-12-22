@@ -23,6 +23,7 @@ private:
 	UPROPERTY()
 	UInputAction* CameraRotate;
 
+	void OnToggleCombat();
 	void OnCursorAction(const FInputActionValue& InputValue);
 	void OnCursorContext(const FInputActionValue& InputValue);
 	void OnCancel(const FInputActionValue& InputValue);

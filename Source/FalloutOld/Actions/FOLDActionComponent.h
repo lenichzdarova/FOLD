@@ -68,6 +68,7 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	void HandleModeChanging();
 	void OnAbilityEnded(const FAbilityEndedData& Data);
 	void Complete(EFOLDActionResult Result);
 

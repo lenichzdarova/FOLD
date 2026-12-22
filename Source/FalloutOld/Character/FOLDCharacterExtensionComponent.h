@@ -31,6 +31,9 @@ public:
 	void Shutdown();
 
 private:
+	void UpdateModeTag(FGameplayTag NewTag);
+	FGameplayTag AppliedModeTag;
+
 	TWeakObjectPtr<UFOLDAbilitySystemComponent> AbilitySystem;
 	FFOLDGrantedAbilities Grants;
 	bool bActorStarted = false;

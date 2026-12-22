@@ -19,6 +19,8 @@ EXPECTED_TESTS = {
     "FOLD.Grid.ShortestPath",
     "FOLD.Grid.Floors",
     "FOLD.Navigation.BlueprintParents",
+    "FOLD.PlayMode.Input",
+    "FOLD.PlayMode.Transitions",
     "FOLD.Interaction.Availability",
     "FOLD.Interaction.ChoiceOrder",
 }

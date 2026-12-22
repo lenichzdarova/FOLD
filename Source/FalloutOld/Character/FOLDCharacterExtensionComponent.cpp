@@ -9,6 +9,8 @@
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityMove.h"
 #include "Components/GameFrameworkComponentManager.h"
 #include "Core/FOLDLog.h"
+#include "Core/FOLDPlayModeSubsystem.h"
+#include "Engine/World.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/GameInstance.h"
 
@@ -54,6 +56,11 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 		auto& ASC = *AbilitySystem.Get();
 		ASC.InitializeCharacter(*GetOwner());
 		Instance->Apply(ASC);
+		if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>())
+		{
+			Modes->ApplyModeTag().AddUObject(this, &UFOLDCharacterExtensionComponent::UpdateModeTag);
+			UpdateModeTag(Modes->GetModeTag());
+		}
 		if (auto* Health = GetOwner()->FindComponentByClass<UFOLDHealthComponent>()) Health->Bind(ASC);
 	}
 	if (DesiredState != FOLDTags::GameplayReady) return;
@@ -68,6 +75,20 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 	// Existing blueprints may grant the same specs during BeginPlay.
 	UFOLDAbilitySet::GrantUnique(ASC, UFOLDGameplayAbilityMove::StaticClass(), Grants);
 	UFOLDAbilitySet::GrantUnique(ASC, UFOLDGameplayAbilityInteract::StaticClass(), Grants);
+}
+
+void UFOLDCharacterExtensionComponent::UpdateModeTag(FGameplayTag NewTag)
+{
+	if (AppliedModeTag == NewTag) return;
+	// Tag change callbacks can tear down the avatar synchronously.
+	const FGameplayTag PreviousTag = AppliedModeTag;
+	AppliedModeTag = FGameplayTag();
+	if (PreviousTag.IsValid() && AbilitySystem.IsValid()) AbilitySystem->RemoveLooseGameplayTag(PreviousTag);
+	if (NewTag.IsValid() && AbilitySystem.IsValid())
+	{
+		AppliedModeTag = NewTag;
+		AbilitySystem->AddLooseGameplayTag(NewTag);
+	}
 }
 
 void UFOLDCharacterExtensionComponent::FinalizeStartup()
@@ -87,6 +108,11 @@ void UFOLDCharacterExtensionComponent::CaptureState()
 void UFOLDCharacterExtensionComponent::Shutdown()
 {
 	CaptureState();
+	if (auto* Modes = GetWorld() ? GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr)
+	{
+		Modes->ApplyModeTag().RemoveAll(this);
+	}
+	UpdateModeTag(FGameplayTag());
 	if (auto* ASC = AbilitySystem.Get()) Grants.Revoke(*ASC);
 	AbilitySystem.Reset();
 	Instance = nullptr;

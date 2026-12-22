@@ -1,0 +1,58 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "FOLDPlayModeSubsystem.generated.h"
+
+UENUM(BlueprintType)
+enum class EFOLDPlayMode : uint8
+{
+	Exploration,
+	Combat
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFOLDPlayModeChanged, EFOLDPlayMode, PreviousMode, EFOLDPlayMode, NewMode);
+
+// World-wide movement and interaction rules. Encounter participants and turns belong to combat.
+UCLASS(BlueprintType)
+class FALLOUTOLD_API UFOLDPlayModeSubsystem : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	UFUNCTION(BlueprintPure, Category="FOLD|Play Mode")
+	EFOLDPlayMode GetMode() const { return Mode; }
+
+	UFUNCTION(BlueprintPure, Category="FOLD|Play Mode")
+	bool IsInCombat() const { return Mode == EFOLDPlayMode::Combat; }
+
+	UFUNCTION(BlueprintPure, Category="FOLD|Play Mode")
+	FGameplayTag GetModeTag() const;
+
+	// Returns true only for a completed transition. Recursive changes are rejected.
+	UFUNCTION(BlueprintCallable, Category="FOLD|Play Mode")
+	bool SetMode(EFOLDPlayMode NewMode);
+
+	UFUNCTION(BlueprintCallable, Category="FOLD|Play Mode")
+	bool ToggleCombatMode();
+
+	// Published once existing commands have stopped and character tags are up to date.
+	UPROPERTY(BlueprintAssignable, Category="FOLD|Play Mode")
+	FFOLDPlayModeChanged OnModeChanged;
+
+	DECLARE_EVENT(UFOLDPlayModeSubsystem, FBeforeModeChange);
+	FBeforeModeChange& BeforeModeChange() { return BeforeChange; }
+
+	DECLARE_EVENT_OneParam(UFOLDPlayModeSubsystem, FApplyModeTag, FGameplayTag);
+	FApplyModeTag& ApplyModeTag() { return ApplyTag; }
+
+	bool IsApplyingMode() const { return Phase == EPhase::Applying; }
+
+private:
+	enum class EPhase : uint8 { Idle, Applying, Notifying };
+	EPhase Phase = EPhase::Idle;
+	EFOLDPlayMode Mode = EFOLDPlayMode::Exploration;
+	FBeforeModeChange BeforeChange;
+	FApplyModeTag ApplyTag;
+};

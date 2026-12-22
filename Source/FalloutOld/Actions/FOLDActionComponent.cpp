@@ -1,7 +1,7 @@
 #include "Actions/FOLDActionComponent.h"
 #include "GameFramework/Actor.h"
 #include "Engine/World.h"
-#include "Navigation/FOLDNavigationSubsystem.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityMove.h"
@@ -26,9 +26,9 @@ void UFOLDActionComponent::HandleChangeInitState(UGameFrameworkComponentManager*
 {
 	if (DesiredState != FOLDTags::GameplayReady) return;
 	bStopping = false;
-	if (auto* Navigation = GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>())
+	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>())
 	{
-		Navigation->OnModeChanged.AddUObject(this, &UFOLDActionComponent::CancelActive);
+		Modes->BeforeModeChange().AddUObject(this, &UFOLDActionComponent::HandleModeChanging);
 	}
 	AbilitySystem = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner(), true);
 	if (auto* ASC = AbilitySystem.Get())
@@ -47,6 +47,8 @@ FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
 	};
 	auto* ASC = AbilitySystem.Get();
 	if (!ASC || bStopping || !HasReachedInitState(FOLDTags::GameplayReady)) return Reject(EFOLDActionResult::NotReady);
+	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	if (Modes && Modes->IsApplyingMode()) return Reject(EFOLDActionResult::NotReady);
 	if (!Request.ActionTag.IsValid() || ASC->HasMatchingGameplayTag(FOLDTags::Dead))
 		return Reject(EFOLDActionResult::RequirementsNotMet);
 
@@ -146,6 +148,21 @@ void UFOLDActionComponent::Complete(EFOLDActionResult Result)
 	OnFinished.Broadcast(Finished.RequestID, Result);
 }
 
+void UFOLDActionComponent::HandleModeChanging()
+{
+	// A mode change may originate in a synchronous OnFinished listener during Submit.
+	++SubmissionSerial;
+	CancelActive();
+	// Existing Blueprints can also launch movement directly through a GAS event.
+	if (auto* ASC = AbilitySystem.Get())
+	{
+		FGameplayTagContainer MovementTags;
+		MovementTags.AddTag(FOLDTags::MoveToLocation);
+		MovementTags.AddTag(FOLDTags::Interact);
+		ASC->CancelAbilities(&MovementTags, nullptr, nullptr);
+	}
+}
+
 void UFOLDActionComponent::CancelActive()
 {
 	if (!ActiveHandle.IsValid()) return;
@@ -159,9 +176,9 @@ void UFOLDActionComponent::Shutdown()
 {
 	if (bStopping) return;
 	bStopping = true;
-	if (auto* Navigation = GetWorld() ? GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>() : nullptr)
+	if (auto* Modes = GetWorld() ? GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr)
 	{
-		Navigation->OnModeChanged.RemoveAll(this);
+		Modes->BeforeModeChange().RemoveAll(this);
 	}
 	CancelActive();
 	if (auto* ASC = AbilitySystem.Get()) ASC->OnAbilityEnded.Remove(EndListener);

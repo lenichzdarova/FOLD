@@ -33,18 +33,16 @@ class FALLOUTOLD_API UFOLDNavigationSubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 
 public:
-	UFUNCTION(BlueprintCallable, Category="Navigation")
+	UFUNCTION(BlueprintCallable, Category="Navigation", meta=(DeprecatedFunction,
+		DeprecationMessage="Use FOLDPlayModeSubsystem.SetMode"))
 	void SetCombatMode(bool bEnabled);
 
 	UFUNCTION(BlueprintPure, Category="Navigation")
-	bool IsInCombat() const { return bCombat; }
+	bool IsInCombat() const;
 
 	// The first point is the center of the starting cell. Never returns a partial route.
 	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Navigation")
 	bool FindCombatPath(APawn* Agent, FVector Destination, TArray<FVector>& OutPoints) const;
-
-	DECLARE_MULTICAST_DELEGATE(FModeChanged);
-	FModeChanged OnModeChanged;
 
 	bool PrepareMove(AAIController& Controller, FAIMoveRequest& Request, float InteractionRange,
 		TArray<FVector>& OutSteps) const;
@@ -56,6 +54,4 @@ private:
 
 	UPROPERTY(Config)
 	int32 MaxExpandedCells = 512;
-
-	bool bCombat = false;
 };
