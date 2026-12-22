@@ -48,7 +48,7 @@ void UFOLDTaskBase::Finish(bool bSuccess)
 	if (bNotify) Notify.ExecuteIfBound(bSuccess);
 }
 
-void UFOLDTaskBase::OnDestroy(bool bOwnerFinished)
+void UFOLDTaskBase::OnDestroy(bool bInOwnerFinished)
 {
 	bFinished = true;
 	OnFinished.Unbind();
@@ -60,5 +60,5 @@ void UFOLDTaskBase::OnDestroy(bool bOwnerFinished)
 			Path->AbortMove(*this, FPathFollowingResultFlags::ForcedScript, RequestID);
 		}
 	}
-	Super::OnDestroy(bOwnerFinished);
+	Super::OnDestroy(bInOwnerFinished);
 }

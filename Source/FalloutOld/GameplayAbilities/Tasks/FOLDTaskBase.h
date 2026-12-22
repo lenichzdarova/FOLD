@@ -20,7 +20,7 @@ public:
 	virtual void Activate() override;
 
 protected:
-	virtual void OnDestroy(bool bOwnerFinished) override;
+	virtual void OnDestroy(bool bInOwnerFinished) override;
 	FAIMoveRequest MoveRequest;
 
 private:
