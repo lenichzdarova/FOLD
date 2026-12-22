@@ -1,9 +1,10 @@
-﻿#pragma once
+#pragma once
 
-//Вспомогательный класс сериализации UObject
+#include "CoreMinimal.h"
+
 class Serializer
 {
 public:
-	static void SerializeObject(UObject*, TArray<uint8>&);
-	static void DeserializeObject(UObject* , const TArray<uint8>&);	
+	static bool SerializeObject(UObject* Object, TArray<uint8>& Storage);
+	static void DeserializeObject(UObject* Object, const TArray<uint8>& Storage);
 };

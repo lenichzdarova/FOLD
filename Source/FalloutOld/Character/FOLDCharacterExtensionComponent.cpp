@@ -5,8 +5,9 @@
 #include "Character/FOLDHealthComponent.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
-#include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
-#include "GameplayAbilities/Abilities/FOLDGameplayAbilityMove.h"
+#include "Core/Experience/FOLDExperienceDefinition.h"
+#include "Core/Experience/FOLDExperienceManagerComponent.h"
+#include "Core/FOLDGameData.h"
 #include "Components/GameFrameworkComponentManager.h"
 #include "Core/FOLDLog.h"
 #include "Core/FOLDPlayModeSubsystem.h"
@@ -72,9 +73,23 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 			if (Set) Set->Grant(ASC, Grants);
 		}
 	}
-	// Existing blueprints may grant the same specs during BeginPlay.
-	UFOLDAbilitySet::GrantUnique(ASC, UFOLDGameplayAbilityMove::StaticClass(), Grants);
-	UFOLDAbilitySet::GrantUnique(ASC, UFOLDGameplayAbilityInteract::StaticClass(), Grants);
+	// Character-specific grants take precedence over scenario and project defaults.
+	const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	if (const auto* Experience = Manager ? Manager->GetExperience() : nullptr)
+	{
+		for (const auto& Set : Experience->CharacterAbilitySets)
+		{
+			if (Set) Set->Grant(ASC, Grants);
+		}
+	}
+	const auto* Data = Manager ? Manager->GetGameData() : GetDefault<UFOLDGameData>();
+	if (Data)
+	{
+		for (const auto& Type : Data->DefaultCharacterAbilities)
+		{
+			UFOLDAbilitySet::GrantUnique(ASC, Type, Grants);
+		}
+	}
 }
 
 void UFOLDCharacterExtensionComponent::UpdateModeTag(FGameplayTag NewTag)

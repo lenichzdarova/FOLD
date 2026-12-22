@@ -10,7 +10,9 @@ class FALLOUTOLD_API UFOLDStatics : public UBlueprintFunctionLibrary
 {
 	GENERATED_BODY()
 
-	public:
+public:
+	static FName GetMapPackage(const UWorld& World);
+
 	UFUNCTION(BlueprintCallable)
 	static AActor* GetPlayerCharacter(UObject* WorldContext);
 	static UFOLDParty* GetPlayerParty(UObject* WorldContext);

@@ -1,10 +1,17 @@
 #include "Core/Misc/FOLDStatics.h"
 #include "Engine/World.h"
+#include "UObject/Package.h"
 
 #include "Core/FOLDActorRefSubsystem.h"
 #include "Core/FOLDGameplayTags.h"
-#include "Core/FOLDGameInstance.h"
+#include "Core/FOLDCampaignSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "Core/Misc/FOLDParty.h"
+
+FName UFOLDStatics::GetMapPackage(const UWorld& World)
+{
+	return FName(*UWorld::RemovePIEPrefix(World.GetOutermost()->GetName(), nullptr));
+}
 
 AActor* UFOLDStatics::GetPlayerCharacter(UObject* WorldContext)
 {
@@ -18,8 +25,8 @@ UFOLDParty* UFOLDStatics::GetPlayerParty(UObject* WorldContext)
 {
 	UWorld* World = GetWorldFromContext(WorldContext);
 	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
-	UFOLDGameInstance* FOLDGameInstance = Cast<UFOLDGameInstance>(GameInstance);
-	return FOLDGameInstance ? FOLDGameInstance->GetPlayerParty() : nullptr;
+	const auto* Campaign = GameInstance ? GameInstance->GetSubsystem<UFOLDCampaignSubsystem>() : nullptr;
+	return Campaign ? Campaign->GetPlayerParty() : nullptr;
 }
 
 UWorld* UFOLDStatics::GetWorldFromContext(const UObject* Context)

@@ -1,56 +1,103 @@
 #include "Core/FOLDGameMode.h"
-#include "Core/FOLDLog.h"
 
+#include "Core/Experience/FOLDExperienceDefinition.h"
+#include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDActorRefSubsystem.h"
-#include "Travel/LevelTransitionSubsystem.h"
-#include "Containers/UnrealString.h"
+#include "Core/FOLDAssetManager.h"
+#include "Core/FOLDCampaignSubsystem.h"
+#include "Core/FOLDGameState.h"
+#include "Core/FOLDLog.h"
+#include "Core/Misc/FOLDStatics.h"
 #include "Core/WorldPresetSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Travel/LevelTransitionSubsystem.h"
 #include "Travel/PlayerSpawnZone.h"
 
 AFOLDGameMode::AFOLDGameMode()
 {
 	bUseSeamlessTravel = true;
+	GameStateClass = AFOLDGameState::StaticClass();
 }
 
-void AFOLDGameMode::InitGame(const FString &MapName, const FString &Options, FString &ErrorMessage)
+void AFOLDGameMode::InitGameState()
 {
-	Super::InitGame(MapName, Options, ErrorMessage);
-	ConfigureLevelAfterLoad();
-}
-
-void AFOLDGameMode::ConfigureLevelAfterLoad()
-{
-	auto *PresetSubsystem = GetGameInstance()->GetSubsystem<UWorldPresetSubsystem>();
-	if (!PresetSubsystem) return;
-	PresetSubsystem->InitializeWorld(GetWorld());
-	HandlePlayerPartySpawn();
-}
-
-void AFOLDGameMode::HandlePlayerPartySpawn()
-{
-	const FGameplayTag SpawnZoneTag = GetPlayerSpawnTag();
-
-	if (SpawnZoneTag.IsValid())
+	Super::InitGameState();
+	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	const auto* Assets = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());
+	if (!Manager || !Assets)
 	{
-		UWorld* World = GetWorld();
-
-		UFOLDActorRefSubsystem* RefSubsystem = World->GetSubsystem<UFOLDActorRefSubsystem>();
-		AActor* Actor = RefSubsystem ? RefSubsystem->GetActorByTag(SpawnZoneTag) : nullptr;
-		APlayerSpawnZone* SpawnZone = Cast<APlayerSpawnZone>(Actor);
-		if (!IsValid(SpawnZone))
+		UE_LOG(LogFOLDWorld, Error, TEXT("FOLD requires AFOLDGameState and UFOLDAssetManager"));
+		return;
+	}
+	// InitGameState is also called on level reset. Never restore an active world twice.
+	if (Manager->GetState() != EFOLDExperienceState::Unloaded) return;
+	const FName MapPackage = UFOLDStatics::GetMapPackage(*GetWorld());
+	if (!Manager->Prepare(*Assets, MapPackage, OptionsString,
+		[this](const UFOLDExperienceDefinition& Definition, FString& Error)
 		{
-			UE_LOG(LogFOLDWorld, Error, TEXT("Missing player spawn zone %s in %s"), *SpawnZoneTag.ToString(), *World->GetName());
-			return;
-		}
-		SpawnZone->MovePlayerActorsToSpawnZone();
+			return ConfigureWorld(Definition, Error);
+		}))
+	{
+		UE_LOG(LogFOLDWorld, Error, TEXT("Cannot prepare %s: %s"), *MapPackage.ToString(), *Manager->GetFailureReason());
 	}
 }
 
-FGameplayTag AFOLDGameMode::GetPlayerSpawnTag() const
+bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, FString& OutError)
 {
-	auto GameInstance = GetGameInstance();
-	auto LevelTransitionSubsystem = GameInstance->GetSubsystem<ULevelTransitionSubsystem>();
-	return LevelTransitionSubsystem ? LevelTransitionSubsystem->GetSpawnTag() : FGameplayTag();
+	UWorld* World = GetWorld();
+	UGameInstance* Instance = GetGameInstance();
+	auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>();
+	if (!Instance || !Modes)
+	{
+		OutError = TEXT("Missing game instance or play mode subsystem");
+		return false;
+	}
+	if (Modes->GetMode() != Experience.InitialMode && !Modes->SetMode(Experience.InitialMode))
+	{
+		OutError = TEXT("Cannot set the initial play mode");
+		return false;
+	}
+
+	auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>();
+	const FGameplayTag SpawnTag = Travel ? Travel->ConsumeSpawnTag(*World) : FGameplayTag();
+	if (!Experience.bUseCampaign) return true;
+
+	auto* Campaign = Instance->GetSubsystem<UFOLDCampaignSubsystem>();
+	auto* Presets = Instance->GetSubsystem<UWorldPresetSubsystem>();
+	if (!Campaign || !Presets)
+	{
+		OutError = TEXT("Missing campaign or world preset subsystem");
+		return false;
+	}
+	Campaign->EnsureStarted();
+	if (!Presets->InitializeWorld(World))
+	{
+		OutError = TEXT("Could not restore the world snapshot");
+		return false;
+	}
+	if (SpawnTag.IsValid())
+	{
+		auto* Registry = World->GetSubsystem<UFOLDActorRefSubsystem>();
+		auto* Zone = Registry ? Cast<APlayerSpawnZone>(Registry->GetActorByTag(SpawnTag)) : nullptr;
+		if (IsValid(Zone)) Zone->MovePlayerActorsToSpawnZone();
+		else UE_LOG(LogFOLDWorld, Warning, TEXT("Spawn zone %s missing in %s, keeping the restored position"),
+			*SpawnTag.ToString(), *World->GetName());
+	}
+	return true;
+}
+
+void AFOLDGameMode::StartPlay()
+{
+	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	if (bStartingPlay || !Manager || Manager->GetState() != EFOLDExperienceState::Prepared) return;
+
+	TGuardValue<bool> Guard(bStartingPlay, true);
+	Super::StartPlay();
+	// BeginPlay can initiate travel. Only announce the same, still active world.
+	if (IsValid(Manager) && GetWorld() && GetWorld()->HasBegunPlay()
+		&& Manager == UFOLDExperienceManagerComponent::Find(GetWorld()))
+	{
+		Manager->CompleteStartup();
+	}
 }

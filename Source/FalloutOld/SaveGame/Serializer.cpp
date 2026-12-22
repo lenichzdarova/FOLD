@@ -1,12 +1,13 @@
 #include "SaveGame/Serializer.h"
 #include "Serialization/ObjectAndNameAsStringProxyArchive.h"
 
-void Serializer::SerializeObject(UObject* Object, TArray<uint8>& Storage)
+bool Serializer::SerializeObject(UObject* Object, TArray<uint8>& Storage)
 {
 	FMemoryWriter Writer(Storage, true);
 	FObjectAndNameAsStringProxyArchive Ar(Writer, false);
 	Ar.ArIsSaveGame = true;
 	Object->Serialize(Ar);
+	return !Ar.IsError() && !Writer.IsError();
 }
 
 void Serializer::DeserializeObject(UObject* Object, const TArray<uint8>& Storage)

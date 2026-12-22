@@ -1,7 +1,6 @@
 #include "Core/FOLDGameInstance.h"
 #include "Components/GameFrameworkComponentManager.h"
 #include "Core/FOLDGameplayTags.h"
-#include "Core/Misc/FOLDParty.h"
 
 void UFOLDGameInstance::Init()
 {
@@ -15,5 +14,4 @@ void UFOLDGameInstance::Init()
 			Previous = State;
 		}
 	}
-	PlayerParty = NewObject<UFOLDParty>(this);
 }

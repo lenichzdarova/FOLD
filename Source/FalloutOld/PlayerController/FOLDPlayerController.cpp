@@ -1,6 +1,8 @@
 #include "PlayerController/FOLDPlayerController.h"
 
 #include "EnhancedInputComponent.h"
+#include "Core/Experience/FOLDExperienceDefinition.h"
+#include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "PlayerController/FOLDNavigationPreview.h"
 #include "PlayerController/FOLDSelectionComponent.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
@@ -18,7 +20,14 @@ AFOLDPlayerController::AFOLDPlayerController()
 
 void AFOLDPlayerController::Initialize(UPlayerControllerConfig* InConfig)
 {
-	if (IsValid(PlayerView) || !IsValid(InConfig) || !InConfig->InputHandlerClass || !InConfig->CursorContextClass) return;
+	if (!IsLocalController() || IsValid(PlayerView)) return;
+	if (const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld()))
+	{
+		const auto* Experience = Manager->GetExperience();
+		if (!Experience || !Experience->bEnablePlayerControls) return;
+		if (Experience->ControllerConfig) InConfig = Experience->ControllerConfig.Get();
+	}
+	if (!IsValid(InConfig) || !InConfig->InputHandlerClass || !InConfig->CursorContextClass) return;
 	auto* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
 	if (!EnhancedInput) return;
 

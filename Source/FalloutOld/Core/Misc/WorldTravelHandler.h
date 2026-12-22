@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Core/FOLDGameInstance.h"
 #include "UObject/NoExportTypes.h"
 #include "WorldTravelHandler.generated.h"
 

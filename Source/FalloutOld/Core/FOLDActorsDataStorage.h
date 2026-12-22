@@ -13,8 +13,8 @@ class FALLOUTOLD_API UFOLDActorsDataStorage : public UGameInstanceSubsystem
 	UPROPERTY()
 	TMap<FGuid, FFOLDGameplayActorData> ActorsSerializedData;
 
-	public:
-	void StoreActor(AActor* InActor);
+public:
+	bool StoreActors(const TMap<FGuid, TWeakObjectPtr<AActor>>& Actors);
 	AActor* RestoreActor(AActor* InActor);
 	AActor* SpawnActorAndRestore(FGuid ID);
 	bool ContainsActorData(FGuid ID) const;

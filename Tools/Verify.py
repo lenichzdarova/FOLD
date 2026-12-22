@@ -16,6 +16,10 @@ EXPECTED_TESTS = {
     "FOLD.Abilities.TagRelationships",
     "FOLD.Character.PartyIdentity",
     "FOLD.Character.Registry",
+    "FOLD.Campaign.Lifetime",
+    "FOLD.Experience.Defaults",
+    "FOLD.Experience.Selection",
+    "FOLD.Experience.Startup",
     "FOLD.Grid.ShortestPath",
     "FOLD.Grid.Floors",
     "FOLD.Grid.ReachableArea",
@@ -23,6 +27,7 @@ EXPECTED_TESTS = {
     "FOLD.Navigation.BlueprintParents",
     "FOLD.PlayMode.Input",
     "FOLD.PlayMode.Transitions",
+    "FOLD.Travel.Snapshot",
     "FOLD.Interaction.Availability",
     "FOLD.Interaction.ChoiceOrder",
 }

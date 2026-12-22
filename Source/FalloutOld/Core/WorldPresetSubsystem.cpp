@@ -2,36 +2,22 @@
 #include "Core/FOLDLog.h"
 
 #include "EngineUtils.h"
+#include "Engine/World.h"
 #include "Engine/GameInstance.h"
 #include "Core/FOLDActorsDataStorage.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Core/Misc/FOLDParty.h"
 
-void UWorldPresetSubsystem::InitializeWorld(UWorld* World)
+bool UWorldPresetSubsystem::InitializeWorld(UWorld* World)
 {
-	if (!World) return;
-	if (const FWorldPreset* Preset = Presets.Find(World->GetName()))
-	{
-		ApplyPresetToWorld(World, *Preset);
-	}
-	else
-	{
-		RestoreWorld(World, nullptr);
-	}
-}
+	if (!World || World->GetGameInstance() != GetGameInstance()) return false;
+	auto* Storage = GetGameInstance()->GetSubsystem<UFOLDActorsDataStorage>();
+	if (!Storage) return false;
 
-void UWorldPresetSubsystem::ApplyPresetToWorld(UWorld* World, const FWorldPreset& Preset) const
-{
-	RestoreWorld(World, &Preset);
-}
-
-void UWorldPresetSubsystem::RestoreWorld(UWorld* World, const FWorldPreset* Preset) const
-{
-	if (!World || !World->GetGameInstance()) return;
-	auto* Storage = World->GetGameInstance()->GetSubsystem<UFOLDActorsDataStorage>();
-	if (!Storage) return;
-
+	const FWorldPreset* Preset = Presets.Find(UFOLDStatics::GetMapPackage(*World));
+	const bool bRestoringLocation = Preset != nullptr;
+	bool bRestored = true;
 	TSet<FGuid> Pending = GlobalID;
 	if (Preset) Pending.Append(Preset->GameplayActorsID);
 
@@ -59,7 +45,7 @@ void UWorldPresetSubsystem::RestoreWorld(UWorld* World, const FWorldPreset* Pres
 				UE_LOG(LogFOLDWorld, Warning, TEXT("Cannot restore %s, keeping map defaults"), *ID.ToString());
 			}
 		}
-		else if (Preset)
+		else if (bRestoringLocation)
 		{
 			Actor->Destroy();
 			continue;
@@ -76,35 +62,40 @@ void UWorldPresetSubsystem::RestoreWorld(UWorld* World, const FWorldPreset* Pres
 		}
 		else
 		{
+			bRestored = false;
 			UE_LOG(LogFOLDWorld, Error, TEXT("Failed to restore %s in %s"), *ID.ToString(), *World->GetName());
 		}
 	}
+	return bRestored;
 }
 
-void UWorldPresetSubsystem::MakePresetFromWorld(UWorld* World, bool bWritePlayerPartyToPreset)
+bool UWorldPresetSubsystem::MakePresetFromWorld(UWorld* World, bool bWritePlayerPartyToPreset)
 {
-	if (!World || !World->GetGameInstance()) return;
-	auto* Storage = World->GetGameInstance()->GetSubsystem<UFOLDActorsDataStorage>();
-	UFOLDParty* Party = UFOLDStatics::GetPlayerParty(World);
-	if (!Storage || (!Party && !bWritePlayerPartyToPreset)) return;
+	if (bCapturing || !World || World->GetGameInstance() != GetGameInstance()) return false;
+	TGuardValue<bool> Guard(bCapturing, true);
+	auto* Storage = GetGameInstance()->GetSubsystem<UFOLDActorsDataStorage>();
+	const UFOLDParty* Party = UFOLDStatics::GetPlayerParty(World);
+	if (!Storage || (!Party && !bWritePlayerPartyToPreset)) return false;
 
 	FWorldPreset Preset;
 	TSet<FGuid> Travellers;
+	TMap<FGuid, TWeakObjectPtr<AActor>> Actors;
 	for (FActorIterator It(World); It; ++It)
 	{
-		if (const auto* Identity = It->FindComponentByClass<UFOLDIdentityComponent>())
+		const auto* Identity = It->FindComponentByClass<UFOLDIdentityComponent>();
+		if (!Identity) continue;
+		const FGuid ID = Identity->GetID();
+		if (!ID.IsValid() || Actors.Contains(ID))
 		{
-			Storage->StoreActor(*It);
-			if (!bWritePlayerPartyToPreset && Party->ContainsMember(Identity->GetID()))
-			{
-				Travellers.Add(Identity->GetID());
-			}
-			else
-			{
-				Preset.GameplayActorsID.Add(Identity->GetID());
-			}
+			UE_LOG(LogFOLDWorld, Error, TEXT("Invalid or duplicate identity %s on %s"), *ID.ToString(), *It->GetName());
+			return false;
 		}
+		Actors.Add(ID, *It);
+		if (!bWritePlayerPartyToPreset && Party->ContainsMember(ID)) Travellers.Add(ID);
+		else Preset.GameplayActorsID.Add(ID);
 	}
+	if (!Storage->StoreActors(Actors)) return false;
 	GlobalID = MoveTemp(Travellers);
-	Presets.Add(World->GetName(), MoveTemp(Preset));
+	Presets.Add(UFOLDStatics::GetMapPackage(*World), MoveTemp(Preset));
+	return true;
 }

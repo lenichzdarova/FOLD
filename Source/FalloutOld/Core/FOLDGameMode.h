@@ -1,9 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameplayTagContainer.h"
 #include "GameFramework/GameModeBase.h"
 #include "FOLDGameMode.generated.h"
+
+class UFOLDExperienceDefinition;
 
 UCLASS(Abstract)
 class FALLOUTOLD_API AFOLDGameMode : public AGameModeBase
@@ -13,8 +14,10 @@ class FALLOUTOLD_API AFOLDGameMode : public AGameModeBase
 public:
 	AFOLDGameMode();
 
-	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
-	void ConfigureLevelAfterLoad();
-	void HandlePlayerPartySpawn();
-	FGameplayTag GetPlayerSpawnTag() const;
+	virtual void InitGameState() override;
+	virtual void StartPlay() override;
+
+private:
+	bool ConfigureWorld(const UFOLDExperienceDefinition& Experience, FString& OutError);
+	bool bStartingPlay = false;
 };

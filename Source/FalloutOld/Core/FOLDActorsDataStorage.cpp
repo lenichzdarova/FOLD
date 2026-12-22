@@ -8,26 +8,37 @@
 #include "SaveGame/Serializer.h"
 #include "Engine/World.h"
 
-void UFOLDActorsDataStorage::StoreActor(AActor* Actor)
+bool UFOLDActorsDataStorage::StoreActors(const TMap<FGuid, TWeakObjectPtr<AActor>>& Actors)
 {
-	const UFOLDIdentityComponent* Identity = IsValid(Actor) ? Actor->FindComponentByClass<UFOLDIdentityComponent>() : nullptr;
-	if (!Identity || !Identity->GetID().IsValid()) return;
-
-	if (auto* Character = Cast<AFOLDCharacter>(Actor)) Character->CharacterExtension->CaptureState();
-	FFOLDGameplayActorData Data;
-	Data.Transform = Actor->GetActorTransform();
-	Data.ActorSubtype = Actor->GetClass();
-	Serializer::SerializeObject(Actor, Data.SerializedData);
-	for (UActorComponent* Component : Actor->GetComponents())
+	TMap<FGuid, FFOLDGameplayActorData> Staged;
+	Staged.Reserve(Actors.Num());
+	for (const auto& Entry : Actors)
 	{
-		if (!IsValid(Component)) continue;
-		auto& Record = Data.Components.AddDefaulted_GetRef();
-		Record.ComponentSubtype = Component->GetClass();
-		Record.ComponentName = Component->GetFName();
-		Record.bRuntimeComponent = Component->CreationMethod == EComponentCreationMethod::Instance;
-		Serializer::SerializeObject(Component, Record.SerializedData);
+		AActor* Actor = Entry.Value.Get();
+		const auto* Identity = Actor ? Actor->FindComponentByClass<UFOLDIdentityComponent>() : nullptr;
+		if (!Identity || !Entry.Key.IsValid() || Identity->GetID() != Entry.Key) return false;
+
+		if (auto* Character = Cast<AFOLDCharacter>(Actor)) Character->CharacterExtension->CaptureState();
+		auto& Data = Staged.Add(Entry.Key);
+		Data.Transform = Actor->GetActorTransform();
+		Data.ControlRotator = FRotator::ZeroRotator;
+		Data.ActorSubtype = Actor->GetClass();
+		if (!Serializer::SerializeObject(Actor, Data.SerializedData) || !IsValid(Actor)) return false;
+		// Component serialization can remove other components.
+		TInlineComponentArray<UActorComponent*> Components(Actor);
+		for (UActorComponent* Component : Components)
+		{
+			if (!IsValid(Component)) return false;
+			auto& Record = Data.Components.AddDefaulted_GetRef();
+			Record.ComponentSubtype = Component->GetClass();
+			Record.ComponentName = Component->GetFName();
+			Record.bRuntimeComponent = Component->CreationMethod == EComponentCreationMethod::Instance;
+			if (!Serializer::SerializeObject(Component, Record.SerializedData)) return false;
+		}
 	}
-	ActorsSerializedData.Add(Identity->GetID(), MoveTemp(Data));
+	// Keep the previous snapshot intact if any actor or component failed.
+	ActorsSerializedData.Append(MoveTemp(Staged));
+	return true;
 }
 
 AActor* UFOLDActorsDataStorage::RestoreActor(AActor* Actor)

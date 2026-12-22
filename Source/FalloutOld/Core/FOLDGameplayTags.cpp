@@ -20,6 +20,7 @@ namespace FOLDTags
 	UE_DEFINE_GAMEPLAY_TAG(Damage, "Data.Damage");
 	UE_DEFINE_GAMEPLAY_TAG(Healing, "Data.Healing");
 
+	UE_DEFINE_GAMEPLAY_TAG(ExperienceReady, "Message.Experience.Ready");
 	UE_DEFINE_GAMEPLAY_TAG(ModeExploration, "State.Mode.Exploration");
 	UE_DEFINE_GAMEPLAY_TAG(ModeCombat, "State.Mode.Combat");
 	UE_DEFINE_GAMEPLAY_TAG(InputToggleCombat, "Input.ToggleCombat");
