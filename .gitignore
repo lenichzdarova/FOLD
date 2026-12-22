@@ -66,3 +66,6 @@ Build/Developer/
 Plugins/Developer/
 
 .svn/
+
+# Local Unreal Engine overrides (EOS and Android File Server credentials)
+/Config/UserEngine.ini
