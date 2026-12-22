@@ -2,39 +2,94 @@
 
 #include "AIController.h"
 #include "GameFramework/Pawn.h"
+#include "Engine/World.h"
+#include "Navigation/FOLDNavigationSubsystem.h"
 
 void UFOLDTaskBase::Activate()
 {
 	Super::Activate();
 	APawn* Pawn = Ability ? Cast<APawn>(Ability->GetAvatarActorFromActorInfo()) : nullptr;
 	AAIController* Controller = Pawn ? Cast<AAIController>(Pawn->GetController()) : nullptr;
+	MoveController = Controller;
 	Following = Controller ? Controller->GetPathFollowingComponent() : nullptr;
-	if (!Following.IsValid() || !MoveRequest.IsValid()
-		|| (MoveRequest.IsMoveToActorRequest() && !IsValid(MoveRequest.GetGoalActor())))
+	Navigation = Pawn && Pawn->GetWorld() ? Pawn->GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>() : nullptr;
+	if (!Following.IsValid() || !Navigation.IsValid() ||
+		!Navigation->PrepareMove(*Controller, MoveRequest, InteractionRange, Steps))
 	{
 		Finish(false);
 		return;
 	}
 
-	MoveRequest.SetAllowPartialPath(false);
-	MoveRequest.SetUsePathfinding(true);
-	MoveRequest.SetCanStrafe(true);
-	const FPathFollowingRequestResult Result = Controller->MoveTo(MoveRequest);
-	if (Result.Code != EPathFollowingRequestResult::RequestSuccessful)
-	{
-		Finish(Result.Code == EPathFollowingRequestResult::AlreadyAtGoal);
-		return;
-	}
-
-	RequestID = Result.MoveId;
 	Listener = Following->OnRequestFinished.AddUObject(this, &UFOLDTaskBase::OnMoveComplete);
+	StartNextMove();
+}
+
+void UFOLDTaskBase::StartNextMove()
+{
+	const bool bGrid = !Steps.IsEmpty();
+	while (!bFinished)
+	{
+		auto* Controller = MoveController.Get();
+		if (!Controller || !Ability || Controller->GetPawn() != Ability->GetAvatarActorFromActorInfo()
+			|| !Following.IsValid() || !Navigation.IsValid() || Navigation->IsInCombat() != bGrid
+			|| (MoveRequest.IsMoveToActorRequest() && !IsValid(MoveRequest.GetGoalActor())))
+		{
+			Finish(false);
+			return;
+		}
+
+		FAIMoveRequest Leg = MoveRequest;
+		if (bGrid)
+		{
+			if (!Steps.IsValidIndex(NextStep))
+			{
+				Finish(true);
+				return;
+			}
+			const FVector Goal = Steps[NextStep++];
+			if (!Navigation->CanTakeStep(*Controller, Goal))
+			{
+				Finish(false);
+				return;
+			}
+			// A checked edge must not become an unrestricted detour around a new obstacle.
+			Leg = FAIMoveRequest(Goal);
+			Leg.SetUsePathfinding(false);
+			Leg.SetProjectGoalLocation(false);
+			Leg.SetAllowPartialPath(false);
+			Leg.SetReachTestIncludesAgentRadius(false);
+			Leg.SetReachTestIncludesGoalRadius(false);
+			Leg.SetAcceptanceRadius(2.f);
+			Leg.SetCanStrafe(true);
+		}
+
+		const FPathFollowingRequestResult Result = Controller->MoveTo(Leg);
+		if (Result.Code == EPathFollowingRequestResult::RequestSuccessful)
+		{
+			if (bFinished)
+			{
+				// MoveTo may synchronously cancel a prior command and destroy this task.
+				if (Following.IsValid() && Following->GetCurrentRequestId() == Result.MoveId)
+					Following->AbortMove(*this, FPathFollowingResultFlags::ForcedScript, Result.MoveId);
+				return;
+			}
+			RequestID = Result.MoveId;
+			return;
+		}
+		if (Result.Code != EPathFollowingRequestResult::AlreadyAtGoal || !bGrid)
+		{
+			Finish(Result.Code == EPathFollowingRequestResult::AlreadyAtGoal);
+			return;
+		}
+	}
 }
 
 void UFOLDTaskBase::OnMoveComplete(FAIRequestID Request, const FPathFollowingResult& Result)
 {
-	if (Request != RequestID) return;
+	if (bFinished || !RequestID.IsValid() || Request != RequestID) return;
 	RequestID = FAIRequestID::InvalidRequest;
-	Finish(Result.IsSuccess());
+	if (Result.IsSuccess() && !Steps.IsEmpty()) StartNextMove();
+	else Finish(Result.IsSuccess());
 }
 
 void UFOLDTaskBase::Finish(bool bSuccess)

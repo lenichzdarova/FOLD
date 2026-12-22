@@ -1,5 +1,7 @@
 #include "Actions/FOLDActionComponent.h"
 #include "GameFramework/Actor.h"
+#include "Engine/World.h"
+#include "Navigation/FOLDNavigationSubsystem.h"
 
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityMove.h"
@@ -24,6 +26,10 @@ void UFOLDActionComponent::HandleChangeInitState(UGameFrameworkComponentManager*
 {
 	if (DesiredState != FOLDTags::GameplayReady) return;
 	bStopping = false;
+	if (auto* Navigation = GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>())
+	{
+		Navigation->OnModeChanged.AddUObject(this, &UFOLDActionComponent::CancelActive);
+	}
 	AbilitySystem = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner(), true);
 	if (auto* ASC = AbilitySystem.Get())
 	{
@@ -151,7 +157,12 @@ void UFOLDActionComponent::CancelActive()
 
 void UFOLDActionComponent::Shutdown()
 {
+	if (bStopping) return;
 	bStopping = true;
+	if (auto* Navigation = GetWorld() ? GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>() : nullptr)
+	{
+		Navigation->OnModeChanged.RemoveAll(this);
+	}
 	CancelActive();
 	if (auto* ASC = AbilitySystem.Get()) ASC->OnAbilityEnded.Remove(EndListener);
 	AbilitySystem.Reset();

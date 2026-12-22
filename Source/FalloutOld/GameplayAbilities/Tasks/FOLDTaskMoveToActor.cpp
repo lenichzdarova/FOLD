@@ -4,7 +4,6 @@ UFOLDTaskMoveToActor* UFOLDTaskMoveToActor::Create(UGameplayAbility* OwnerAbilit
 {
 	auto* Task = NewAbilityTask<UFOLDTaskMoveToActor>(OwnerAbility);
 	Task->MoveRequest = FAIMoveRequest(Target);
-	Task->MoveRequest.SetAcceptanceRadius(FMath::Max(1.f, Range * 0.6f));
-	Task->MoveRequest.SetReachTestIncludesAgentRadius(false);
+	Task->InteractionRange = Range;
 	return Task;
 }

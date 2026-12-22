@@ -17,6 +17,8 @@ EXPECTED_TESTS = {
     "FOLD.Character.PartyIdentity",
     "FOLD.Character.Registry",
     "FOLD.Grid.ShortestPath",
+    "FOLD.Grid.Floors",
+    "FOLD.Navigation.BlueprintParents",
     "FOLD.Interaction.Availability",
     "FOLD.Interaction.ChoiceOrder",
 }

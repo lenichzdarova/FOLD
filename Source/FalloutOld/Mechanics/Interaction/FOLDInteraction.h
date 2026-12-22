@@ -94,6 +94,7 @@ namespace FOLDInteraction
 	FALLOUTOLD_API TArray<FFOLDInteractionOption> Gather(const FFOLDInteractionQuery& Query);
 	FALLOUTOLD_API bool Resolve(const FFOLDInteractionQuery& Query, const FFOLDInteractionOption& Selection,
 		FFOLDInteractionOption& OutOption);
+	FALLOUTOLD_API bool InReachFrom(AActor* Source, AActor* Target, const FVector& Origin, float Range);
 	FALLOUTOLD_API bool InReach(const FFOLDInteractionQuery& Query, float Range);
 	FALLOUTOLD_API bool Execute(const FFOLDInteractionQuery& Query, const FFOLDInteractionOption& Selection);
 	FALLOUTOLD_API void SortAndDeduplicate(TArray<FFOLDInteractionOption>& Options);

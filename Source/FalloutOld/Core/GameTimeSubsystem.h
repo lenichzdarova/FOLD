@@ -1,9 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameplayActors/FOLDCharacter.h"
-
+#include "Subsystems/GameInstanceSubsystem.h"
 #include "GameTimeSubsystem.generated.h"
+
+class AFOLDCharacter;
 
 UCLASS()
 class FALLOUTOLD_API UGameTimeSubsystem : public UGameInstanceSubsystem
@@ -11,5 +12,9 @@ class FALLOUTOLD_API UGameTimeSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
-	void StartCombat(AFOLDCharacter*, AFOLDCharacter*);
+	UFUNCTION(BlueprintCallable, Category="Combat")
+	void StartCombat(AFOLDCharacter* InstigatorCharacter, AFOLDCharacter* Opponent);
+
+	UFUNCTION(BlueprintCallable, Category="Combat")
+	void EndCombat();
 };

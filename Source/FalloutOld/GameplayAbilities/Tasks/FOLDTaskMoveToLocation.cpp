@@ -4,7 +4,5 @@ UFOLDTaskMoveToLocation* UFOLDTaskMoveToLocation::Create(UGameplayAbility* Owner
 {
 	auto* Task = NewAbilityTask<UFOLDTaskMoveToLocation>(OwnerAbility);
 	Task->MoveRequest = FAIMoveRequest(Destination);
-	Task->MoveRequest.SetAcceptanceRadius(1.f);
-	Task->MoveRequest.SetReachTestIncludesAgentRadius(false);
 	return Task;
 }

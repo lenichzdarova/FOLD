@@ -6,7 +6,7 @@ public class FalloutOld : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore", "PhysicsCore" });
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
@@ -19,7 +19,6 @@ public class FalloutOld : ModuleRules
 			"CommonInput",
 			"EnhancedInput",
 			"AIModule",
-			"GridNavigation",
 			"NavigationSystem",
 			"GameplayTags",
 			"ModularGameplay",

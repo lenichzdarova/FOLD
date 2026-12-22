@@ -113,9 +113,13 @@ bool FOLDInteraction::Resolve(const FFOLDInteractionQuery& Query, const FFOLDInt
 bool FOLDInteraction::InReach(const FFOLDInteractionQuery& Query, float Range)
 {
 	AActor* Source = Query.Interactor.Get();
-	AActor* Target = Query.Hit.GetActor();
+	return IsValid(Source) && InReachFrom(Source, Query.Hit.GetActor(), Source->GetActorLocation(), Range);
+}
+
+bool FOLDInteraction::InReachFrom(AActor* Source, AActor* Target, const FVector& Origin, float Range)
+{
 	if (!IsValid(Source) || !IsValid(Target) || !Source->GetWorld() || Source->GetWorld() != Target->GetWorld()) return false;
-	const FVector Origin = Source->GetActorLocation();
+	if (Origin.ContainsNaN() || !FMath::IsFinite(Range) || Range <= 0.f) return false;
 	const FBox Bounds = Target->GetComponentsBoundingBox(false);
 	const FVector Point = Bounds.IsValid ? Bounds.GetClosestPointTo(Origin) : Target->GetActorLocation();
 	if (FVector::DistSquared(Origin, Point) > FMath::Square(Range)) return false;
