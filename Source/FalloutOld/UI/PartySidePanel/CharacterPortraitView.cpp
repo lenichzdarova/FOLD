@@ -9,7 +9,7 @@ void UCharacterPortraitView::NativeConstruct()
 	ViewModel = NewObject<UCharacterPortraitViewModel>(this,"ViewModel");
 	ViewModel->OnPortraitUpdated.AddUObject(this, &UCharacterPortraitView::SetPortrait);
 	ViewModel->OnCurrentHealthUpdated.AddUObject(this, &UCharacterPortraitView::OnCurrentHealthUpdated);
-	ViewModel->OnCurrentHealthUpdated.AddUObject(this, &UCharacterPortraitView::OnMaxHealthUpdated);
+	ViewModel->OnMaxHealthUpdated.AddUObject(this, &UCharacterPortraitView::OnMaxHealthUpdated);
 }
 
 void UCharacterPortraitView::RemoveFromParent()
@@ -30,7 +30,7 @@ void UCharacterPortraitView::UpdateHealthBar() const
 {
 	int currentHealth = ViewModel->CurrentHealth;
 	int maxHealth = ViewModel->MaxHealth;
-	HealthBar->SetPercent(currentHealth/maxHealth);	
+	HealthBar->SetPercent(maxHealth > 0 ? FMath::Clamp(float(currentHealth) / maxHealth, 0.f, 1.f) : 0.f);
 }
 
 void UCharacterPortraitView::OnCurrentHealthUpdated()

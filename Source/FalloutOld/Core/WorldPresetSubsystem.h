@@ -31,7 +31,7 @@ public:
 	void MakePresetFromWorld(UWorld* World, bool bWritePlayerPartyToPreset = false);
 	//AActor* SpawnStoredActor(FGuid ID) const;
 private:
-	void InitDefaultLevelState();
+	void RestoreWorld(UWorld* World, const FWorldPreset* Preset) const;
 };
 
 

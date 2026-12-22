@@ -1,43 +1,37 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameplayTagContainer.h"
+#include "UObject/Object.h"
 #include "PlayerParty.generated.h"
 
-/**
- * 
- */
+// Ordered and independent of world actors. The player occupies the first slot.
 UCLASS(BlueprintType)
 class FALLOUTOLD_API UPlayerParty : public UObject
 {
-	GENERATED_BODY()	
+	GENERATED_BODY()
+
+public:
+	void BindPlayer(FGuid ID);
+
+	UFUNCTION(BlueprintCallable, Category="Party")
+	void AddMember(FGuid ID);
+
+	UFUNCTION(BlueprintCallable, Category="Party")
+	void RemoveMember(FGuid ID);
+
+	UFUNCTION(BlueprintPure, Category="Party")
+	bool ContainsMember(FGuid ID) const { return Members.Contains(ID); }
+
+	UFUNCTION(BlueprintPure, Category="Party")
+	TArray<FGuid> GetMembers() const { return Members; }
+
+	DECLARE_MULTICAST_DELEGATE(FChanged);
+	FChanged Changed;
+
+private:
+	UPROPERTY()
+	FGuid PlayerID;
 
 	UPROPERTY()
-	FGameplayTag PlayerTag = FGameplayTag::RequestGameplayTag("Actors.Player");
-	UPROPERTY()
-	FGameplayTagContainer Tags{PlayerTag};	
-
-public:		
-	
-	UFUNCTION()
-	const FGameplayTag& GetPlayerTag();	
-	
-	UFUNCTION(BlueprintCallable)
-	void AddID(const FGameplayTag& Tag);
-	UFUNCTION(BlueprintCallable)
-	void RemoveID(const FGameplayTag& Tag);	
-	
-	UFUNCTION(BlueprintCallable)
-	bool ContainsID(const FGameplayTag& Tag) const;
-	
-	UFUNCTION(BlueprintCallable)
-	const TArray<FGameplayTag> GetPartyMembersID() const;
-	UFUNCTION(BlueprintCallable)
-	void SetPartyMembersID(TArray<FGameplayTag> InTags);	
-
-	//Delegates
-	DECLARE_MULTICAST_DELEGATE(FChanged);	
-	FChanged Changed;	
+	TArray<FGuid> Members;
 };

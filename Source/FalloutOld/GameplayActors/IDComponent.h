@@ -27,7 +27,7 @@ public:
 
 private:
 	//Используется для идентификации и при хранениии даных актора
-	UPROPERTY(EditAnywhere, SaveGame)
+	UPROPERTY(EditAnywhere, SaveGame, NonPIEDuplicateTransient)
 	FGuid Guid;
 	//именование значимых геймплейных акторов.  Является ключом для получения ссылки на такого актора.
 	UPROPERTY(EditAnywhere, SaveGame, meta=(Categories = "Actors"))

@@ -1,22 +1,34 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameplayTask.h"
-#include "TaskCostInterface.h"
+#include "Abilities/GameplayAbility.h"
+#include "Abilities/Tasks/AbilityTask.h"
+#include "AITypes.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "FOLDTaskBase.generated.h"
 
-/**
- * 
- */
+// A single ability-owned path request. Only Activate may start movement.
 UCLASS(Abstract)
-class FALLOUTOLD_API UFOLDTaskBase : public UGameplayTask, public ITaskCostInterface
+class FALLOUTOLD_API UFOLDTaskBase : public UAbilityTask
 {
 	GENERATED_BODY()
 
-private:
-	bool bShouldApplyCost = false;	
 public:
-	virtual void ShouldApplyCost_Implementation(bool bShouldApply) override;	
+	DECLARE_DELEGATE_OneParam(FMoveFinished, bool);
+	FMoveFinished OnFinished;
+
+	virtual void Activate() override;
+
+protected:
+	virtual void OnDestroy(bool bOwnerFinished) override;
+	FAIMoveRequest MoveRequest;
+
+private:
+	void OnMoveComplete(FAIRequestID Request, const FPathFollowingResult& Result);
+	void Finish(bool bSuccess);
+
+	TWeakObjectPtr<UPathFollowingComponent> Following;
+	FDelegateHandle Listener;
+	FAIRequestID RequestID = FAIRequestID::InvalidRequest;
+	bool bFinished = false;
 };

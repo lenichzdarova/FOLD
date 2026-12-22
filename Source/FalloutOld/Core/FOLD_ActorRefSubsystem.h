@@ -16,7 +16,7 @@ class FALLOUTOLD_API UFOLD_ActorRefSubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 
 private:
-	TMap<FGameplayTag, TSoftObjectPtr<AActor>> ActorRefs;
+	TMap<FGameplayTag, TWeakObjectPtr<AActor>> ActorRefs;
 	TMap<FGameplayTag, FGuid> ActorGuids;
 
 public:

@@ -12,6 +12,7 @@
 void AFOLD_PlayerControllerBase::Initialize(UPlayerControllerConfig* InConfig)
 {
 
+	if (!IsValid(InConfig) || !InConfig->InputHandlerClass || !InConfig->CursorContextClass) return;
 	// focus game window
 	FInputModeGameOnly mode;
 	mode.SetConsumeCaptureMouseDown(false);
@@ -33,7 +34,7 @@ void AFOLD_PlayerControllerBase::Initialize(UPlayerControllerConfig* InConfig)
 	//SetupCamera
 	UFOLD_ActorRefSubsystem* RefSubsystem = GetWorld()->GetSubsystem<UFOLD_ActorRefSubsystem>();		
 
-	FTransform CameraInitTransform;
+	FTransform CameraInitTransform = FTransform::Identity;
 	if (AActor* PlayerActor = UFOLD_Statics::GetPlayerCharacter(GetWorld()))
 	{
 		CameraInitTransform = PlayerActor->GetActorTransform();

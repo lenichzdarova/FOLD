@@ -13,7 +13,7 @@ protected:
 	UPROPERTY()
 	UEnhancedInputComponent* InputComponent;
 	UPROPERTY()
-	TSoftObjectPtr<UInputConfig> Config; 
+	TObjectPtr<UInputConfig> Config;
  	
 public:
 	void Initialize(UEnhancedInputComponent* InInputComponent, TSoftObjectPtr<UInputConfig> InConfig);	

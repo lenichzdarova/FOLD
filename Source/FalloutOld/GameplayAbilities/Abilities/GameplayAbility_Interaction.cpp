@@ -1,39 +1,43 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Abilities/GameplayAbility_Interaction.h"
 
-#include "GameplayTagsManager.h"
-#include "Interaction/InteractableActorComponent.h"
+#include "FOLDGameplayTags.h"
 #include "Tasks/GameplayTask_MoveToActor.h"
+#include "Interaction/InteractableActorComponent.h"
 
 UGameplayAbility_Interaction::UGameplayAbility_Interaction()
 {
-	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-	bRetriggerInstancedAbility = true;	
+	bRetriggerInstancedAbility = true;
 	FAbilityTriggerData Trigger;
-	Trigger.TriggerTag = UGameplayTagsManager::Get().RequestGameplayTag("GameplayAbilities.Ability.Interact", true);	
+	Trigger.TriggerTag = FOLDTags::Interact;
+	Trigger.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(Trigger);
+}
+
+bool UGameplayAbility_Interaction::PrepareExecution(const FGameplayEventData* Event)
+{
+	const FHitResult* Hit = GetTargetHit(Event);
+	if (!Hit || !Hit->bBlockingHit || !IsValid(GetAvatarActorFromActorInfo())) return false;
+	Target = Hit->GetActor();
+	return Target.IsValid() && IsValid(Target->FindComponentByClass<UInteractableActorComponent>());
 }
 
 void UGameplayAbility_Interaction::ExecuteAbility()
 {
-	Super::ExecuteAbility();
-
-	auto MoveTask = UGameplayTask::NewTask<UGameplayTask_MoveToActor>(this);
-	MoveTask->OnTaskEnd.AddDynamic(this, &UGameplayAbility_Interaction::OnMoveTaskEnd);
-
-	auto TargetData = CurrentEventData.TargetData.Get(0);
-	AActor* TargetActor = TargetData->GetHitResult()->GetActor();
-	
-	MoveTask->SetTargetActor(TargetActor);
-	MoveTask->ReadyForActivation();
+	auto* Move = UGameplayTask_MoveToActor::Create(this, Target.Get());
+	Move->OnFinished.BindUObject(this, &UGameplayAbility_Interaction::OnMoveTaskEnd);
+	Move->ReadyForActivation();
 }
 
-void UGameplayAbility_Interaction::OnMoveTaskEnd()
+void UGameplayAbility_Interaction::OnMoveTaskEnd(bool bSuccess)
 {
-	const AActor* TargetActor = CurrentEventData.Target.Get();
-	UInteractableActorComponent* InteractComponent = TargetActor->GetComponentByClass<UInteractableActorComponent>();
-	if (!InteractComponent) return;
-	InteractComponent->Interact(GetAvatarActorFromActorInfo());
+	AActor* Avatar = GetAvatarActorFromActorInfo();
+	auto* Component = Target.IsValid() ? Target->FindComponentByClass<UInteractableActorComponent>() : nullptr;
+	if (!bSuccess || !IsValid(Component) || !IsValid(Avatar))
+	{
+		FinishExecution(false);
+		return;
+	}
+	// Finish before Interact, which may change maps or start another ability.
+	FinishExecution(true);
+	if (IsValid(Component) && IsValid(Avatar)) Component->Interact(Avatar);
 }

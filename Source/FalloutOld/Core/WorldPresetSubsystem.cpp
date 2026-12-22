@@ -1,152 +1,109 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "WorldPresetSubsystem.h"
 
 #include "EngineUtils.h"
+#include "Engine/GameInstance.h"
 #include "FOLD_ActorsDataStorage.h"
-#include "FalloutOld/GameplayActors/IDComponent.h"
+#include "IDComponent.h"
 #include "Misc/FOLD_Statics.h"
 #include "Misc/PlayerParty.h"
 
 void UWorldPresetSubsystem::InitializeWorld(UWorld* World)
 {
-	FString Key = World->GetName();
-	if (Presets.Contains(Key))
-	{		
-		ApplyPresetToWorld(World, *Presets.Find(Key));
+	if (!World) return;
+	if (const FWorldPreset* Preset = Presets.Find(World->GetName()))
+	{
+		ApplyPresetToWorld(World, *Preset);
 	}
 	else
-	{		
-		InitDefaultLevelState();
+	{
+		RestoreWorld(World, nullptr);
 	}
 }
 
 void UWorldPresetSubsystem::ApplyPresetToWorld(UWorld* World, const FWorldPreset& Preset) const
 {
-	UGameInstance* GameInstance = World->GetGameInstance();
-	UFOLD_ActorsDataStorage* ActorsDataStorage = GameInstance->GetSubsystem<UFOLD_ActorsDataStorage>();
-	TSet<FGuid> ActorsIDToLoad = Preset.GameplayActorsID;
-	
-	if (World)
+	RestoreWorld(World, &Preset);
+}
+
+void UWorldPresetSubsystem::RestoreWorld(UWorld* World, const FWorldPreset* Preset) const
+{
+	if (!World || !World->GetGameInstance()) return;
+	auto* Storage = World->GetGameInstance()->GetSubsystem<UFOLD_ActorsDataStorage>();
+	if (!Storage) return;
+
+	TSet<FGuid> Pending = GlobalID;
+	if (Preset) Pending.Append(Preset->GameplayActorsID);
+
+	// Spawning a replacement during FActorIterator traversal could visit it a second time.
+	TArray<TWeakObjectPtr<AActor>> Existing;
+	for (FActorIterator It(World); It; ++It)
 	{
-		FActorIterator It(World);
-		for (;It; ++It)
+		if (It->FindComponentByClass<UIDComponent>()) Existing.Add(*It);
+	}
+
+	for (const auto& Entry : Existing)
+	{
+		AActor* Actor = Entry.Get();
+		auto* Identity = Actor ? Actor->FindComponentByClass<UIDComponent>() : nullptr;
+		if (!Identity) continue;
+		const FGuid ID = Identity->GetID();
+		if (Pending.Remove(ID))
 		{
-			AActor* Actor = *It;
-			if (UIDComponent* IDComponent = Actor->GetComponentByClass<UIDComponent>())
+			if (AActor* Restored = Storage->RestoreActor(Actor))
 			{
-				const FGuid& ID = IDComponent->GetID();
-				if (ActorsIDToLoad.Contains(ID))
-				{
-					ActorsDataStorage->RestoreActor(Actor);
-					IDComponent->RegisterActor();
-					//удаляем ID, чтобы в конце остался список недефолтных для карты акторов для загрузки
-					ActorsIDToLoad.Remove(ID);
-				}
-				else
-				{
-					/*
-					 *если актора нет в списке, он удаляется с карты. Нужно для очистки карты от акторов
-					 *которые присутствуют на карте по умолчанию
-					 */
-					Actor->Destroy();
-				}
-							
-			}						
-		}
-		/*
-		 *тут спавним и инициализируем акторов, которые были добавлены на карту динамически в процессе игры.
-		 *Так же к списку добавляем айдишники не привязанные к присету.
-		 */
-		ActorsIDToLoad.Append(GlobalID);
-		if (!ActorsIDToLoad.IsEmpty())
-		{
-			auto Iter = ActorsIDToLoad.CreateIterator();
-			for (;Iter; ++Iter)
-			{				
-				AActor* SpawnedActor = ActorsDataStorage->SpawnActorAndRestore(*Iter);
-				if (UIDComponent* IDComponent = SpawnedActor->GetComponentByClass<UIDComponent>())
-				{
-					IDComponent->RegisterActor();
-				}
+				Identity = Restored->FindComponentByClass<UIDComponent>();
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Cannot restore %s, keeping map defaults"), *ID.ToString());
 			}
 		}
-	}	
+		else if (Preset)
+		{
+			Actor->Destroy();
+			continue;
+		}
+		if (IsValid(Identity)) Identity->RegisterActor();
+	}
+
+	for (const FGuid& ID : Pending)
+	{
+		AActor* Spawned = Storage->SpawnActorAndRestore(ID);
+		if (auto* Identity = IsValid(Spawned) ? Spawned->FindComponentByClass<UIDComponent>() : nullptr)
+		{
+			Identity->RegisterActor();
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("Failed to restore %s in %s"), *ID.ToString(), *World->GetName());
+		}
+	}
 }
 
 void UWorldPresetSubsystem::MakePresetFromWorld(UWorld* World, bool bWritePlayerPartyToPreset)
 {
-	GlobalID.Empty();
-	UGameInstance* GameInstance = World->GetGameInstance();
-	UFOLD_ActorsDataStorage* ActorsDataStorage = GameInstance->GetSubsystem<UFOLD_ActorsDataStorage>();
-	if (World)
-	{
-		FWorldPreset Preset;
-		FActorIterator It(World);
-		for (;It; ++It)
-		{			
-			AActor* Actor = *It;
-			if (UIDComponent* IDComponent = Actor->GetComponentByClass<UIDComponent>())
-			{				
-				ActorsDataStorage->StoreActor(Actor);
-				UPlayerParty* PlayerParty = UFOLD_Statics::GetPlayerParty(World);
-				FGameplayTag ActorTag = IDComponent->GetTag();
-				if (!bWritePlayerPartyToPreset && PlayerParty->ContainsID(ActorTag))
-				{
-					GlobalID.Add(IDComponent->GetID());
-					continue;
-				}				
-				Preset.GameplayActorsID.Add(IDComponent->GetID());
-			}			
-		}
-		Presets.Add(World->GetName(), Preset);
-	}		
-}
+	if (!World || !World->GetGameInstance()) return;
+	auto* Storage = World->GetGameInstance()->GetSubsystem<UFOLD_ActorsDataStorage>();
+	UPlayerParty* Party = UFOLD_Statics::GetPlayerParty(World);
+	if (!Storage || (!Party && !bWritePlayerPartyToPreset)) return;
 
-void UWorldPresetSubsystem::InitDefaultLevelState()
-{
-	UWorld* World = GetWorld();
-	if (World)
-	{		
-		FActorIterator It(World);
-		for (;It; ++It)
-		{			
-			AActor* Actor = *It;
-			if (UIDComponent* IDComponent = Actor->GetComponentByClass<UIDComponent>())
-			{
-				IDComponent->RegisterActor();
-			}			
-		}
-		UGameInstance* GameInstance = World->GetGameInstance();
-		UFOLD_ActorsDataStorage* ActorsDataStorage = GameInstance->GetSubsystem<UFOLD_ActorsDataStorage>();		
-		for (const FGuid& ID : GlobalID)
-		{			
-			if (AActor* SpawnedActor = ActorsDataStorage->SpawnActorAndRestore(ID))
-			{
-				if (UIDComponent* IDComponent = SpawnedActor->GetComponentByClass<UIDComponent>())
-				{
-					IDComponent->RegisterActor();
-				}
-			}			
-		}		
-	}		
-}
-
-/*
-AActor* UWorldPresetSubsystem::SpawnStoredActor(FGuid ID) const
-{
-	AActor* Result = nullptr;
-	UGameInstance* GameInstance = GetWorld()->GetGameInstance();
-	UFOLD_ActorsDataStorage* ActorsDataStorage = GameInstance->GetSubsystem<UFOLD_ActorsDataStorage>();
-	if (ActorsDataStorage->ContainsActorData(ID))
+	FWorldPreset Preset;
+	TSet<FGuid> Travellers;
+	for (FActorIterator It(World); It; ++It)
 	{
-		auto StoredData = ActorsDataStorage->GetActorData(ID);
-		UWorld* World = GetWorld();
-		Result = World->SpawnActor(StoredData->ActorSubtype, &StoredData->Transform);
-		ActorsDataStorage->RestoreActor(Result);
+		if (const auto* Identity = It->FindComponentByClass<UIDComponent>())
+		{
+			Storage->StoreActor(*It);
+			if (!bWritePlayerPartyToPreset && Party->ContainsMember(Identity->GetID()))
+			{
+				Travellers.Add(Identity->GetID());
+			}
+			else
+			{
+				Preset.GameplayActorsID.Add(Identity->GetID());
+			}
+		}
 	}
-	return Result;
-}*/
-
-
+	GlobalID = MoveTemp(Travellers);
+	Presets.Add(World->GetName(), MoveTemp(Preset));
+}

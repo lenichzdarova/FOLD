@@ -1,47 +1,40 @@
-﻿#include "PlayerInputHandlerComponentBase.h"
+#include "PlayerInputHandlerComponentBase.h"
 
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
-#include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/LocalPlayer.h"
+
+namespace
+{
+	UEnhancedInputLocalPlayerSubsystem* GetInputSubsystem(AActor* Owner)
+	{
+		const auto* Controller = Cast<APlayerController>(Owner);
+		return Controller ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Controller->GetLocalPlayer()) : nullptr;
+	}
+}
 
 void UPlayerInputHandlerComponentBase::Initialize(UEnhancedInputComponent* InInputComponent, TSoftObjectPtr<UInputConfig> InConfig)
 {
 	InputComponent = InInputComponent;
-	Config = InConfig;
-	if (APlayerController* PlayerController = UGameplayStatics::GetPlayerController(GetWorld(), 0))
-	{
-		ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer();
-		UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
-		InputSubsystem->AddMappingContext(Config->InputMappingContext.Get(), 1);
-	}	
+	Config = InConfig.LoadSynchronous();
+	auto* Subsystem = GetInputSubsystem(GetOwner());
+	if (!InputComponent || !Config || !Config->InputMappingContext || !Subsystem) return;
+	Subsystem->AddMappingContext(Config->InputMappingContext.Get(), 1);
 	BindInputEvents();
 }
 
 UInputAction* UPlayerInputHandlerComponentBase::GetInputActionFromConfig(FGameplayTag KeyTag)
 {
-	UInputAction* result = nullptr;
-	if (Config->InputActions.Contains(KeyTag))
-	{
-		result = Config->InputActions.Find(KeyTag)->Get();
-	}	
-	return result;
+	return Config ? Config->InputActions.FindRef(KeyTag).Get() : nullptr;
 }
 
 void UPlayerInputHandlerComponentBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	Super::EndPlay(EndPlayReason);
-	switch (EndPlayReason)
+	if (IsValid(InputComponent)) InputComponent->ClearBindingsForObject(this);
+	if (auto* Subsystem = GetInputSubsystem(GetOwner()); Subsystem && Config && Config->InputMappingContext)
 	{
-	case EEndPlayReason::Type::Destroyed:
-		InputComponent->ClearBindingsForObject(this);
-		if (APlayerController* PlayerController = UGameplayStatics::GetPlayerController(GetWorld(), 0))
-		{
-			ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer();
-			UEnhancedInputLocalPlayerSubsystem* InputSubsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
-			InputSubsystem->RemoveMappingContext(Config->InputMappingContext.Get());
-		}	
-		break;
+		Subsystem->RemoveMappingContext(Config->InputMappingContext.Get());
 	}
+	Super::EndPlay(EndPlayReason);
 }
-
-

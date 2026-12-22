@@ -1,34 +1,31 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
 #include "FOLD_GameplayAbility.generated.h"
 
-/**
- * 
- */
 UCLASS(Abstract)
 class FALLOUTOLD_API UFOLD_GameplayAbility : public UGameplayAbility
 {
-	GENERATED_BODY()	
-	
+	GENERATED_BODY()
+
+public:
+	UFOLD_GameplayAbility();
+
 protected:
+	// Additional flat cost. Walking distance is not a flat cost.
+	UPROPERTY(EditDefaultsOnly, Category="Costs", meta=(ClampMin="0"))
+	int32 ActionPointCost = 0;
 
-	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
-		const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override final;	
-	
-	
-	virtual void ShowAbilityUI();
-	UFUNCTION()
-	void OnConfirmationSucceed();
-	UFUNCTION()
-	void OnConfirmationCancelled();	
-	void TryExecuteAbility();
-	//место входа для имплементации логики абилки
+	virtual bool CheckCost(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
+	virtual void ApplyCost(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		FGameplayAbilityActivationInfo ActivationInfo) const override;
+
+	virtual void ActivateAbility(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override final;
+	virtual bool PrepareExecution(const FGameplayEventData* Event) { return true; }
 	virtual void ExecuteAbility();
-	//вызывается по окончанию основной логики абилки, которая поидее должна быть инкапсулирована в таск
-	virtual void OnAbilityTaskEnd();		
+	void FinishExecution(bool bSuccess);
+	static const FHitResult* GetTargetHit(const FGameplayEventData* Event);
 };
-

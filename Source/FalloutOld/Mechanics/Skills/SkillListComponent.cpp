@@ -14,5 +14,5 @@ USkillListComponent::USkillListComponent()
 
 USkill* USkillListComponent::GetSkill(FGameplayTag SkillTag)
 {
-	return *Skills.Find(SkillTag);
+	return Skills.FindRef(SkillTag);
 }

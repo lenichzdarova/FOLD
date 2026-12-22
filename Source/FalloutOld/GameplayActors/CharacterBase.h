@@ -4,11 +4,10 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
-#include "Attributes/AttributesListComponent.h"
 #include "CharacterTemplate.h"
+#include "Character/FOLDCharacterExtensionComponent.h"
 #include "IDComponent.h"
 #include "FOLDAbilitySystemComponent.h"
-#include "Skills/SkillListComponent.h"
 #include "FalloutOld/SaveGame/StorableObject.h"
 #include "GameFramework/Character.h"
 #include "Interaction/InteractableActorComponent.h"
@@ -19,36 +18,27 @@ class FALLOUTOLD_API ACharacterBase : public ACharacter, public IStorableObject,
 {
 	GENERATED_BODY()
 
-private:	
-	UPROPERTY()
-	FString ID;
 public:
-	UPROPERTY(EditAnywhere,BlueprintReadOnly)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category="Character")
 	TSoftObjectPtr<UCharacterTemplate> Template;
-	
-public:
-	// Sets default values for this pawn's properties
-	ACharacterBase(const FObjectInitializer& ObjectInitializer);	
-	virtual void Tick(float DeltaTime) override;	
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Character")
+	TObjectPtr<UFOLDCharacterExtensionComponent> CharacterExtension;
+
+	ACharacterBase(const FObjectInitializer& ObjectInitializer);
 
 protected:
-	// Called when the game starts or when spawned
-	virtual void BeginPlay() override;	
+	virtual void PreInitializeComponents() override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
-	//ability System
-protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "FOLD", meta=(AllowPrivateAccess = "true"))
 	TObjectPtr<UFOLDAbilitySystemComponent> AbilitySystemComponent;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "FOLD", meta=(AllowPrivateAccess = "true"))
 	TObjectPtr<UIDComponent> IDComponent;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "FOLD", meta=(AllowPrivateAccess = "true"))
 	TObjectPtr<UInteractableActorComponent> Interactable;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "FOLD", meta=(AllowPrivateAccess = "true"))
-	TObjectPtr<UAttributesListComponent> AttributeListComponent;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "FOLD", meta=(AllowPrivateAccess = "true"))
-	TObjectPtr<USkillListComponent> SkillListComponent;
-public:	
-	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;	
+
+public:
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 };
-
-

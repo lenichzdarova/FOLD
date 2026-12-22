@@ -1,92 +1,120 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "FOLD_ActorsDataStorage.h"
 
+#include "CharacterBase.h"
+#include "Character/FOLDCharacterInstance.h"
+#include "Engine/GameInstance.h"
 #include "IDComponent.h"
 #include "Serializer.h"
-#include "Runtime/VerseCompiler/Public/uLang/Parser/VerseGrammar.h"
+#include "Engine/World.h"
 
-void UFOLD_ActorsDataStorage::StoreActor(AActor* InActor)
-{	
-	if (InActor )
+void UFOLD_ActorsDataStorage::StoreActor(AActor* Actor)
+{
+	const UIDComponent* Identity = IsValid(Actor) ? Actor->FindComponentByClass<UIDComponent>() : nullptr;
+	if (!Identity || !Identity->GetID().IsValid()) return;
+
+	if (auto* Character = Cast<ACharacterBase>(Actor)) Character->CharacterExtension->CaptureState();
+	FFOLDGameplayActorData Data;
+	Data.Transform = Actor->GetActorTransform();
+	Data.ActorSubtype = Actor->GetClass();
+	Serializer::SerializeObject(Actor, Data.SerializedData);
+	for (UActorComponent* Component : Actor->GetComponents())
 	{
-		if (UIDComponent* IDComponent = InActor->GetComponentByClass<UIDComponent>())
-		{
-			FFOLDGameplayActorData Data;
-			Data.Transform = InActor->GetActorTransform();
-			Data.ActorSubtype = InActor->GetClass();
-			Serializer::SerializeObject(InActor, Data.SerializedData);
-
-			auto components = InActor->GetComponents();			
-			for (auto Component : components)
-			{
-				FFOLDGameplayComponentData ComponentData;
-				ComponentData.ComponentSubtype = Component->GetClass();
-				Serializer::SerializeObject(Component, ComponentData.SerializedData);
-				Data.Components.Add(ComponentData);
-			}
-			ActorsSerializedData.Add(IDComponent->GetID(), Data);
-		}
+		if (!IsValid(Component)) continue;
+		auto& Record = Data.Components.AddDefaulted_GetRef();
+		Record.ComponentSubtype = Component->GetClass();
+		Record.ComponentName = Component->GetFName();
+		Record.bRuntimeComponent = Component->CreationMethod == EComponentCreationMethod::Instance;
+		Serializer::SerializeObject(Component, Record.SerializedData);
 	}
+	ActorsSerializedData.Add(Identity->GetID(), MoveTemp(Data));
 }
 
-void UFOLD_ActorsDataStorage::RestoreActor(AActor* InActor)
-{	
-	if (InActor)
+AActor* UFOLD_ActorsDataStorage::RestoreActor(AActor* Actor)
+{
+	const UIDComponent* Identity = IsValid(Actor) ? Actor->FindComponentByClass<UIDComponent>() : nullptr;
+	if (!Identity) return nullptr;
+
+	const FGuid ID = Identity->GetID();
+	const auto* Saved = ActorsSerializedData.Find(ID);
+	if (!Saved || !Saved->ActorSubtype) return nullptr;
+	if (Saved->ActorSubtype != Actor->GetClass())
 	{
-		if (UIDComponent* IDComponent = InActor->GetComponentByClass<UIDComponent>())
+		AActor* Replacement = SpawnActorAndRestore(ID);
+		if (IsValid(Replacement)) Actor->Destroy();
+		return Replacement;
+	}
+
+	// Deserialization can run game code and mutate the subsystem.
+	const FFOLDGameplayActorData Data = *Saved;
+	Actor->SetActorTransform(Data.Transform);
+	Serializer::DeserializeObject(Actor, Data.SerializedData);
+	TSet<UActorComponent*> Restored;
+	for (const auto& Record : Data.Components)
+	{
+		if (!Record.ComponentSubtype) continue;
+		UActorComponent* Match = nullptr;
+		for (UActorComponent* Candidate : Actor->GetComponents())
 		{
-			if (ActorsSerializedData.Contains(IDComponent->GetID()))
-			{				
-				FFOLDGameplayActorData ActorData = *ActorsSerializedData.Find(IDComponent->GetID());
-				if (ActorData.ActorSubtype == InActor->GetClass())
-				{
-					InActor->SetActorTransform(ActorData.Transform);
-					Serializer::DeserializeObject(InActor, ActorData.SerializedData);
-					if (!ActorData.Components.IsEmpty())
-					{						
-						for (auto componentData : ActorData.Components)
-						{							
-							if (UActorComponent* Component = InActor->GetComponentByClass(componentData.ComponentSubtype))
-							{
-								Serializer::DeserializeObject(Component, componentData.SerializedData);								
-							}
-							else
-							{
-								FTransform transform;
-								Component = InActor->AddComponentByClass(componentData.ComponentSubtype, false, transform, true);
-								Serializer::DeserializeObject(Component, componentData.SerializedData);
-							}		
-						}
-					}		
-				}
-				else
-				{
-					InActor->Destroy();
-					SpawnActorAndRestore(IDComponent->GetID());
-				}
-			}			
-		}		
-	}	
+			if (!IsValid(Candidate) || Candidate->GetClass() != Record.ComponentSubtype.Get()
+				|| Restored.Contains(Candidate)) continue;
+			if (!Record.ComponentName.IsNone() && Record.ComponentName != Candidate->GetFName()) continue;
+			// Old records with no name can only be matched unambiguously by a unique class.
+			if (Match)
+			{
+				Match = nullptr;
+				break;
+			}
+			Match = Candidate;
+		}
+
+		if (!Match && Record.bRuntimeComponent && !Record.ComponentName.IsNone()
+			&& !FindObjectFast<UObject>(Actor, Record.ComponentName)
+			&& !Record.ComponentSubtype->HasAnyClassFlags(CLASS_Abstract))
+		{
+			Match = NewObject<UActorComponent>(Actor, Record.ComponentSubtype.Get(), Record.ComponentName);
+			Actor->AddInstanceComponent(Match);
+			Actor->FinishAddComponent(Match, false, FTransform::Identity);
+		}
+		if (!IsValid(Match))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Skipping unmatched component %s on %s"),
+				*Record.ComponentName.ToString(), *ID.ToString());
+			continue;
+		}
+		Restored.Add(Match);
+		Serializer::DeserializeObject(Match, Record.SerializedData);
+	}
+	return Actor;
 }
 
 AActor* UFOLD_ActorsDataStorage::SpawnActorAndRestore(FGuid ID)
 {
-	AActor* Result = nullptr;
-	if (ActorsSerializedData.Contains(ID))
-	{
-		FFOLDGameplayActorData ActorData = *ActorsSerializedData.Find(ID);
-		UWorld* World = GetWorld();
-		if (World)
-		{			
-			Result = World->SpawnActor(ActorData.ActorSubtype, &ActorData.Transform);
+	UWorld* World = GetWorld();
+	const auto* Saved = ActorsSerializedData.Find(ID);
+	if (!World || !Saved || !Saved->ActorSubtype || !ID.IsValid()) return nullptr;
 
-			Result->GetComponentByClass<UIDComponent>()->SetID(ID);
-			RestoreActor(Result);
+	const FTransform Transform = Saved->Transform;
+	AActor* Actor = World->SpawnActorDeferred<AActor>(Saved->ActorSubtype, Transform, nullptr, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!IsValid(Actor)) return nullptr;
+	// Native components must see the saved identity before BeginPlay.
+	if (auto* Identity = Actor->FindComponentByClass<UIDComponent>()) Identity->SetID(ID);
+	if (auto* Character = Cast<ACharacterBase>(Actor))
+	{
+		if (auto* Registry = GetGameInstance()->GetSubsystem<UFOLDCharacterRegistry>())
+		{
+			if (auto* Instance = Registry->FindCharacter(ID)) Character->Template = Instance->Definition.Get();
 		}
 	}
-	return Result;
+	Actor->FinishSpawning(Transform);
+	if (!IsValid(Actor)) return nullptr;
+	if (auto* Identity = Actor->FindComponentByClass<UIDComponent>())
+	{
+		Identity->SetID(ID);
+		if (AActor* Restored = RestoreActor(Actor)) return Restored;
+	}
+	if (IsValid(Actor)) Actor->Destroy();
+	return nullptr;
 }
 
 bool UFOLD_ActorsDataStorage::ContainsActorData(FGuid ID) const
@@ -96,10 +124,5 @@ bool UFOLD_ActorsDataStorage::ContainsActorData(FGuid ID) const
 
 FFOLDGameplayActorData UFOLD_ActorsDataStorage::GetActorData(FGuid ID) const
 {
-	FFOLDGameplayActorData Result;
-	if (ContainsActorData(ID))
-	{
-		Result = *ActorsSerializedData.Find(ID);
-	}
-	return Result;
+	return ActorsSerializedData.FindRef(ID);
 }

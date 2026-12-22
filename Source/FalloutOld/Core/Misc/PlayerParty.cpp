@@ -1,48 +1,23 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "PlayerParty.h"
 
-
-
-const FGameplayTag& UPlayerParty::GetPlayerTag()
+void UPlayerParty::BindPlayer(FGuid ID)
 {
-	return PlayerTag;
-}
-
-void UPlayerParty::AddID(const FGameplayTag& Tag)
-{	
-	Tags.AddTag(Tag);
-	UE_LOG(LogTemp, Log, TEXT("%s присоединился к группе"), *Tag.ToString());	
+	if (!ID.IsValid() || PlayerID == ID) return;
+	Members.Remove(PlayerID);
+	Members.Remove(ID);
+	PlayerID = ID;
+	Members.Insert(ID, 0);
 	Changed.Broadcast();
 }
 
-void UPlayerParty::RemoveID(const FGameplayTag& Tag)
+void UPlayerParty::AddMember(FGuid ID)
 {
-	Tags.RemoveTag(Tag);
-	UE_LOG(LogTemp, Log, TEXT("%s покинул группу"), *Tag.ToString());
+	if (!ID.IsValid() || Members.Contains(ID)) return;
+	Members.Add(ID);
 	Changed.Broadcast();
 }
 
-bool UPlayerParty::ContainsID(const FGameplayTag& Tag) const
+void UPlayerParty::RemoveMember(FGuid ID)
 {
-	return Tags.HasTag(Tag);
+	if (ID != PlayerID && Members.Remove(ID)) Changed.Broadcast();
 }
-
-const TArray<FGameplayTag> UPlayerParty::GetPartyMembersID() const
-{
-	return Tags.GetGameplayTagArray();
-}
-
-void UPlayerParty::SetPartyMembersID(TArray<FGameplayTag> InTags)
-{
-	Tags.CreateFromArray(InTags);
-	Changed.Broadcast();
-}
-
-
-
-
-
-
-

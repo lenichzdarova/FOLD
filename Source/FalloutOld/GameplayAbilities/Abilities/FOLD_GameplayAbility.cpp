@@ -1,66 +1,64 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Abilities/FOLD_GameplayAbility.h"
 
-#include "Abilities/Tasks/AbilityTask_WaitCancel.h"
-#include "Abilities/Tasks/AbilityTask_WaitConfirm.h"
+#include "AbilitySystemComponent.h"
+#include "Abilities/GameplayAbilityTargetTypes.h"
+#include "Attributes/ActionPointsAttributeSet.h"
 
-void UFOLD_GameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
-                                            const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
-                                            const FGameplayEventData* TriggerEventData)
+UFOLD_GameplayAbility::UFOLD_GameplayAbility()
 {
-	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
-		
-	if (bool bIsTurnbased = false)
+	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+}
+
+const FHitResult* UFOLD_GameplayAbility::GetTargetHit(const FGameplayEventData* Event)
+{
+	const auto* Data = Event && Event->TargetData.Num() ? Event->TargetData.Get(0) : nullptr;
+	return Data ? Data->GetHitResult() : nullptr;
+}
+
+void UFOLD_GameplayAbility::ActivateAbility(FGameplayAbilitySpecHandle Handle,
+	const FGameplayAbilityActorInfo* ActorInfo, FGameplayAbilityActivationInfo ActivationInfo,
+	const FGameplayEventData* TriggerEventData)
+{
+	// Commit applies the configured GAS cost and cooldown only after target validation.
+	if (!PrepareExecution(TriggerEventData) || !CommitAbility(Handle, ActorInfo, ActivationInfo))
 	{
-		if (bool bIsPlayerControlled = true)
-		{
-			ShowAbilityUI();
-		}
-		UAbilityTask_WaitConfirm* WaitConfirmTask = UAbilityTask_WaitConfirm::WaitConfirm(this);
-		WaitConfirmTask->OnConfirm.AddDynamic(this,&UFOLD_GameplayAbility::OnConfirmationSucceed);			
-		UAbilityTask_WaitCancel* WaitCancelTask = UAbilityTask_WaitCancel::WaitCancel(this);
-		WaitCancelTask->OnCancel.AddDynamic(this, &UFOLD_GameplayAbility::OnConfirmationCancelled);		
+		FinishExecution(false);
+		return;
 	}
-	else
-	{
-		TryExecuteAbility();
-	}
-}
-
-void UFOLD_GameplayAbility::ShowAbilityUI()
-{
-}
-
-void UFOLD_GameplayAbility::OnConfirmationSucceed()
-{
-	TryExecuteAbility();
-}
-
-void UFOLD_GameplayAbility::OnConfirmationCancelled()
-{
-	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), false, true);
-}
-
-void UFOLD_GameplayAbility::TryExecuteAbility()
-{
-	bool bIsCommited = CommitAbility(CurrentSpecHandle, GetCurrentActorInfo(), GetCurrentActivationInfo());
-	if (bIsCommited)
-	{
-		ExecuteAbility();
-	}
-	else
-	{
-		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), false, true);
-	}	
+	if (IsActive()) ExecuteAbility();
 }
 
 void UFOLD_GameplayAbility::ExecuteAbility()
 {
+	FinishExecution(false);
 }
 
-void UFOLD_GameplayAbility::OnAbilityTaskEnd()
+void UFOLD_GameplayAbility::FinishExecution(bool bSuccess)
 {
-	
+	if (IsActive())
+	{
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), false, !bSuccess);
+	}
+}
+
+bool UFOLD_GameplayAbility::CheckCost(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	FGameplayTagContainer* OptionalRelevantTags) const
+{
+	if (!Super::CheckCost(Handle, ActorInfo, OptionalRelevantTags)) return false;
+	if (ActionPointCost <= 0) return true;
+	const auto* ASC = ActorInfo->AbilitySystemComponent.Get();
+	const auto* Points = ASC ? ASC->GetSet<UActionPointsAttributeSet>() : nullptr;
+	return Points && Points->GetCurrentPoints() >= ActionPointCost &&
+		ASC->GetNumericAttributeBase(UActionPointsAttributeSet::GetCurrentPointsAttribute()) >= ActionPointCost;
+}
+
+void UFOLD_GameplayAbility::ApplyCost(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	FGameplayAbilityActivationInfo ActivationInfo) const
+{
+	Super::ApplyCost(Handle, ActorInfo, ActivationInfo);
+	if (ActionPointCost > 0 && ActorInfo->AbilitySystemComponent.IsValid())
+	{
+		ActorInfo->AbilitySystemComponent->ApplyModToAttribute(UActionPointsAttributeSet::GetCurrentPointsAttribute(),
+			EGameplayModOp::Additive, -static_cast<float>(ActionPointCost));
+	}
 }

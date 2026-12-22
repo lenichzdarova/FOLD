@@ -28,7 +28,8 @@ void UPartyView::NativeConstruct()
 
 void UPartyView::OnPartyUpdate()
 {
-	TArray<FString> IDs = ViewModel->CharactersID;
+	if (!ViewModel || !VerticalBox || !PortraitViewClass) return;
+	const TArray<FString>& IDs = ViewModel->CharactersID;
 	for (int i = 0; i < IDs.Num(); ++i)
 	{
 		UCharacterPortraitView* Widget = nullptr;
@@ -39,14 +40,15 @@ void UPartyView::OnPartyUpdate()
 		else
 		{
 			Widget = CreateWidget<UCharacterPortraitView>(this, PortraitViewClass.Get());
+			if (!Widget) return;
 			CharacterPortraitWidgets.Add(Widget);
 			UVerticalBoxSlot* WidgetSlot = Cast<UVerticalBoxSlot>(VerticalBox->AddChild(Widget));
 			WidgetSlot->SetHorizontalAlignment(HAlign_Center);
 			WidgetSlot->SetVerticalAlignment(VAlign_Center);
 		}
-		Widget->GetViewModel()->SetCharacterID(IDs[i]);
+		if (auto* Model = Widget->GetViewModel()) Model->SetCharacterID(IDs[i]);
 	}
-	while (CharacterPortraitWidgets.Num() - IDs.Num())
+	while (CharacterPortraitWidgets.Num() > IDs.Num())
 	{
 		CharacterPortraitWidgets.Pop()->RemoveFromParent();
 	}

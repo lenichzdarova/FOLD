@@ -9,7 +9,7 @@
 // Add default functionality here for any IIInteractable functions that are not pure virtual.
 void UInteractableActorComponent::Interact(const AActor* InInstigator)
 {	
-	if (IInteractable * Interactable = Cast<IInteractable>(GetOwner()))
+	if (IsValid(GetOwner()) && GetOwner()->Implements<UInteractable>())
 	{		
 		IInteractable::Execute_Interact(GetOwner(), InInstigator);
 	}

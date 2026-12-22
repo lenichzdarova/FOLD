@@ -1,24 +1,21 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
-#include "CoreMinimal.h"
-#include "FOLD_GameplayAbility.h"
-#include "Abilities/GameplayAbility.h"
+#include "Abilities/FOLD_GameplayAbility.h"
 #include "GameplayAbility_Interaction.generated.h"
 
-/**
- * 
- */
-UCLASS()
+UCLASS(BlueprintType)
 class FALLOUTOLD_API UGameplayAbility_Interaction : public UFOLD_GameplayAbility
 {
 	GENERATED_BODY()
 
 public:
 	UGameplayAbility_Interaction();
+
 protected:
+	virtual bool PrepareExecution(const FGameplayEventData* Event) override;
 	virtual void ExecuteAbility() override;
-	UFUNCTION()
-	void OnMoveTaskEnd();
+
+private:
+	void OnMoveTaskEnd(bool bSuccess);
+	TWeakObjectPtr<AActor> Target;
 };

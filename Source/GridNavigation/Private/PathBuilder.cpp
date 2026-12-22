@@ -1,220 +1,59 @@
-﻿#include "PathBuilder.h"
+#include "PathBuilder.h"
 
-PathBuilder::PathBuilder(const FNavGraph* graph, FNavPathQuery query)
+#include "Algo/Reverse.h"
+#include "GameFramework/Actor.h"
+
+PathBuilder::PathBuilder(const FNavGraph* Graph, FNavPathQuery Query)
 {
-	NavGraph = graph;
-	path.Query = query;
-	start = graph->ConvertVectorToCell(query.Start);
-	destination = graph->ConvertVectorToCell(query.Destination);
-	if(NavGraph->Graph.Contains(destination))
+	Path.Query = Query;
+	if (!Graph || Graph->CellSize <= 0.f) return;
+	const FVector Start = Graph->ConvertVectorToCell(Query.Start);
+	const FVector Goal = Graph->ConvertVectorToCell(Query.Destination);
+	if (!Graph->Graph.Contains(Start) || !Graph->Graph.Contains(Goal)) return;
+
+	const bool bActor = Query.Actor.IsValid();
+	const bool bCentered = bActor && Query.IsCellOriented();
+	struct FStep
 	{
-		OpenCell(start,0);
-		if(HandleBest())
-		{
-			BuildPath();
-		}
-	}
-	//path.Query = query;	
-}
+		FVector Cell;
+		double Cost;
+		double Priority;
+		bool operator<(const FStep& Other) const { return Priority < Other.Priority; }
+	};
 
-void PathBuilder::OpenCell(FVector navVertex, float distanceFromStart)
-{	
-	Distance distance{distanceFromStart,DistanceToEnd(navVertex)};
-	distanceInfo.Add(navVertex,distance);
-	opened.Add(navVertex);
-	//InsertByShortestHeuristic(cell, distance);
-}
-
-void PathBuilder::InsertByShortestHeuristic(FVector navVertex, Distance distance)
-{
-	
-	for(int index = 0; index < opened.Num(); index++)
-	{			
-		auto openedDistance = distanceInfo.Find(opened[index]);
-		if(distance.summary < openedDistance->summary)
+	// An actor may have several valid approach cells. Use Dijkstra for that case.
+	TArray<FStep> Open;
+	TMap<FVector, double> Best;
+	TMap<FVector, FVector> Parent;
+	Best.Add(Start, 0.);
+	Open.HeapPush(FStep{Start, 0., 0.});
+	while (!Open.IsEmpty())
+	{
+		FStep Current;
+		Open.HeapPop(Current);
+		if (Current.Cost > Best.FindChecked(Current.Cell)) continue;
+		const auto& Edges = Graph->Graph.FindChecked(Current.Cell).edges;
+		const bool bApproach = bActor && Edges.Contains(Goal) &&
+			(bCentered || FVector::Dist(Query.Actor->GetActorLocation(), Current.Cell) < Graph->CellSize);
+		if (Current.Cell == Goal || bApproach)
 		{
-			opened.Insert(navVertex,index);
+			for (FVector Cell = Current.Cell; ; Cell = Parent.FindChecked(Cell))
+			{
+				Path.PathPoints.Add(Cell);
+				if (Cell == Start) break;
+			}
+			Algo::Reverse(Path.PathPoints);
 			return;
 		}
-	}
-	opened.Add(navVertex);	
-}
-
-
-void PathBuilder::BuildPath()
-{
-	
-	const int begin = 0;
-	FVector current = destination;
-	path.PathPoints.Insert(current,begin);
-	while(current != start)
-	{
-		auto next = GetClosestToStart(current);
-		current = next;		
-		path.PathPoints.Insert(current, begin);
-	}	
-}
-
-bool PathBuilder::HandleBest()
-{
-	if(opened.IsEmpty())
-	{
-		return false;
-	}	
-	FVector closest = GetShortestHeuristic();
-	if(closest == destination)
-	{
-		return true;
-	}
-	auto cells = NavGraph->Graph.Find(closest);
-	if(cells)
-	{
-		for (const auto& cell : cells->edges)
+		for (const FVector& Next : Edges)
 		{
-			const FNavVertexData* VertexData = NavGraph->Graph.Find(cell);
-			/*if(!VertexData->bIsEmpty && cell != destination)
-			{
-				continue;
-			}*/
-			if(distanceInfo.Find(cell) == nullptr)
-			{				
-				if(cell == destination)
-				{
-					if(path.Query.Actor.IsValid())
-					{						
-						if(path.Query.IsCellOriented())
-						{
-							//if actor must be placed in vertex destination is closest vertex to it
-							destination = closest;
-							return true;
-						}
-						else
-						{
-							//if placed on edge its position anyway cast to grid vertex thats wy we nedd to check distance
-							float lengh = (path.Query.Actor->GetActorLocation() - closest).Length();
-							if(lengh < NavGraph->CellSize)
-							{
-								destination = closest;
-								return true;
-							}
-						}
-					}
-					else if(!VertexData->bIsEmpty)
-					{
-						return false;
-					}
-				}
-				if(VertexData->bIsEmpty)
-				{
-					float fromStart = GetDistanceFromStart(cell);				
-					OpenCell(cell,fromStart);
-				}				
-			}
-		}
-		CloseCell(closest);
-		return HandleBest();
-	}
-	else
-	{
-		return false;
-	}	
-}
-
-float PathBuilder::DistanceToEnd(FVector navVertex) const
-{
-	/*
-	auto verticalDistance =  FMath::Abs(end.X - cell.X);
-	auto horysontalDistance =  FMath::Abs(end.X - cell.X);
-	return FMath::Max(verticalDistance, horysontalDistance);*/
-	return (destination - navVertex).Length();
-}
-bool PathBuilder::Success() const
-{
-	return !path.PathPoints.IsEmpty();
-}
-void PathBuilder::CloseCell(FVector navVertex)
-{
-	opened.Remove(navVertex);
-	closed.Add(navVertex);
-}
-FNavPath PathBuilder::GetPath() const
-{	
-	return path;
-}
-FVector PathBuilder::GetShortestHeuristic()
-{
-	FVector bestCell = opened[0];
-	Distance* bestDistance = distanceInfo.Find(bestCell);
-	for(int index = 1; index < opened.Num(); index++)
-	{			
-		Distance* openedDistance = distanceInfo.Find(opened[index]);
-		if(openedDistance->summary < bestDistance->summary)
-		{
-			bestCell = opened[index];
-			bestDistance = openedDistance;
+			const auto* Vertex = Graph->Graph.Find(Next);
+			if (!Vertex || !Vertex->bIsEmpty) continue;
+			const double Cost = Current.Cost + FVector::Dist(Current.Cell, Next);
+			if (const double* Previous = Best.Find(Next); Previous && *Previous <= Cost) continue;
+			Best.Add(Next, Cost);
+			Parent.Add(Next, Current.Cell);
+			Open.HeapPush(FStep{Next, Cost, Cost + (bActor ? 0. : FVector::Dist(Next, Goal))});
 		}
 	}
-	return bestCell;
-	//return *opened.begin();
 }
-FVector PathBuilder::GetClosestToStart(FVector navVertex)
-{
-	auto baseDistance = distanceInfo.Find(navVertex)->fromStart;
-	FVector result;	
-	auto neighbours = NavGraph->Graph.Find(navVertex);;
-	for (auto n : neighbours->edges)
-	{
-		auto distance = distanceInfo.Find(n);
-		if(distance != nullptr)
-		{
-			if(distance->fromStart < baseDistance)
-			{
-				result = n;
-				baseDistance = distance->fromStart;
-			}
-		}
-	}
-	return result;
-}
-
-float PathBuilder::GetDistanceFromStart(FVector navVertex)
-{
-	const FNavVertexData* NavVertexData  = NavGraph->Graph.Find(navVertex);
-	//auto neibours = NavVertexData->edges;
-	if(NavVertexData)
-	{
-		FVector bestCell;
-		Distance* bestFromStart = nullptr;
-		for (const FVector& edge : NavVertexData->edges)
-		{		
-			Distance* temp = distanceInfo.Find(edge);		
-			if(temp != nullptr)
-			{
-				if(bestFromStart == nullptr)
-				{
-					bestFromStart = temp;
-					bestCell = edge;
-				}
-				else
-				{
-					if(bestFromStart->fromStart > temp->fromStart)
-					{
-						bestFromStart = temp;
-						bestCell = edge;
-					}
-				}
-			}		
-		}
-		float result = bestFromStart->fromStart + (navVertex-bestCell).Length();
-		return result;
-	}
-	//temporary
-	return 0;
-}
-
-
-
-
-
-
-

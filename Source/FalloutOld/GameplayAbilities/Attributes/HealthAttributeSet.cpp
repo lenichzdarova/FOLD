@@ -1,73 +1,37 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Attributes/HealthAttributeSet.h"
-#include "GameplayEffectExtension.h"
-#include "Net/UnrealNetwork.h"
 
-void UHealthAttributeSet::OnRep_CurrentHealth(const FGameplayAttributeData& OldData)
+void UHealthAttributeSet::PreAttributeBaseChange(const FGameplayAttribute& Attribute, float& NewValue) const
 {
-	GAMEPLAYATTRIBUTE_REPNOTIFY(UHealthAttributeSet, CurrentHealth, OldData);
-}
-
-float UHealthAttributeSet::GetCurrentHealth() const
-{
-	return CurrentHealth.GetCurrentValue();
-}
-
-void UHealthAttributeSet::SetCurrentHealth(float NewValue)
-{
-	NewValue = FMath::Max(NewValue, 0.0f);
-	UAbilitySystemComponent* AbilitySystemComponent = GetOwningAbilitySystemComponent();
-	if (ensure(AbilitySystemComponent))
+	Super::PreAttributeBaseChange(Attribute, NewValue);
+	if (Attribute == GetCurrentHealthAttribute())
 	{
-		AbilitySystemComponent->SetNumericAttributeBase(GetCurrentHealthAttribute(), NewValue);
-	}	
-}
-
-void UHealthAttributeSet::OnRep_MaxHealth(const FGameplayAttributeData& OldData)
-{
-	GAMEPLAYATTRIBUTE_REPNOTIFY(UHealthAttributeSet, MaxHealth, OldData);
-}
-
-float UHealthAttributeSet::GetMaxHealth() const
-{
-	return MaxHealth.GetCurrentValue();
-}
-
-void UHealthAttributeSet::SetMaxHealth(float NewValue)
-{
-	float delta = NewValue - MaxHealth.GetBaseValue();
-	UAbilitySystemComponent* AbilitySystemComponent = GetOwningAbilitySystemComponent();
-	if (ensure(AbilitySystemComponent))
-	{
-		AbilitySystemComponent->SetNumericAttributeBase(GetMaxHealthAttribute(), NewValue);		
+		NewValue = FMath::Clamp(NewValue, 0.f, MaxHealth.GetBaseValue());
 	}
-	SetCurrentHealth(CurrentHealth.GetBaseValue() + delta);
-}
-
-float UHealthAttributeSet::GetMaxHealthBase() const
-{
-	return MaxHealth.GetBaseValue();
-}
-
-void UHealthAttributeSet::GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const
-{
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME_CONDITION_NOTIFY(UHealthAttributeSet, CurrentHealth, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UHealthAttributeSet, MaxHealth, COND_None, REPNOTIFY_Always )
-}
-
-void UHealthAttributeSet::PostGameplayEffectExecute(const struct FGameplayEffectModCallbackData& Data)
-{
-	Super::PostGameplayEffectExecute(Data);
-
-	if (Data.EvaluatedData.Attribute == GetCurrentHealthAttribute())
+	else if (Attribute == GetMaxHealthAttribute())
 	{
-		SetCurrentHealth(GetCurrentHealth());		
+		NewValue = FMath::Max(0.f, NewValue);
 	}
-	if (Data.EvaluatedData.Attribute == GetMaxHealthAttribute())
+}
+
+void UHealthAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
+{
+	Super::PreAttributeChange(Attribute, NewValue);
+	// Clamp evaluated values without writing temporary modifiers back to the base.
+	if (Attribute == GetCurrentHealthAttribute())
 	{
-		SetMaxHealth(GetMaxHealth());
+		NewValue = FMath::Clamp(NewValue, 0.f, GetMaxHealth());
+	}
+	else if (Attribute == GetMaxHealthAttribute())
+	{
+		NewValue = FMath::Max(0.f, NewValue);
+	}
+}
+
+void UHealthAttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue, float NewValue)
+{
+	Super::PostAttributeChange(Attribute, OldValue, NewValue);
+	if (Attribute == GetMaxHealthAttribute() && CurrentHealth.GetBaseValue() > MaxHealth.GetBaseValue())
+	{
+		SetCurrentHealth(MaxHealth.GetBaseValue());
 	}
 }

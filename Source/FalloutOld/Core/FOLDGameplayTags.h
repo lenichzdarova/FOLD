@@ -1,0 +1,10 @@
+#pragma once
+
+#include "NativeGameplayTags.h"
+
+namespace FOLDTags
+{
+	FALLOUTOLD_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(MoveToLocation);
+	FALLOUTOLD_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Interact);
+	FALLOUTOLD_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Player);
+}

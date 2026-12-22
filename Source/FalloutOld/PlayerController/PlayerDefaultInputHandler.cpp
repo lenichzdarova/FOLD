@@ -1,5 +1,9 @@
 ﻿#include "PlayerDefaultInputHandler.h"
-#include "AbilitySystemBlueprintLibrary.h"
+#include "AbilitySystemComponent.h"
+#include "Abilities/GameplayAbilityTargetTypes.h"
+#include "Abilities/GameplayAbility_Interaction.h"
+#include "Abilities/GameplayAbility_MoveToLocation.h"
+#include "FOLDGameplayTags.h"
 #include "CursorContextComponent.h"
 #include "EnhancedInputComponent.h"
 #include "FOLD_ActorRefSubsystem.h"
@@ -19,41 +23,45 @@ void UPlayerDefaultInputHandler::BindInputEvents()
 	CameraMove = GetInputActionFromConfig(FGameplayTag::RequestGameplayTag("Input.CameraMove"));
 	CameraRotate = GetInputActionFromConfig(FGameplayTag::RequestGameplayTag("Input.CameraRotate"));
 
-	InputComponent->BindAction(Action, ETriggerEvent::Triggered, this, &UPlayerDefaultInputHandler::OnCursorAction);
-	InputComponent->BindAction(RequestContext, ETriggerEvent::Triggered, this, &UPlayerDefaultInputHandler::OnCursorContext);
-	InputComponent->BindAction(Cancel, ETriggerEvent::Triggered, this, &UPlayerDefaultInputHandler::OnCancel);
-	InputComponent->BindAction(CameraMove,ETriggerEvent::Triggered, this, &UPlayerDefaultInputHandler::OnCameraMove);
-	InputComponent->BindAction(CameraRotate, ETriggerEvent::Triggered, this, &UPlayerDefaultInputHandler::OnCameraRotate);	
+	if (Action) InputComponent->BindAction(Action, ETriggerEvent::Started, this, &UPlayerDefaultInputHandler::OnCursorAction);
+	if (RequestContext) InputComponent->BindAction(RequestContext, ETriggerEvent::Triggered, this, &UPlayerDefaultInputHandler::OnCursorContext);
+	if (Cancel) InputComponent->BindAction(Cancel, ETriggerEvent::Started, this, &UPlayerDefaultInputHandler::OnCancel);
+	if (CameraMove) InputComponent->BindAction(CameraMove,ETriggerEvent::Triggered, this, &UPlayerDefaultInputHandler::OnCameraMove);
+	if (CameraRotate) InputComponent->BindAction(CameraRotate, ETriggerEvent::Triggered, this, &UPlayerDefaultInputHandler::OnCameraRotate);
+}
+
+namespace
+{
+	void CancelCursorActions(UAbilitySystemComponent& ASC)
+	{
+		for (UClass* Type : {UGameplayAbility_Interaction::StaticClass(), UGameplayAbility_MoveToLocation::StaticClass()})
+		{
+			if (auto* Spec = ASC.FindAbilitySpecFromClass(Type); Spec && Spec->IsActive())
+			{
+				ASC.CancelAbilityHandle(Spec->Handle);
+			}
+		}
+	}
 }
 
 void UPlayerDefaultInputHandler::OnCursorAction(const FInputActionValue& InputValue)
-{	
+{
 	const FHitResult HitResult = GetHitResult();
-	if (!HitResult.bBlockingHit) return;
-	
-	if (AActor* ControlledActor = GetControlledActor())
-	{		
-		IAbilitySystemInterface* AbilityInterface = Cast<IAbilitySystemInterface>(ControlledActor);
-		if (!AbilityInterface) return;
-		UAbilitySystemComponent* AbilityComponent = AbilityInterface->GetAbilitySystemComponent();
-		if(!AbilityComponent) return;
+	AActor* Target = HitResult.GetActor();
+	AActor* Controlled = GetControlledActor();
+	auto* Interface = Cast<IAbilitySystemInterface>(Controlled);
+	auto* ASC = Interface ? Interface->GetAbilitySystemComponent() : nullptr;
+	if (!ASC || !HitResult.bBlockingHit || !IsValid(Target)) return;
 
-		FGameplayTag AbilityTag;	
-		if(HitResult.GetActor()->GetComponentByClass<UInteractableActorComponent>())
-		{		
-			AbilityTag = FGameplayTag::RequestGameplayTag("GameplayAbilities.Ability.Interact");
-		}		
-		else
-		{		
-			AbilityTag = FGameplayTag::RequestGameplayTag("GameplayAbilities.Ability.MoveToLocation");	
-		}	
-		
-		FGameplayEventData EventData;		
-		EventData.Instigator = ControlledActor;
-		EventData.Target = HitResult.GetActor();			
-		EventData.TargetData.Add(new FGameplayAbilityTargetData_SingleTargetHit(HitResult));
-		AbilityComponent->HandleGameplayEvent(AbilityTag, &EventData);
-	}	
+	const FGameplayTag Tag = Target->FindComponentByClass<UInteractableActorComponent>()
+		? FOLDTags::Interact.GetTag() : FOLDTags::MoveToLocation.GetTag();
+	FGameplayEventData Event;
+	Event.Instigator = Controlled;
+	Event.Target = Target;
+	Event.EventTag = Tag;
+	Event.TargetData.Add(new FGameplayAbilityTargetData_SingleTargetHit(HitResult));
+	CancelCursorActions(*ASC);
+	ASC->HandleGameplayEvent(Tag, &Event);
 }
 
 void UPlayerDefaultInputHandler::OnCursorContext(const FInputActionValue& InputValue)
@@ -62,6 +70,10 @@ void UPlayerDefaultInputHandler::OnCursorContext(const FInputActionValue& InputV
 
 void UPlayerDefaultInputHandler::OnCancel(const FInputActionValue& InputValue)
 {
+	if (auto* Interface = Cast<IAbilitySystemInterface>(GetControlledActor()))
+	{
+		if (auto* ASC = Interface->GetAbilitySystemComponent()) CancelCursorActions(*ASC);
+	}
 }
 
 void UPlayerDefaultInputHandler::OnCameraMove(const FInputActionValue& InputValue)
@@ -92,16 +104,14 @@ void UPlayerDefaultInputHandler::OnCameraRotate(const FInputActionValue& InputVa
 	}
 }
 
-const FHitResult& UPlayerDefaultInputHandler::GetHitResult() const
+FHitResult UPlayerDefaultInputHandler::GetHitResult() const
 {
-	APlayerController* Controller = Cast<APlayerController>(GetOuter());
-	UCursorContextComponent* CursorContextComponent = Controller->GetComponentByClass<UCursorContextComponent>();
-	return  CursorContextComponent->GetHitResult();
+	auto* Controller = Cast<APlayerController>(GetOuter());
+	auto* Cursor = Controller ? Controller->FindComponentByClass<UCursorContextComponent>() : nullptr;
+	return Cursor ? Cursor->GetHitResult() : FHitResult();
 }
 
 AActor* UPlayerDefaultInputHandler::GetControlledActor() const
 {
-	UWorld* World = GetWorld();		
 	return UFOLD_Statics::GetPlayerCharacter(GetWorld());
 }
-

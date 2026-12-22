@@ -6,7 +6,8 @@
 void UPartyViewModel::SetPlayerParty(UPlayerParty* PlayerParty)
 {
 	if (!IsValid(PlayerParty)) return;
-	Party = PlayerParty;	
+	if (Party.IsValid()) Party->Changed.Remove(DelegateHandle);
+	Party = PlayerParty;
 	DelegateHandle = Party->Changed.AddUObject(this, &UPartyViewModel::OnPlayerPartyUpdate);
 	OnPlayerPartyUpdate();	
 }
@@ -25,7 +26,10 @@ void UPartyViewModel::BeginDestroy()
 
 void UPartyViewModel::OnPlayerPartyUpdate()
 {
-	/*
-	CharactersID = Party.Get()->GetPartyMembersID();
-	OnPlayerPartyUpdated.Broadcast();*/
+	CharactersID.Reset();
+	if (Party.IsValid())
+	{
+		for (FGuid ID : Party->GetMembers()) CharactersID.Add(ID.ToString());
+	}
+	OnPlayerPartyUpdated.Broadcast();
 }

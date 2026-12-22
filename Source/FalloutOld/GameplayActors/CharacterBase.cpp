@@ -1,40 +1,35 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "CharacterBase.h"
-#include "Net/UnrealNetwork.h"
+#include "Components/GameFrameworkComponentManager.h"
 
-
-// Sets default values
 ACharacterBase::ACharacterBase(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
-{	
-	// Set this pawn to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;	
+{
+	CharacterExtension = CreateDefaultSubobject<UFOLDCharacterExtensionComponent>(TEXT("CharacterExtension"));
 	AbilitySystemComponent = CreateDefaultSubobject<UFOLDAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
 	IDComponent = CreateDefaultSubobject<UIDComponent>(TEXT("IDComponent"));
 	Interactable = CreateDefaultSubobject<UInteractableActorComponent>(TEXT("InteractableComponent"));
-	AttributeListComponent = CreateDefaultSubobject<UAttributesListComponent>(TEXT("AttributesListComponent"));
-	SkillListComponent = CreateDefaultSubobject<USkillListComponent>(TEXT("SkillListComponent"));
 }
 
-// Called when the game starts or when spawned
+void ACharacterBase::PreInitializeComponents()
+{
+	Super::PreInitializeComponents();
+	UGameFrameworkComponentManager::AddGameFrameworkComponentReceiver(this);
+}
+
 void ACharacterBase::BeginPlay()
 {
-	Super::BeginPlay();	
+	CharacterExtension->Initialize(IDComponent->GetID(), Template, *AbilitySystemComponent);
+	Super::BeginPlay();
+	if (IsValid(this)) CharacterExtension->GrantStartupAbilities();
 }
 
-// Called every frame
-void ACharacterBase::Tick(float DeltaTime)
+void ACharacterBase::EndPlay(const EEndPlayReason::Type Reason)
 {
-	Super::Tick(DeltaTime);	
+	CharacterExtension->Shutdown();
+	UGameFrameworkComponentManager::RemoveGameFrameworkComponentReceiver(this);
+	Super::EndPlay(Reason);
 }
 
 UAbilitySystemComponent* ACharacterBase::GetAbilitySystemComponent() const
 {
 	return AbilitySystemComponent;
 }
-
-
-
-
-

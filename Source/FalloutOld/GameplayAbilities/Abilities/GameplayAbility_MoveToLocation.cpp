@@ -1,38 +1,33 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Abilities/GameplayAbility_MoveToLocation.h"
 
-#include "AbilitySystemInterface.h"
-#include "AIController.h"
-#include "GameplayTagsManager.h"
-#include "Abilities/Tasks/AbilityTask_MoveToLocation.h"
+#include "FOLDGameplayTags.h"
 #include "Tasks/GameplayTask_MoveToLocation.h"
 
 UGameplayAbility_MoveToLocation::UGameplayAbility_MoveToLocation()
 {
-	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-	bRetriggerInstancedAbility = true;	
+	bRetriggerInstancedAbility = true;
 	FAbilityTriggerData Trigger;
-	Trigger.TriggerTag = UGameplayTagsManager::Get().RequestGameplayTag("GameplayAbilities.Ability.MoveToLocation", true);	
+	Trigger.TriggerTag = FOLDTags::MoveToLocation;
+	Trigger.TriggerSource = EGameplayAbilityTriggerSource::GameplayEvent;
 	AbilityTriggers.Add(Trigger);
+}
+
+bool UGameplayAbility_MoveToLocation::PrepareExecution(const FGameplayEventData* Event)
+{
+	const FHitResult* Hit = GetTargetHit(Event);
+	if (!Hit || !Hit->bBlockingHit || !IsValid(GetAvatarActorFromActorInfo())) return false;
+	Destination = Hit->Location;
+	return !Destination.ContainsNaN();
 }
 
 void UGameplayAbility_MoveToLocation::ExecuteAbility()
 {
-	Super::ExecuteAbility();
-
-	auto MoveTask = UGameplayTask::NewTask<UGameplayTask_MoveToLocation>(this);
-	MoveTask->OnTaskEnd.AddDynamic(this, &UGameplayAbility_MoveToLocation::OnMoveTaskEnd);
-
-	auto TargetData = CurrentEventData.TargetData.Get(0);
-	FVector MoveDestination = TargetData->GetHitResult()->Location;
-	
-	MoveTask->SetDestination(MoveDestination);
-	MoveTask->ReadyForActivation();
+	auto* Move = UGameplayTask_MoveToLocation::Create(this, Destination);
+	Move->OnFinished.BindUObject(this, &UGameplayAbility_MoveToLocation::OnMoveTaskEnd);
+	Move->ReadyForActivation();
 }
 
-void UGameplayAbility_MoveToLocation::OnMoveTaskEnd()
-{	
-	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), false, false);
+void UGameplayAbility_MoveToLocation::OnMoveTaskEnd(bool bSuccess)
+{
+	FinishExecution(bSuccess);
 }

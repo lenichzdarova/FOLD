@@ -12,12 +12,15 @@ UNavigationPath* UGridNavigationSubsystem::FindPathSync(UObject* WorldContextObj
 {
 	UNavigationSystemV1* NavSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	INavAgentInterface* NavAgent = Cast<INavAgentInterface>(PathfindingContext);
+	if (!NavSystem || !NavAgent || CellSize <= 0.f || NavSystem->GetNavigationBounds().Num() == 0) return nullptr;
 	const FNavAgentProperties& AgentProperties = NavAgent->GetNavAgentPropertiesRef();		
 	
 	ANavigationData* NavigationData = NavSystem->GetNavDataForProps(AgentProperties, PathfindingContext->GetActorLocation());
+	if (!NavigationData) return nullptr;
 	const FPathFindingQuery Query(PathfindingContext, *NavigationData, PathfindingContext->GetActorLocation(),
 		PathEnd, UNavigationQueryFilter::GetQueryFilter(*NavigationData, PathfindingContext, FilterClass));
 	FPathFindingResult PathFindingResult = NavSystem->FindPathSync(Query);	
+	if (!PathFindingResult.IsSuccessful() || !PathFindingResult.Path.IsValid()) return nullptr;
 	return TransformRegularPathToGrid(PathFindingResult.Path);
 }
 
@@ -27,7 +30,7 @@ FVector UGridNavigationSubsystem::WorldToGrid(const FVector& WorldLocation) cons
 	//Remake this in future
 	UNavigationSystemV1* NavSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	auto& bounds = NavSystem->GetNavigationBounds();
-	FVector minBounds;
+	FVector minBounds = FVector::ZeroVector;
 	for (auto bound : bounds)
 	{
 		minBounds = bound.AreaBox.Min;
@@ -81,6 +84,11 @@ void UGridNavigationSubsystem::SegmentToCells(TArray<FVector>& points, const FVe
 {
 	int LengthInCells = CellCountBresenham(segmentStart, segmentEnd);	
 	float distance = FVector::Dist(segmentStart, segmentEnd);
+	if (LengthInCells == 0)
+	{
+		points.AddUnique(WorldToGrid(segmentEnd));
+		return;
+	}
 	float distancePerCell = distance/LengthInCells;
 
 	FVector pathVector = segmentEnd - segmentStart;

@@ -32,6 +32,6 @@ private:
 	void OnCameraMove(const FInputActionValue& InputValue);
 	void OnCameraRotate(const FInputActionValue& InputValue);
 
-	const FHitResult& GetHitResult() const;
+	FHitResult GetHitResult() const;
 	AActor* GetControlledActor() const;
 };

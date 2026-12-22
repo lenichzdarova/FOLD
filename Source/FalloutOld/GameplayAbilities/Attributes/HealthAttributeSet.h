@@ -1,5 +1,3 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -12,35 +10,25 @@ class FALLOUTOLD_API UHealthAttributeSet : public UAttributeSet
 {
 	GENERATED_BODY()
 
-	//current health
+public:
+	GAMEPLAYATTRIBUTE_PROPERTY_GETTER(UHealthAttributeSet, CurrentHealth)
+	GAMEPLAYATTRIBUTE_VALUE_GETTER(CurrentHealth)
+	GAMEPLAYATTRIBUTE_VALUE_SETTER(CurrentHealth)
+	GAMEPLAYATTRIBUTE_VALUE_INITTER(CurrentHealth)
+
+	GAMEPLAYATTRIBUTE_PROPERTY_GETTER(UHealthAttributeSet, MaxHealth)
+	GAMEPLAYATTRIBUTE_VALUE_GETTER(MaxHealth)
+	GAMEPLAYATTRIBUTE_VALUE_SETTER(MaxHealth)
+	GAMEPLAYATTRIBUTE_VALUE_INITTER(MaxHealth)
+
+	virtual void PreAttributeBaseChange(const FGameplayAttribute& Attribute, float& NewValue) const override;
+	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
+	virtual void PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue, float NewValue) override;
+
 protected:
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, ReplicatedUsing = OnRep_CurrentHealth, Category = "Health")
+	UPROPERTY(BlueprintReadOnly, Category="Attributes")
 	FGameplayAttributeData CurrentHealth;
-	UFUNCTION()
-	void OnRep_CurrentHealth(const FGameplayAttributeData& OldData);
 
-public:	
-	GAMEPLAYATTRIBUTE_PROPERTY_GETTER(UHealthAttributeSet, CurrentHealth);
-	float GetCurrentHealth() const;
-	void SetCurrentHealth(float NewValue);
-	GAMEPLAYATTRIBUTE_VALUE_INITTER(CurrentHealth);
-
-	//maxhealth
-protected:
-	UPROPERTY(EditAnywhere, BlueprintReadOnly,ReplicatedUsing = OnRep_MaxHealth, Category = "Health")
+	UPROPERTY(BlueprintReadOnly, Category="Attributes")
 	FGameplayAttributeData MaxHealth;
-	UFUNCTION()
-	void OnRep_MaxHealth(const FGameplayAttributeData& OldData);
-public:
-	
-	GAMEPLAYATTRIBUTE_PROPERTY_GETTER(UHealthAttributeSet, MaxHealth);
-	float GetMaxHealth() const;
-	void SetMaxHealth(float NewValue);
-	float GetMaxHealthBase() const;	
-	GAMEPLAYATTRIBUTE_VALUE_INITTER(MaxHealth);
-
-	//replication
-public:
-	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
-	virtual void PostGameplayEffectExecute(const struct FGameplayEffectModCallbackData& Data) override;	
 };

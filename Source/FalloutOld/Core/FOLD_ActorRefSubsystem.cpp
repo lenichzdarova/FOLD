@@ -2,6 +2,7 @@
 
 
 #include "FOLD_ActorRefSubsystem.h"
+#include "Engine/World.h"
 
 void UFOLD_ActorRefSubsystem::RegisterActor(AActor* Actor, const FGameplayTag& Tag, const FGuid& Guid)
 {
@@ -26,11 +27,15 @@ AActor* UFOLD_ActorRefSubsystem::GetActorByTag(FGameplayTag ActorTag)
 
 AActor* UFOLD_ActorRefSubsystem::GetActorByTagStatic(const UObject* WorldContext, FGameplayTag ActorTag)
 {
-	return nullptr;
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	auto* Registry = World ? World->GetSubsystem<UFOLD_ActorRefSubsystem>() : nullptr;
+	return Registry ? Registry->GetActorByTag(ActorTag) : nullptr;
 }
 
 const FGuid& UFOLD_ActorRefSubsystem::GetActorGuid(FGameplayTag ActorTag)
 {
-	return *ActorGuids.Find(ActorTag);
+	static const FGuid Invalid;
+	const FGuid* Found = ActorGuids.Find(ActorTag);
+	return Found ? *Found : Invalid;
 }
 

@@ -4,6 +4,7 @@
 #include "FOLD_Statics.h"
 
 #include "FOLD_ActorRefSubsystem.h"
+#include "FOLDGameplayTags.h"
 #include "FOLD_GameInstanceBase.h"
 #include "Misc/PlayerParty.h"
 
@@ -12,16 +13,15 @@ AActor* UFOLD_Statics::GetPlayerCharacter(UObject* WorldContext)
 	UWorld* World = GetWorldFromContext(WorldContext);
 	if (!World) return nullptr;
 	UFOLD_ActorRefSubsystem* RefSubsystem = World->GetSubsystem<UFOLD_ActorRefSubsystem>();
-	UPlayerParty* Party = GetPlayerParty(World);
-	return RefSubsystem->GetActorByTag(Party->GetPlayerTag());
+	return RefSubsystem ? RefSubsystem->GetActorByTag(FOLDTags::Player) : nullptr;
 }
 
 UPlayerParty* UFOLD_Statics::GetPlayerParty(UObject* WorldContext)
 {
 	UWorld* World = GetWorldFromContext(WorldContext);
-	UGameInstance* GameInstance = World->GetGameInstance();
+	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 	UFOLD_GameInstanceBase* FOLDGameInstance = Cast<UFOLD_GameInstanceBase>(GameInstance);
-	return  FOLDGameInstance->GetPlayerParty();
+	return FOLDGameInstance ? FOLDGameInstance->GetPlayerParty() : nullptr;
 }
 
 UWorld* UFOLD_Statics::GetWorldFromContext(const UObject* Context)

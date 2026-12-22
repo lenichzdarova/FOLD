@@ -41,6 +41,11 @@ void AFOLD_GameMode::HandlePlayerPartySpawn()
 		UFOLD_ActorRefSubsystem* RefSubsystem = World->GetSubsystem<UFOLD_ActorRefSubsystem>();
 		AActor* Actor = RefSubsystem->GetActorByTag(SpawnZoneTag);
 		APlayerSpawnZone* SpawnZone = Cast<APlayerSpawnZone>(Actor);
+		if (!IsValid(SpawnZone))
+		{
+			UE_LOG(LogTemp, Error, TEXT("Missing player spawn zone %s in %s"), *SpawnZoneTag.ToString(), *World->GetName());
+			return;
+		}
 		SpawnZone->MovePlayerActorsToSpawnZone();		
 	}	
 }

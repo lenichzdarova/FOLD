@@ -30,6 +30,10 @@
 	],
 	"Plugins": [
 		{
+			"Name": "ModularGameplay",
+			"Enabled": true
+		},
+		{
 			"Name": "CommonUI",
 			"Enabled": true
 		},
