@@ -1,7 +1,7 @@
 @echo off
 setlocal
 if not defined UE_ROOT (
-  echo Set UE_ROOT to the UE 5.6 installation directory.
+  echo Set UE_ROOT to the UE 5.8 installation directory.
   exit /b 2
 )
 call "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun ^

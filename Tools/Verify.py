@@ -50,17 +50,17 @@ def check_report(report):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--ue", default=os.environ.get("UE_ROOT"), help="UE installation, e.g. C:/Epic/UE_5.6")
+    parser.add_argument("--ue", default=os.environ.get("UE_ROOT"), help="UE installation, e.g. C:/Epic/UE_5.8")
     args = parser.parse_args()
     if not args.ue:
-        parser.error("Set UE_ROOT or supply --ue with the UE 5.6 installation path")
+        parser.error("Set UE_ROOT or supply --ue with the UE 5.8 installation path")
     engine = Path(args.ue).resolve() / "Engine"
     version = engine / "Build/Build.version"
     if not version.is_file():
         parser.error(f"Cannot find {version}")
     values = json.loads(version.read_text(encoding="utf-8-sig"))
-    if (values["MajorVersion"], values["MinorVersion"]) != (5, 6):
-        parser.error("Expected Unreal Engine 5.6")
+    if (values["MajorVersion"], values["MinorVersion"]) != (5, 8):
+        parser.error("Expected Unreal Engine 5.8")
     root = PROJECT.parent / "Saved/Automation"
     root.mkdir(exist_ok=True, parents=True)
     report = Path(tempfile.mkdtemp(prefix="FOLD-", dir=root))

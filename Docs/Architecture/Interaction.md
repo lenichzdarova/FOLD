@@ -30,7 +30,7 @@ UFOLDCursorComponent обновляет цель и список вариант�
 
 Для старых Blueprint с интерфейсом Interactable без нового интерфейса и без предложенных вариантов предусмотрена команда Использовать. Она вызывает существующее событие Interact. Содержимое контейнера и диалоги относятся к отдельным системам.
 
-## Проверка UE 5.6
+## Проверка UE 5.8
 
 Собрать FalloutOldEditor. В Session Frontend запустить FOLD.Interaction.ChoiceOrder и FOLD.Interaction.Availability. В PIE проверить следующие сценарии.
 
