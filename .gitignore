@@ -69,3 +69,4 @@ Plugins/Developer/
 
 # Local Unreal Engine overrides (EOS and Android File Server credentials)
 /Config/UserEngine.ini
+/Config/UserEngine.ini.disabled

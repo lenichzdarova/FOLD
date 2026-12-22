@@ -22,8 +22,6 @@ public class FalloutOld : ModuleRules
 			"GridNavigation",
 			"NavigationSystem",
 			"GameplayTags",
-			"OnlineSubsystem",
-			"OnlineSubsystemUtils", 
 			"GameplayAbilities",
 			"GameplayTasks"
 		});
