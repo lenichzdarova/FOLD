@@ -16,6 +16,7 @@ AActorBase::AActorBase()
 // Called when the game starts or when spawned
 void AActorBase::BeginPlay()
 {
+	AbilitySystemComponent->InitAbilityActorInfo(this, this);
 	Super::BeginPlay();
 }
 

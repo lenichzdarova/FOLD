@@ -1,93 +1,96 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "DoorBase.h"
 
-#include "DoorBehaviourComponentBase.h"
+#include "FOLDGameplayTags.h"
+#include "Interaction/FOLDInteractionAbilities.h"
 
-
-// Sets default values
 ADoorBase::ADoorBase()
 {
-	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;
-	InteractableComponent = CreateDefaultSubobject<UInteractableActorComponent>("Interactable component");
+	InteractableComponent = CreateDefaultSubobject<UInteractableActorComponent>(TEXT("Interactable component"));
+}
+
+void ADoorBase::BeginPlay()
+{
+	Super::BeginPlay();
+	SetDoorState(bIsOpened);
+	if (!AbilitySystemComponent->FindAbilitySpecFromClass(UFOLDDoorInteraction::StaticClass()))
+	{
+		AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(UFOLDDoorInteraction::StaticClass(), 1));
+	}
+}
+
+TArray<FFOLDInteractionOption> ADoorBase::GatherInteractionOptions_Implementation(
+	const FFOLDInteractionQuery& Query) const
+{
+	TArray<FFOLDInteractionOption> Options;
+	if (!IsMoving())
+	{
+		auto& Toggle = Options.AddDefaulted_GetRef();
+		Toggle.Action = bIsOpened ? FOLDTags::CloseDoor.GetTag() : FOLDTags::OpenDoor.GetTag();
+		Toggle.Cursor = InteractableComponent->InteractionContextTag.IsValid()
+			? InteractableComponent->InteractionContextTag : FOLDTags::OpenDoor.GetTag();
+		Toggle.Label = bIsOpened ? NSLOCTEXT("FOLD", "Close", "Закрыть") : NSLOCTEXT("FOLD", "Open", "Открыть");
+		Toggle.Priority = 100;
+		Toggle.Executor = EFOLDInteractionExecutor::Target;
+		Toggle.Ability = UFOLDDoorInteraction::StaticClass();
+	}
+	auto& Inspect = Options.AddDefaulted_GetRef();
+	Inspect.Action = FOLDTags::Inspect;
+	Inspect.Cursor = FOLDTags::Inspect;
+	Inspect.Label = NSLOCTEXT("FOLD", "Inspect", "Осмотреть");
+	Inspect.Range = 1200.f;
+	Inspect.Ability = UFOLDInspectInteraction::StaticClass();
+	return Options;
 }
 
 void ADoorBase::Open()
-{	
-	TArray<UDoorBehaviourComponentBase*> ComponentsArray;
-	GetComponents<UDoorBehaviourComponentBase>(ComponentsArray);	
-	for (UDoorBehaviourComponentBase* Component : ComponentsArray)
-	{
-		Component->StartOpen();
-		if (!Longest)
-		{
-			Longest = Component;
-			continue;
-		}
-		if (Longest->GetEvaluationTime() < Component->GetEvaluationTime())
-		{
-			Longest = Component;
-		}		
-	}
-	Longest->OnEvaluationComplete.AddDynamic(this, &ADoorBase::OnEvaluationCompleted);
-	bIsOpened = true;	
+{
+	Animate(true);
 }
 
 void ADoorBase::Close()
 {
-	TArray<UDoorBehaviourComponentBase*> ComponentsArray;
-	GetComponents<UDoorBehaviourComponentBase>(ComponentsArray);	
-	for (UDoorBehaviourComponentBase* Component : ComponentsArray)
+	Animate(false);
+}
+
+void ADoorBase::Animate(bool bOpened)
+{
+	if (IsMoving() || bIsOpened == bOpened) return;
+	TInlineComponentArray<UDoorBehaviourComponentBase*> Behaviours(this);
+	for (auto* Behaviour : Behaviours)
 	{
-		Component->StartClose();
-		if (!Longest)
-		{
-			Longest = Component;
-			continue;
-		}
-		if (Longest->GetEvaluationTime() < Component->GetEvaluationTime())
-		{
-			Longest = Component;
-		}		
+		if (Behaviour->GetEvaluationTime() > 0.f &&
+			(!Longest || Longest->GetEvaluationTime() < Behaviour->GetEvaluationTime())) Longest = Behaviour;
 	}
-	Longest->OnEvaluationComplete.AddDynamic(this, &ADoorBase::OnEvaluationCompleted);
-	bIsOpened = false;	
+	bIsOpened = bOpened;
+	if (Longest) Longest->OnEvaluationComplete.AddUniqueDynamic(this, &ADoorBase::OnEvaluationCompleted);
+	for (auto* Behaviour : Behaviours)
+	{
+		if (bOpened) Behaviour->StartOpen();
+		else Behaviour->StartClose();
+	}
 }
 
 void ADoorBase::SetDoorState(bool bOpened)
 {
-	TArray<UDoorBehaviourComponentBase*> ComponentsArray;
-	GetComponents<UDoorBehaviourComponentBase>(ComponentsArray);	
-	for (UDoorBehaviourComponentBase* Component : ComponentsArray)
-	{
-		Component->SetCurrentState(bIsOpened);
-	}
+	OnEvaluationCompleted();
 	bIsOpened = bOpened;
+	TInlineComponentArray<UDoorBehaviourComponentBase*> Behaviours(this);
+	for (auto* Behaviour : Behaviours) Behaviour->SetCurrentState(bOpened);
 }
 
 void ADoorBase::OnEvaluationCompleted()
 {
-	Longest->OnEvaluationComplete.RemoveAll(this);	
+	if (IsValid(Longest)) Longest->OnEvaluationComplete.RemoveAll(this);
+	Longest = nullptr;
 }
 
 void ADoorBase::PostLoadInit_Implementation()
 {
-	SetDoorState(bIsOpened);
+	if (HasActorBegunPlay()) SetDoorState(bIsOpened);
 	Super::PostLoadInit_Implementation();
 }
 
 void ADoorBase::Interact_Implementation(const AActor* InInstigator)
-{	
-	IInteractable::Interact_Implementation(InInstigator);
-	if (bIsOpened)
-	{
-		Close();
-	}
-	else
-	{
-		Open();
-	}		
+{
+	Animate(!bIsOpened);
 }
-

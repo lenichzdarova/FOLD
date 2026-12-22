@@ -1,5 +1,3 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -10,37 +8,45 @@
 #include "DoorBase.generated.h"
 
 UCLASS(Abstract)
-class FALLOUTOLD_API ADoorBase : public AActorBase, public IInteractable
+class FALLOUTOLD_API ADoorBase : public AActorBase, public IInteractable, public IFOLDInteractionTarget
 {
 	GENERATED_BODY()
 
 public:
-	// Sets default values for this actor's properties
 	ADoorBase();
 
-public:
 	UFUNCTION(BlueprintCallable, Category="Door")
 	virtual void Open();
+
 	UFUNCTION(BlueprintCallable, Category="Door")
 	virtual void Close();
+
 	UFUNCTION(BlueprintCallable, Category="Door")
 	virtual void SetDoorState(bool bOpened);
+
+	bool IsOpen() const { return bIsOpened; }
+	bool IsMoving() const { return IsValid(Longest); }
+
+	virtual void PostLoadInit_Implementation() override;
+	virtual void Interact_Implementation(const AActor* InInstigator) override;
+	virtual TArray<FFOLDInteractionOption> GatherInteractionOptions_Implementation(
+		const FFOLDInteractionQuery& Query) const override;
+
 protected:
-	UPROPERTY(EditAnywhere, Category="Door")
-	bool bReverseBehaviour = false;
+	virtual void BeginPlay() override;
+
 	UPROPERTY(SaveGame, EditAnywhere, Category="Door")
 	bool bIsOpened = false;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "Interaction", meta=(AllowPrivateAccess = "true"))
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Interaction")
 	TObjectPtr<UInteractableActorComponent> InteractableComponent;
+
+private:
+	void Animate(bool bOpened);
 
 	UFUNCTION()
 	void OnEvaluationCompleted();
-	
-private:
-	UPROPERTY()
-	UDoorBehaviourComponentBase* Longest = nullptr;	
-	
-public:
-	virtual void PostLoadInit_Implementation() override;
-	virtual void Interact_Implementation(const AActor* InInstigator) override;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDoorBehaviourComponentBase> Longest;
 };

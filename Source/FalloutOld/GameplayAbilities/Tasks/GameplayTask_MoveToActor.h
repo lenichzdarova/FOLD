@@ -9,5 +9,5 @@ class FALLOUTOLD_API UGameplayTask_MoveToActor : public UFOLDTaskBase
 	GENERATED_BODY()
 
 public:
-	static UGameplayTask_MoveToActor* Create(UGameplayAbility* OwnerAbility, AActor* Target);
+	static UGameplayTask_MoveToActor* Create(UGameplayAbility* OwnerAbility, AActor* Target, float Range);
 };

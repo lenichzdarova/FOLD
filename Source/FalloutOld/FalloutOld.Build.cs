@@ -8,6 +8,8 @@ public class FalloutOld : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 	
+		PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore" });
+
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core",

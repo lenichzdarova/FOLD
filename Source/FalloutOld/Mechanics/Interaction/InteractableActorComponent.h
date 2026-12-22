@@ -1,24 +1,24 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameplayTagContainer.h"
-#include "UObject/Interface.h"
+#include "Components/ActorComponent.h"
+#include "Interaction/FOLDInteraction.h"
 #include "InteractableActorComponent.generated.h"
 
-// This class does not need to be modified.
-UCLASS(ClassGroup=(FOLD), meta=(BlueprintSpawnableComponent))
-class UInteractableActorComponent : public UActorComponent
+UCLASS(Blueprintable, ClassGroup=(FOLD), meta=(BlueprintSpawnableComponent))
+class FALLOUTOLD_API UInteractableActorComponent : public UActorComponent, public IFOLDInteractionTarget
 {
 	GENERATED_BODY()
 
-	private:
-	UPROPERTY(EditAnywhere)
+public:
+	UInteractableActorComponent() { bAutoActivate = true; }
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Interaction")
+	TArray<FFOLDInteractionOption> Options;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Interaction")
 	FGameplayTag InteractionContextTag;
-	
-	public:
-	UFUNCTION(BlueprintCallable)
-	void Interact(const AActor* InInstigator);	
-	const FGameplayTag& GetInteractionTypeTag() const { return InteractionContextTag; }
+
+	virtual TArray<FFOLDInteractionOption> GatherInteractionOptions_Implementation(
+		const FFOLDInteractionQuery& Query) const override;
 };

@@ -10,7 +10,7 @@ UDoorRotationCurveBehaviour::UDoorRotationCurveBehaviour()
 	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
 	// off to improve performance if you don't need them.
 	PrimaryComponentTick.bCanEverTick = true;
-	
+
 	// ...
 }
 
@@ -20,33 +20,36 @@ void UDoorRotationCurveBehaviour::BeginPlay()
 {
 	Super::BeginPlay();
 	// ...
-	Curve->GetTimeRange(MinTime,MaxTime);	
+	if (Curve) Curve->GetTimeRange(MinTime, MaxTime);
 }
 
 void UDoorRotationCurveBehaviour::StartOpen()
 {
+	if (!Curve) return;
 	CurrentTime = MinTime;
 	auto& TimerManager = GetWorld()->GetTimerManager();
-	TimerManager.SetTimer(TimerHandle, this, &UDoorRotationCurveBehaviour::HandleOpen, GetWorld()->DeltaRealTimeSeconds, true);	
+	TimerManager.SetTimer(TimerHandle, this, &UDoorRotationCurveBehaviour::HandleOpen, FMath::Max(0.001f, GetWorld()->GetDeltaSeconds()), true);
 }
 
 void UDoorRotationCurveBehaviour::StartClose()
 {
+	if (!Curve) return;
 	CurrentTime = MaxTime;
 	auto& TimerManager = GetWorld()->GetTimerManager();
-	TimerManager.SetTimer(TimerHandle, this, &UDoorRotationCurveBehaviour::HandleClose, GetWorld()->DeltaRealTimeSeconds, true);	
+	TimerManager.SetTimer(TimerHandle, this, &UDoorRotationCurveBehaviour::HandleClose, FMath::Max(0.001f, GetWorld()->GetDeltaSeconds()), true);
 }
 
 void UDoorRotationCurveBehaviour::SetCurrentState(bool bIsOpen)
 {
+	if (!Curve) return;
 	GetWorld()->GetTimerManager().ClearTimer(TimerHandle);
 	CurrentTime = bIsOpen ? MaxTime : MinTime;
-	RotateDoorMesh();	
+	RotateDoorMesh();
 }
 
 void UDoorRotationCurveBehaviour::HandleOpen()
 {
-	auto TimeDelta = GetWorld()->DeltaRealTimeSeconds;
+	auto TimeDelta = GetWorld()->GetDeltaSeconds();
 	CurrentTime += TimeDelta;
 	bool isFinished = false;
 	if (CurrentTime >= MaxTime)
@@ -57,14 +60,14 @@ void UDoorRotationCurveBehaviour::HandleOpen()
 	RotateDoorMesh();
 	if (isFinished)
 	{
-		GetWorld()->GetTimerManager().ClearTimer(TimerHandle);		
-		OnEvaluationComplete.Broadcast();		
-	} 
+		GetWorld()->GetTimerManager().ClearTimer(TimerHandle);
+		OnEvaluationComplete.Broadcast();
+	}
 }
 
 void UDoorRotationCurveBehaviour::HandleClose()
 {
-	auto TimeDelta = GetWorld()->DeltaRealTimeSeconds;
+	auto TimeDelta = GetWorld()->GetDeltaSeconds();
 	CurrentTime -= TimeDelta;
 	bool isFinished = false;
 	if (CurrentTime <= MinTime)
@@ -76,7 +79,7 @@ void UDoorRotationCurveBehaviour::HandleClose()
 	if (isFinished)
 	{
 		GetWorld()->GetTimerManager().ClearTimer(TimerHandle);
-		OnEvaluationComplete.Broadcast();		
+		OnEvaluationComplete.Broadcast();
 	}
 }
 
@@ -93,6 +96,5 @@ void UDoorRotationCurveBehaviour::RotateDoorMesh()
 	{
 		DoorSceneComponent = GetOwner()->GetComponentByClass<UStaticMeshComponent>();
 	}
-	DoorSceneComponent->SetRelativeRotation(Rotator);
+	if (DoorSceneComponent) DoorSceneComponent->SetRelativeRotation(Rotator);
 }
-

@@ -1,11 +1,11 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Interaction/FOLDInteraction.h"
 #include "CursorContextComponent.generated.h"
 
+class UFOLDInteractionPopup;
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class FALLOUTOLD_API UCursorContextComponent : public UActorComponent
@@ -13,18 +13,35 @@ class FALLOUTOLD_API UCursorContextComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	// Sets default values for this component's properties
 	UCursorContextComponent();
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
-public:
-	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
-	                           FActorComponentTickFunction* ThisTickFunction) override;
+	void PrimaryAction();
+	void OpenMenu();
+	void Cancel();
+	void ShowNotice(const FText& Message);
+
+	UFUNCTION(BlueprintPure, Category="Interaction")
+	TArray<FFOLDInteractionOption> GetFocusedOptions() const { return Options; }
 
 private:
-	FHitResult HitResult;
+	void Refresh();
+	void Select(int32 Index);
+	void SendCommand(const FFOLDInteractionOption* Choice);
+	void ShowPopup(bool bNotice, const TArray<FText>& Labels);
+	void ClosePopup();
+	void CancelMovement();
 
-public:
-	const FHitResult& GetHitResult() const { return HitResult; }
-	
+	UPROPERTY(Transient)
+	FFOLDInteractionQuery Focus;
+
+	UPROPERTY(Transient)
+	TArray<FFOLDInteractionOption> Options;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFOLDInteractionPopup> Popup;
+
+	bool bMenuOpen = false;
+	FTimerHandle NoticeTimer;
 };

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Abilities/FOLD_GameplayAbility.h"
+#include "Interaction/FOLDInteraction.h"
 #include "GameplayAbility_Interaction.generated.h"
 
 UCLASS(BlueprintType)
@@ -17,5 +18,10 @@ protected:
 
 private:
 	void OnMoveTaskEnd(bool bSuccess);
-	TWeakObjectPtr<AActor> Target;
+
+	UPROPERTY(Transient)
+	FFOLDInteractionQuery Query;
+
+	UPROPERTY(Transient)
+	FFOLDInteractionOption Selected;
 };

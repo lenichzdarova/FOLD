@@ -5,5 +5,5 @@
 
 void UWidgetCursor::SetCursorAppearance(UTexture2D* CursorAppearance)
 {
-	cursorImage->SetBrushFromTexture(CursorAppearance);	
+	if (cursorImage) cursorImage->SetBrushFromTexture(CursorAppearance);
 }
