@@ -1,29 +1,23 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
-#include "SkillModificator.h"
-#include "SkillData.h"
+#include "Mechanics/Skills/SkillModificator.h"
+#include "Mechanics/Skills/SkillData.h"
 #include "UObject/Object.h"
 #include "Skill.generated.h"
-
-/**
- * 
- */
 
 UCLASS(Blueprintable)
 class  FALLOUTOLD_API USkill: public UObject
 {
 	GENERATED_BODY()
-	
-private:	
+
+private:
 	UPROPERTY(SaveGame)
 	FSkillData SkillData;
 	UPROPERTY()
 	TSet<USkillModificator*> Modifiers;
-	
+
 public:
 	UFUNCTION()
 	FSkillData GetBaseSkillData() const { return SkillData; }

@@ -1,25 +1,16 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+#include "GameplayActors/Doors/DoorRotationCurveBehaviour.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
-
-#include "DoorRotationCurveBehaviour.h"
-
-
-// Sets default values for this component's properties
 UDoorRotationCurveBehaviour::UDoorRotationCurveBehaviour()
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
-	PrimaryComponentTick.bCanEverTick = true;
-
-	// ...
+	PrimaryComponentTick.bCanEverTick = false;
 }
 
-
-// Called when the game starts
 void UDoorRotationCurveBehaviour::BeginPlay()
 {
 	Super::BeginPlay();
-	// ...
 	if (Curve) Curve->GetTimeRange(MinTime, MaxTime);
 }
 

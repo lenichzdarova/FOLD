@@ -1,14 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "AActorBase.h"
-#include "DoorBehaviourComponentBase.h"
-#include "Interaction/Interactable.h"
-#include "Interaction/InteractableActorComponent.h"
+#include "GameplayActors/FOLDActor.h"
+#include "GameplayActors/Doors/DoorBehaviourComponentBase.h"
+#include "Mechanics/Interaction/Interactable.h"
+#include "Mechanics/Interaction/InteractableActorComponent.h"
 #include "DoorBase.generated.h"
 
 UCLASS(Abstract)
-class FALLOUTOLD_API ADoorBase : public AActorBase, public IInteractable, public IFOLDInteractionTarget
+class FALLOUTOLD_API ADoorBase : public AFOLDActor, public IInteractable, public IFOLDInteractionTarget
 {
 	GENERATED_BODY()
 

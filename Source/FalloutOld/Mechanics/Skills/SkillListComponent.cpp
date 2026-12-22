@@ -1,14 +1,11 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
-#include "SkillListComponent.h"
+#include "Mechanics/Skills/SkillListComponent.h"
 
 USkillListComponent::USkillListComponent()
 {
 	//первичная инициализация через дата ассет. !!! Не учитывает, если скиллист изменился!!!
 	if (Config)
 	{
-		
+
 	}
 }
 

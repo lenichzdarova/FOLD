@@ -1,69 +1,84 @@
 #include "Character/FOLDCharacterExtensionComponent.h"
+#include "GameFramework/Actor.h"
 
 #include "Character/FOLDCharacterInstance.h"
-#include "CharacterTemplate.h"
-#include "FOLDAbilitySystemComponent.h"
-#include "Abilities/GameplayAbility_Interaction.h"
-#include "Abilities/GameplayAbility_MoveToLocation.h"
+#include "Character/FOLDHealthComponent.h"
+#include "GameplayActors/FOLDCharacterDefinition.h"
+#include "GameplayAbilities/FOLDAbilitySystemComponent.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbilityMove.h"
 #include "Components/GameFrameworkComponentManager.h"
+#include "Core/FOLDLog.h"
+#include "Core/FOLDGameplayTags.h"
 #include "Engine/GameInstance.h"
 
-void UFOLDCharacterExtensionComponent::Transition(EFOLDCharacterInitState Next)
-{
-	State = Next;
-	OnStateChanged.Broadcast(State);
-}
+const FName UFOLDCharacterExtensionComponent::FeatureName(TEXT("FOLD.Character"));
 
-void UFOLDCharacterExtensionComponent::Initialize(FGuid ID, TSoftObjectPtr<UCharacterTemplate> TemplateAsset,
+void UFOLDCharacterExtensionComponent::Initialize(FGuid ID, TSoftObjectPtr<UFOLDCharacterDefinition> TemplateAsset,
 	UFOLDAbilitySystemComponent& ASC)
 {
-	if (State != EFOLDCharacterInitState::Spawned) return;
+	if (Instance) return;
 	auto* GI = GetOwner()->GetGameInstance();
-	auto* Registry = GI ? GI->GetSubsystem<UFOLDCharacterRegistry>() : nullptr;
+	auto* Registry = GI ? GI->GetSubsystem<UFOLDEntitySubsystem>() : nullptr;
 	auto* Definition = TemplateAsset.LoadSynchronous();
-	if (!Registry || !ID.IsValid() || (!TemplateAsset.IsNull() && !Definition))
+	if (Registry && (TemplateAsset.IsNull() || Definition))
 	{
-		UE_LOG(LogTemp, Error, TEXT("Character data unavailable for %s"), *GetNameSafe(GetOwner()));
-		Transition(EFOLDCharacterInitState::Failed);
-		return;
+		Instance = Registry->ResolveCharacter(ID, Definition);
 	}
-	Transition(EFOLDCharacterInitState::DataAvailable);
-	Instance = Registry->Resolve(ID, Definition);
 	if (!Instance)
 	{
-		Transition(EFOLDCharacterInitState::Failed);
+		UE_LOG(LogFOLDEntity, Error, TEXT("Cannot initialize %s (%s)"), *GetNameSafe(GetOwner()), *ID.ToString());
 		return;
 	}
-	Transition(EFOLDCharacterInitState::InstanceInitialized);
 	AbilitySystem = &ASC;
-	ASC.InitializeCharacter(*GetOwner());
-	Instance->Apply(ASC);
-	Transition(EFOLDCharacterInitState::AbilitySystemInitialized);
+	CheckDefaultInitialization();
 }
 
-void UFOLDCharacterExtensionComponent::GrantStartupAbilities()
+bool UFOLDCharacterExtensionComponent::CanChangeInitState(UGameFrameworkComponentManager* Manager,
+	FGameplayTag CurrentState, FGameplayTag DesiredState) const
 {
-	if (State != EFOLDCharacterInitState::AbilitySystemInitialized || !AbilitySystem.IsValid()) return;
-	UFOLDAbilitySystemComponent& ASC = *AbilitySystem.Get();
-	Transition(EFOLDCharacterInitState::ComponentsInitialized);
-	if (Instance->Definition)
+	if (DesiredState == FOLDTags::Spawned) return GetOwner() != nullptr;
+	if (DesiredState == FOLDTags::DataAvailable) return Instance && AbilitySystem.IsValid();
+	if (DesiredState == FOLDTags::DataInitialized)
 	{
-		for (const auto& Set : Instance->Definition->AbilitySets)
+		return Manager->HaveAllFeaturesReachedInitState(GetOwner(), FOLDTags::DataAvailable, FeatureName);
+	}
+	return DesiredState == FOLDTags::GameplayReady && bActorStarted && AbilitySystem.IsValid();
+}
+
+void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkComponentManager* Manager,
+	FGameplayTag CurrentState, FGameplayTag DesiredState)
+{
+	if (DesiredState == FOLDTags::DataInitialized)
+	{
+		auto& ASC = *AbilitySystem.Get();
+		ASC.InitializeCharacter(*GetOwner());
+		Instance->Apply(ASC);
+		if (auto* Health = GetOwner()->FindComponentByClass<UFOLDHealthComponent>()) Health->Bind(ASC);
+	}
+	if (DesiredState != FOLDTags::GameplayReady) return;
+	auto& ASC = *AbilitySystem.Get();
+	if (const auto* Definition = Cast<UFOLDCharacterDefinition>(Instance->Definition.Get()))
+	{
+		for (const auto& Set : Definition->AbilitySets)
 		{
 			if (Set) Set->Grant(ASC, Grants);
 		}
 	}
-	// Existing character blueprints grant these in BeginPlay. Fill only missing specs.
-	UFOLDAbilitySet::GrantUnique(ASC, UGameplayAbility_MoveToLocation::StaticClass(), Grants);
-	UFOLDAbilitySet::GrantUnique(ASC, UGameplayAbility_Interaction::StaticClass(), Grants);
-	Transition(EFOLDCharacterInitState::GameplayReady);
-	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(
-		GetOwner(), UGameFrameworkComponentManager::NAME_GameActorReady);
+	// Existing blueprints may grant the same specs during BeginPlay.
+	UFOLDAbilitySet::GrantUnique(ASC, UFOLDGameplayAbilityMove::StaticClass(), Grants);
+	UFOLDAbilitySet::GrantUnique(ASC, UFOLDGameplayAbilityInteract::StaticClass(), Grants);
+}
+
+void UFOLDCharacterExtensionComponent::FinalizeStartup()
+{
+	bActorStarted = true;
+	CheckDefaultInitialization();
 }
 
 void UFOLDCharacterExtensionComponent::CaptureState()
 {
-	if (State == EFOLDCharacterInitState::GameplayReady && Instance && AbilitySystem.IsValid())
+	if (Instance && AbilitySystem.IsValid() && HasReachedInitState(FOLDTags::DataInitialized))
 	{
 		Instance->Capture(*AbilitySystem.Get());
 	}
@@ -75,5 +90,5 @@ void UFOLDCharacterExtensionComponent::Shutdown()
 	if (auto* ASC = AbilitySystem.Get()) Grants.Revoke(*ASC);
 	AbilitySystem.Reset();
 	Instance = nullptr;
-	State = EFOLDCharacterInitState::Spawned;
+	bActorStarted = false;
 }

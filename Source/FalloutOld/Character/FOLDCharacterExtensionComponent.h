@@ -1,50 +1,37 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Components/ActorComponent.h"
-#include "FOLDAbilitySet.h"
+#include "Character/FOLDFeatureComponent.h"
+#include "GameplayAbilities/FOLDAbilitySet.h"
 #include "FOLDCharacterExtensionComponent.generated.h"
 
 class UFOLDCharacterInstance;
 class UFOLDAbilitySystemComponent;
-class UCharacterTemplate;
-
-UENUM(BlueprintType)
-enum class EFOLDCharacterInitState : uint8
-{
-	Spawned,
-	DataAvailable,
-	InstanceInitialized,
-	AbilitySystemInitialized,
-	ComponentsInitialized,
-	GameplayReady,
-	Failed
-};
-
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFOLDCharacterStateChanged, EFOLDCharacterInitState, NewState);
+class UFOLDCharacterDefinition;
 
 UCLASS()
-class FALLOUTOLD_API UFOLDCharacterExtensionComponent : public UActorComponent
+class FALLOUTOLD_API UFOLDCharacterExtensionComponent : public UFOLDFeatureComponent
 {
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(BlueprintReadOnly, Category="Character")
-	EFOLDCharacterInitState State = EFOLDCharacterInitState::Spawned;
+	static const FName FeatureName;
+	virtual FName GetFeatureName() const override { return FeatureName; }
+	virtual bool CanChangeInitState(UGameFrameworkComponentManager* Manager, FGameplayTag CurrentState,
+		FGameplayTag DesiredState) const override;
+	virtual void HandleChangeInitState(UGameFrameworkComponentManager* Manager, FGameplayTag CurrentState,
+		FGameplayTag DesiredState) override;
 
 	UPROPERTY(BlueprintReadOnly, Transient, Category="Character")
 	TObjectPtr<UFOLDCharacterInstance> Instance;
 
-	UPROPERTY(BlueprintAssignable, Category="Character")
-	FFOLDCharacterStateChanged OnStateChanged;
-
-	void Initialize(FGuid ID, TSoftObjectPtr<UCharacterTemplate> TemplateAsset, UFOLDAbilitySystemComponent& ASC);
-	void GrantStartupAbilities();
+	void Initialize(FGuid ID, TSoftObjectPtr<UFOLDCharacterDefinition> TemplateAsset, UFOLDAbilitySystemComponent& ASC);
+	void FinalizeStartup();
 	void CaptureState();
 	void Shutdown();
 
 private:
-	void Transition(EFOLDCharacterInitState Next);
 	TWeakObjectPtr<UFOLDAbilitySystemComponent> AbilitySystem;
 	FFOLDGrantedAbilities Grants;
+	bool bActorStarted = false;
 };

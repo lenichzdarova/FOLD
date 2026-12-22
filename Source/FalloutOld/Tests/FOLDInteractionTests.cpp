@@ -1,9 +1,9 @@
-#include "Interaction/FOLDInteraction.h"
+#include "Mechanics/Interaction/FOLDInteraction.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
-#include "Abilities/GameplayAbility_Interaction.h"
-#include "FOLDGameplayTags.h"
-#include "Interaction/FOLDInteractionAbilities.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Mechanics/Interaction/FOLDInteractionAbilities.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDInteractionOrderTest, "FOLD.Interaction.ChoiceOrder",
@@ -57,7 +57,7 @@ bool FFOLDInteractionRulesTest::RunTest(const FString& Parameters)
 	Tags.AddTag(FOLDTags::Interact);
 	TestFalse(TEXT("Blocked tag wins"), Option.Allows(Tags));
 	Tags.RemoveTag(FOLDTags::Interact);
-	Option.Ability = UGameplayAbility_Interaction::StaticClass();
+	Option.Ability = UFOLDGameplayAbilityInteract::StaticClass();
 	TestFalse(TEXT("No recursive command"), Option.Allows(Tags));
 	Option.Ability = UFOLDUseInteraction::StaticClass();
 	Option.Range = 0.f;

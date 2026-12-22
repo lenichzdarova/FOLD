@@ -1,10 +1,14 @@
-#include "FOLDInteractionAbilities.h"
+#include "Mechanics/Interaction/FOLDInteractionAbilities.h"
 
-#include "CursorContextComponent.h"
-#include "Doors/DoorBase.h"
-#include "FOLDGameplayTags.h"
-#include "Interactable.h"
-#include "Kismet/GameplayStatics.h"
+#include "Character/FOLDHeroComponent.h"
+#include "GameplayActors/Doors/DoorBase.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Mechanics/Interaction/Interactable.h"
+
+UFOLDUseInteraction::UFOLDUseInteraction()
+{
+	SetAssetTags(FGameplayTagContainer(FOLDTags::Use.GetTag()));
+}
 
 bool UFOLDUseInteraction::PrepareExecution(const FGameplayEventData* Event)
 {
@@ -19,6 +23,11 @@ void UFOLDUseInteraction::ExecuteAbility()
 	FinishExecution(true);
 }
 
+UFOLDInspectInteraction::UFOLDInspectInteraction()
+{
+	SetAssetTags(FGameplayTagContainer(FOLDTags::Inspect.GetTag()));
+}
+
 bool UFOLDInspectInteraction::PrepareExecution(const FGameplayEventData* Event)
 {
 	const auto* Hit = GetTargetHit(Event);
@@ -31,10 +40,10 @@ bool UFOLDInspectInteraction::PrepareExecution(const FGameplayEventData* Event)
 
 void UFOLDInspectInteraction::ExecuteAbility()
 {
-	auto* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
-	auto* Cursor = PC ? PC->FindComponentByClass<UCursorContextComponent>() : nullptr;
-	if (Cursor) Cursor->ShowNotice(Message);
-	FinishExecution(Cursor != nullptr);
+	auto* Avatar = GetAvatarActorFromActorInfo();
+	auto* Hero = Avatar ? Avatar->FindComponentByClass<UFOLDHeroComponent>() : nullptr;
+	if (Hero) Hero->OnNotice.Broadcast(Message);
+	FinishExecution(Hero != nullptr);
 }
 
 bool UFOLDDoorInteraction::PrepareExecution(const FGameplayEventData* Event)

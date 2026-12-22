@@ -1,7 +1,7 @@
-#include "DoorBase.h"
+#include "GameplayActors/Doors/DoorBase.h"
 
-#include "FOLDGameplayTags.h"
-#include "Interaction/FOLDInteractionAbilities.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Mechanics/Interaction/FOLDInteractionAbilities.h"
 
 ADoorBase::ADoorBase()
 {

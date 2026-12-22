@@ -1,13 +1,13 @@
-#include "Interaction/FOLDInteraction.h"
+#include "Mechanics/Interaction/FOLDInteraction.h"
 
-#include "Abilities/GameplayAbility_Interaction.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Engine/World.h"
-#include "Interaction/Interactable.h"
-#include "Interaction/FOLDInteractionAbilities.h"
-#include "FOLDGameplayTags.h"
+#include "Mechanics/Interaction/Interactable.h"
+#include "Mechanics/Interaction/FOLDInteractionAbilities.h"
+#include "Core/FOLDGameplayTags.h"
 
 namespace
 {
@@ -34,7 +34,7 @@ bool FFOLDInteractionOption::Allows(const FGameplayTagContainer& Tags) const
 {
 	return Action.IsValid() && !Label.IsEmpty() && Range > 0.f && FMath::IsFinite(Range)
 		&& Ability && !Ability->HasAnyClassFlags(CLASS_Abstract)
-		&& !Ability->IsChildOf(UGameplayAbility_Interaction::StaticClass())
+		&& !Ability->IsChildOf(UFOLDGameplayAbilityInteract::StaticClass())
 		&& Tags.HasAll(RequiredTags) && !Tags.HasAny(BlockedTags);
 }
 

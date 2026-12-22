@@ -1,17 +1,12 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
-#include "CursorContextComponent.h"
-#include "CursorController.h"
-#include "PlayerInputHandlerComponentBase.h"
+#include "PlayerController/FOLDCursorComponent.h"
+#include "PlayerController/CursorController.h"
+#include "PlayerController/FOLDInputComponent.h"
 #include "Engine/DataAsset.h"
 #include "PlayerControllerConfig.generated.h"
 
-/**
- * 
- */
 UCLASS()
 class FALLOUTOLD_API UPlayerControllerConfig : public UPrimaryDataAsset
 {
@@ -19,12 +14,12 @@ class FALLOUTOLD_API UPlayerControllerConfig : public UPrimaryDataAsset
 
 public:
 	UPROPERTY(EditAnywhere)
-	TSubclassOf<UPlayerInputHandlerComponentBase> InputHandlerClass;
+	TSubclassOf<UFOLDInputComponent> InputHandlerClass;
 	UPROPERTY(EditAnywhere)
 	TObjectPtr<UInputConfig> InputConfig;
-	
+
 	UPROPERTY(EditAnywhere)
-	TSubclassOf<UCursorContextComponent> CursorContextClass;
+	TSubclassOf<UFOLDCursorComponent> CursorContextClass;
 
 	UPROPERTY(EditAnywhere)
 	TSubclassOf<UCursorController> CursorController;

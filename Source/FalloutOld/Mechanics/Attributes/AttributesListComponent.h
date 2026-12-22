@@ -1,16 +1,11 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Attribute.h"
-#include "AttributeListConfig.h"
+#include "Mechanics/Attributes/Attribute.h"
+#include "Mechanics/Attributes/AttributeListConfig.h"
 #include "GameplayTagContainer.h"
 #include "UObject/Object.h"
 #include "AttributesListComponent.generated.h"
-/**
- * 
- */
 UCLASS(meta = (BlueprintSpawnableComponent))
 class FALLOUTOLD_API UAttributesListComponent : public UActorComponent
 {
@@ -27,5 +22,5 @@ class FALLOUTOLD_API UAttributesListComponent : public UActorComponent
 	UFUNCTION()
 	UAttribute* GetAttribute(FGameplayTag Tag);
 	UFUNCTION()
-	void SetAttribute(FGameplayTag Tag, UAttribute* Attribute);	
+	void SetAttribute(FGameplayTag Tag, UAttribute* Attribute);
 };

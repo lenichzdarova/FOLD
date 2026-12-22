@@ -1,5 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-#include "AttributesListComponent.h"
+#include "Mechanics/Attributes/AttributesListComponent.h"
 
 //#include "Types/AttributeStorage.h"
 
@@ -24,4 +23,3 @@ void UAttributesListComponent::SetAttribute(FGameplayTag Tag, UAttribute* Attrib
 {
 	Attributes.Add(Tag, Attribute);
 }
-

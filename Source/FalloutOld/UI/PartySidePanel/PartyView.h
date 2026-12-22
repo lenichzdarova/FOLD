@@ -1,17 +1,12 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
-#include "CharacterPortraitView.h"
-#include "PartyViewModel.h"
+#include "UI/PartySidePanel/CharacterPortraitView.h"
+#include "UI/PartySidePanel/PartyViewModel.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/VerticalBox.h"
 #include "PartyView.generated.h"
 
-/**
- * 
- */
 UCLASS(Abstract)
 class FALLOUTOLD_API UPartyView : public UUserWidget
 {
@@ -32,6 +27,6 @@ protected:
 	TArray<UCharacterPortraitView*> CharacterPortraitWidgets;
 	UPROPERTY(meta = (BindWidget))
 	UVerticalBox* VerticalBox;
-	
-	void OnPartyUpdate();	
+
+	void OnPartyUpdate();
 };

@@ -1,7 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
-#include "CharacterPortraitView.h"
+#include "UI/PartySidePanel/CharacterPortraitView.h"
 
 void UCharacterPortraitView::NativeConstruct()
 {
@@ -18,7 +15,7 @@ void UCharacterPortraitView::RemoveFromParent()
 	if (ViewModel)
 	{
 		ViewModel->ConditionalBeginDestroy();
-	}	
+	}
 }
 
 void UCharacterPortraitView::SetPortrait() const
@@ -34,14 +31,11 @@ void UCharacterPortraitView::UpdateHealthBar() const
 }
 
 void UCharacterPortraitView::OnCurrentHealthUpdated()
-{	
+{
 	UpdateHealthBar();
 }
 
 void UCharacterPortraitView::OnMaxHealthUpdated()
-{	
+{
 	UpdateHealthBar();
 }
-
-
-

@@ -1,21 +1,10 @@
-#include "FOLDItem.h"
+#include "Items/FOLDItem.h"
 #include "Components/SceneComponent.h"
-
-UFOLDItemInstance* UFOLDItemInstance::CreateItem(UObject* Owner, UFOLDItemDefinition* InDefinition, int32 InitialQuantity)
-{
-	if (!IsValid(Owner) || !IsValid(InDefinition))
-	{
-		return nullptr;
-	}
-
-	UFOLDItemInstance* Instance = NewObject<UFOLDItemInstance>(Owner);
-	Instance->Definition = InDefinition;
-	return Instance->SetQuantity(InitialQuantity) ? Instance : nullptr;
-}
 
 bool UFOLDItemInstance::SetQuantity(int32 NewQuantity)
 {
-	if (!IsValid(Definition) || NewQuantity < 1 || NewQuantity > Definition->MaxStackSize)
+	const auto* ItemDefinition = Cast<UFOLDItemDefinition>(Definition.Get());
+	if ((Holder.IsValid() && Quantity == 0) || !ItemDefinition || NewQuantity < 1 || NewQuantity > ItemDefinition->MaxStackSize)
 	{
 		return false;
 	}

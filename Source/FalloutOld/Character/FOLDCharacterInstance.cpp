@@ -1,53 +1,31 @@
 #include "Character/FOLDCharacterInstance.h"
 
 #include "AbilitySystemComponent.h"
-#include "Attributes/ActionPointsAttributeSet.h"
-#include "Attributes/HealthAttributeSet.h"
-#include "CharacterTemplate.h"
+#include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
+#include "GameplayAbilities/Attributes/FOLDHealthSet.h"
+#include "Items/FOLDItem.h"
 
 void UFOLDCharacterInstance::Capture(const UAbilitySystemComponent& ASC)
 {
-	Snapshot.MaxHealth = ASC.GetNumericAttributeBase(UHealthAttributeSet::GetMaxHealthAttribute());
-	Snapshot.Health = ASC.GetNumericAttributeBase(UHealthAttributeSet::GetCurrentHealthAttribute());
-	Snapshot.MaxActionPoints = ASC.GetNumericAttributeBase(UActionPointsAttributeSet::GetMaxPointsAttribute());
-	Snapshot.ActionPoints = ASC.GetNumericAttributeBase(UActionPointsAttributeSet::GetCurrentPointsAttribute());
+	Snapshot.MaxHealth = ASC.GetNumericAttributeBase(UFOLDHealthSet::GetMaxHealthAttribute());
+	Snapshot.Health = ASC.GetNumericAttributeBase(UFOLDHealthSet::GetCurrentHealthAttribute());
+	Snapshot.MaxActionPoints = ASC.GetNumericAttributeBase(UFOLDActionPointSet::GetMaxPointsAttribute());
+	Snapshot.ActionPoints = ASC.GetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute());
 }
 
 void UFOLDCharacterInstance::Apply(UAbilitySystemComponent& ASC) const
 {
-	ASC.SetNumericAttributeBase(UHealthAttributeSet::GetMaxHealthAttribute(), Snapshot.MaxHealth);
-	ASC.SetNumericAttributeBase(UHealthAttributeSet::GetCurrentHealthAttribute(), Snapshot.Health);
-	ASC.SetNumericAttributeBase(UActionPointsAttributeSet::GetMaxPointsAttribute(), Snapshot.MaxActionPoints);
-	ASC.SetNumericAttributeBase(UActionPointsAttributeSet::GetCurrentPointsAttribute(), Snapshot.ActionPoints);
+	ASC.SetNumericAttributeBase(UFOLDHealthSet::GetMaxHealthAttribute(), Snapshot.MaxHealth);
+	ASC.SetNumericAttributeBase(UFOLDHealthSet::GetCurrentHealthAttribute(), Snapshot.Health);
+	ASC.SetNumericAttributeBase(UFOLDActionPointSet::GetMaxPointsAttribute(), Snapshot.MaxActionPoints);
+	ASC.SetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute(), Snapshot.ActionPoints);
 }
 
-UFOLDCharacterInstance* UFOLDCharacterRegistry::FindCharacter(FGuid ID) const
+bool UFOLDCharacterInstance::AddItem(UFOLDItemInstance* Item)
 {
-	return Instances.FindRef(ID).Get();
-}
-
-UFOLDCharacterInstance* UFOLDCharacterRegistry::Resolve(FGuid ID, UCharacterTemplate* Definition)
-{
-	if (!ID.IsValid()) return nullptr;
-	if (auto* Existing = FindCharacter(ID))
-	{
-		if (Definition && Existing->Definition != Definition)
-		{
-			UE_LOG(LogTemp, Error, TEXT("Conflicting character definitions for GUID %s"), *ID.ToString());
-			return nullptr;
-		}
-		return Existing;
-	}
-
-	auto* Instance = NewObject<UFOLDCharacterInstance>(this);
-	Instance->InstanceID = ID;
-	Instance->Definition = Definition;
-	if (Definition)
-	{
-		auto& State = Instance->Snapshot;
-		State.Health = State.MaxHealth = FMath::Max(1, Definition->InitialHealth);
-		State.ActionPoints = State.MaxActionPoints = FMath::Max(0, Definition->InitialActionPoints);
-	}
-	Instances.Add(ID, Instance);
-	return Instance;
+	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
+	if (!Registry || Registry->FindCharacter(InstanceID) != this || !IsValid(Item) || Registry->FindEntity(Item->InstanceID) != Item || Item->Holder.IsValid()) return false;
+	Item->Holder = InstanceID;
+	Inventory.Add(Item);
+	return true;
 }

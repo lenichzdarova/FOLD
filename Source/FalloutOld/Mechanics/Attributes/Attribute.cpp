@@ -1,7 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
-#include "Attribute.h"
+#include "Mechanics/Attributes/Attribute.h"
 
 int UAttribute::GetValue() const
 {

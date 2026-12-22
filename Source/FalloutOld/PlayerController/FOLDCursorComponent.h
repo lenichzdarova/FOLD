@@ -1,0 +1,28 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Mechanics/Interaction/FOLDInteraction.h"
+#include "FOLDCursorComponent.generated.h"
+
+UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
+class FALLOUTOLD_API UFOLDCursorComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UFOLDCursorComponent();
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
+	void Refresh();
+	const FFOLDInteractionQuery& GetFocus() const { return Focus; }
+
+	UFUNCTION(BlueprintPure, Category="Interaction")
+	TArray<FFOLDInteractionOption> GetFocusedOptions() const { return Options; }
+
+private:
+	UPROPERTY(Transient)
+	FFOLDInteractionQuery Focus;
+
+	UPROPERTY(Transient)
+	TArray<FFOLDInteractionOption> Options;
+};

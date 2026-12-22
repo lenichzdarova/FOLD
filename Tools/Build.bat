@@ -1,6 +1,12 @@
-"E:\Unreal Engine 5\UE_5.6\Engine\Build\BatchFiles\RunUAT.bat" ^
-BuildCookRun ^
--project="G:\FalloutCloneCPP\FalloutOld.uproject" ^
+@echo off
+setlocal
+if not defined UE_ROOT (
+  echo Set UE_ROOT to the UE 5.6 installation directory.
+  exit /b 2
+)
+call "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun ^
+-project="%~dp0..\FalloutOld.uproject" ^
 -platform=Win64 -clientconfig=Development ^
--archivedirectory=G:\FalloutCloneCPP\Build\ ^
--cook -stage -archive -pak -package -allmaps
+-archivedirectory="%~dp0..\Build" ^
+-build -cook -stage -archive -pak -package -allmaps
+exit /b %errorlevel%

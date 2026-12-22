@@ -1,9 +1,8 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
-#include "FOLDGameplayComponentData.h"
+#include "SaveGame/FOLDGameplayComponentData.h"
 #include "FOLDGameplayActorData.generated.h"
-
 
 /** Сериализованные данные актора */
 USTRUCT(BlueprintType)
@@ -20,5 +19,5 @@ struct FALLOUTOLD_API FFOLDGameplayActorData
 	UPROPERTY(SaveGame)
 	TArray<uint8> SerializedData;
 	UPROPERTY(SaveGame)
-	TArray<FFOLDGameplayComponentData> Components;	
+	TArray<FFOLDGameplayComponentData> Components;
 };

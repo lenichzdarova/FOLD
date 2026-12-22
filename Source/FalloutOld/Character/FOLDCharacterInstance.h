@@ -1,10 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Subsystems/GameInstanceSubsystem.h"
+#include "Entities/FOLDEntity.h"
 #include "FOLDCharacterInstance.generated.h"
 
-class UCharacterTemplate;
+class UFOLDItemInstance;
 class UAbilitySystemComponent;
 
 // Base values only. Active modifiers belong to GAS, not this snapshot.
@@ -27,39 +27,20 @@ struct FALLOUTOLD_API FFOLDCharacterState
 };
 
 UCLASS(BlueprintType)
-class FALLOUTOLD_API UFOLDCharacterInstance : public UObject
+class FALLOUTOLD_API UFOLDCharacterInstance : public UFOLDEntityInstance
 {
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(BlueprintReadOnly, Category="Character")
-	FGuid InstanceID;
-
-	UPROPERTY(BlueprintReadOnly, Category="Character")
-	TObjectPtr<UCharacterTemplate> Definition;
-
-	UPROPERTY(BlueprintReadOnly, Category="Character")
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
 	FFOLDCharacterState Snapshot;
+
+	UPROPERTY(BlueprintReadOnly, Category="Character")
+	TArray<TObjectPtr<UFOLDItemInstance>> Inventory;
+
+	UFUNCTION(BlueprintCallable, Category="Character")
+	bool AddItem(UFOLDItemInstance* Item);
 
 	void Capture(const UAbilitySystemComponent& ASC);
 	void Apply(UAbilitySystemComponent& ASC) const;
-};
-
-UCLASS()
-class FALLOUTOLD_API UFOLDCharacterRegistry : public UGameInstanceSubsystem
-{
-	GENERATED_BODY()
-
-public:
-	UFOLDCharacterInstance* Resolve(FGuid ID, UCharacterTemplate* Definition);
-
-	UFUNCTION(BlueprintPure, Category="Character")
-	UFOLDCharacterInstance* FindCharacter(FGuid ID) const;
-
-	UFUNCTION(BlueprintCallable, Category="Character")
-	void ResetForNewGame() { Instances.Reset(); }
-
-private:
-	UPROPERTY(Transient)
-	TMap<FGuid, TObjectPtr<UFOLDCharacterInstance>> Instances;
 };

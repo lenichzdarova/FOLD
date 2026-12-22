@@ -1,12 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/DataAsset.h"
+#include "Entities/FOLDEntity.h"
 #include "GameFramework/Actor.h"
 #include "FOLDItem.generated.h"
 
 UCLASS(BlueprintType)
-class FALLOUTOLD_API UFOLDItemDefinition : public UPrimaryDataAsset
+class FALLOUTOLD_API UFOLDItemDefinition : public UFOLDEntityDefinition
 {
 	GENERATED_BODY()
 
@@ -16,26 +16,24 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item", meta=(ClampMin="1"))
 	int32 MaxStackSize = 1;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item")
+	bool bAmmunition = false;
 };
 
 UCLASS(BlueprintType)
-class FALLOUTOLD_API UFOLDItemInstance : public UObject
+class FALLOUTOLD_API UFOLDItemInstance : public UFOLDEntityInstance
 {
 	GENERATED_BODY()
 
 public:
-	// The owner must retain the instance through a reflected reference.
-	UFUNCTION(BlueprintCallable, Category="Item")
-	static UFOLDItemInstance* CreateItem(UObject* Owner, UFOLDItemDefinition* InDefinition, int32 InitialQuantity);
-
 	UFUNCTION(BlueprintCallable, Category="Item")
 	bool SetQuantity(int32 NewQuantity);
-private:
 
-	UPROPERTY(BlueprintReadOnly, Category="Item", meta=(AllowPrivateAccess="true"))
-	TObjectPtr<UFOLDItemDefinition> Definition;
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Item")
+	FGuid Holder;
 
-	UPROPERTY(BlueprintReadOnly, Category="Item", meta=(AllowPrivateAccess="true"))
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Item")
 	int32 Quantity = 0;
 };
 

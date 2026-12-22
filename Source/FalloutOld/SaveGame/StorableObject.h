@@ -1,9 +1,7 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
-#include "FOLDGameplayActorData.h"
+#include "SaveGame/FOLDGameplayActorData.h"
 #include "UObject/Interface.h"
 #include "StorableObject.generated.h"
 
@@ -22,7 +20,7 @@ class FALLOUTOLD_API IStorableObject
 	GENERATED_BODY()
 
 	// Add interface functions to this class. This is the class that will be inherited to implement this interface.
-public:	
+public:
 	// Метод, который можно переопределять в Blueprint
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent)
 	void PostLoadInit();

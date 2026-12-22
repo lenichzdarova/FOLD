@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "Interaction/FOLDInteraction.h"
+#include "Mechanics/Interaction/FOLDInteraction.h"
 #include "InteractableActorComponent.generated.h"
 
 UCLASS(Blueprintable, ClassGroup=(FOLD), meta=(BlueprintSpawnableComponent))

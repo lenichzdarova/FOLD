@@ -1,0 +1,20 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "Core/Misc/FOLDParty.h"
+#include "FOLDStatics.generated.h"
+
+UCLASS()
+class FALLOUTOLD_API UFOLDStatics : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+	public:
+	UFUNCTION(BlueprintCallable)
+	static AActor* GetPlayerCharacter(UObject* WorldContext);
+	static UFOLDParty* GetPlayerParty(UObject* WorldContext);
+
+private:
+	static UWorld* GetWorldFromContext(const UObject* Context);
+};

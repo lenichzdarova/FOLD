@@ -1,4 +1,4 @@
-#include "FOLDAbilitySet.h"
+#include "GameplayAbilities/FOLDAbilitySet.h"
 #include "AbilitySystemComponent.h"
 
 void FFOLDGrantedAbilities::Revoke(UAbilitySystemComponent& ASC)

@@ -1,7 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
-#include "FalloutOld/UI/PartySidePanel/PartyView.h"
+#include "UI/PartySidePanel/PartyView.h"
 
 #include "Components/VerticalBoxSlot.h"
 
@@ -11,12 +8,12 @@ void UPartyView::RemoveFromParent()
 	if (ViewModel)
 	{
 		ViewModel->ConditionalBeginDestroy();
-	}	
+	}
 	for (const auto Widget: CharacterPortraitWidgets)
 	{
 		Widget->RemoveFromParent();
 	}
-	CharacterPortraitWidgets.Empty();	
+	CharacterPortraitWidgets.Empty();
 }
 
 void UPartyView::NativeConstruct()

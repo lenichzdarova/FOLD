@@ -1,15 +1,12 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+#include "UI/PartySidePanel/PartyViewModel.h"
 
-
-#include "FalloutOld/UI/PartySidePanel/PartyViewModel.h"
-
-void UPartyViewModel::SetPlayerParty(UPlayerParty* PlayerParty)
+void UPartyViewModel::SetPlayerParty(UFOLDParty* PlayerParty)
 {
 	if (!IsValid(PlayerParty)) return;
 	if (Party.IsValid()) Party->Changed.Remove(DelegateHandle);
 	Party = PlayerParty;
 	DelegateHandle = Party->Changed.AddUObject(this, &UPartyViewModel::OnPlayerPartyUpdate);
-	OnPlayerPartyUpdate();	
+	OnPlayerPartyUpdate();
 }
 
 void UPartyViewModel::BeginDestroy()
@@ -19,9 +16,9 @@ void UPartyViewModel::BeginDestroy()
 	{
 		if (Party.IsValid())
 		{
-			Party->Changed.Remove(DelegateHandle);	
-		}		
-	}	
+			Party->Changed.Remove(DelegateHandle);
+		}
+	}
 }
 
 void UPartyViewModel::OnPlayerPartyUpdate()

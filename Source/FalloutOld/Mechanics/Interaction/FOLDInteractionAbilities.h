@@ -1,14 +1,17 @@
 #pragma once
 
-#include "Abilities/FOLD_GameplayAbility.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbility.h"
 #include "FOLDInteractionAbilities.generated.h"
 
 class ADoorBase;
 
 UCLASS()
-class FALLOUTOLD_API UFOLDUseInteraction : public UFOLD_GameplayAbility
+class FALLOUTOLD_API UFOLDUseInteraction : public UFOLDGameplayAbility
 {
 	GENERATED_BODY()
+
+public:
+	UFOLDUseInteraction();
 
 protected:
 	virtual bool PrepareExecution(const FGameplayEventData* Event) override;
@@ -19,9 +22,12 @@ private:
 };
 
 UCLASS()
-class FALLOUTOLD_API UFOLDInspectInteraction : public UFOLD_GameplayAbility
+class FALLOUTOLD_API UFOLDInspectInteraction : public UFOLDGameplayAbility
 {
 	GENERATED_BODY()
+
+public:
+	UFOLDInspectInteraction();
 
 protected:
 	virtual bool PrepareExecution(const FGameplayEventData* Event) override;
@@ -32,7 +38,7 @@ private:
 };
 
 UCLASS()
-class FALLOUTOLD_API UFOLDDoorInteraction : public UFOLD_GameplayAbility
+class FALLOUTOLD_API UFOLDDoorInteraction : public UFOLDGameplayAbility
 {
 	GENERATED_BODY()
 

@@ -1,4 +1,4 @@
-#include "InteractableActorComponent.h"
+#include "Mechanics/Interaction/InteractableActorComponent.h"
 
 TArray<FFOLDInteractionOption> UInteractableActorComponent::GatherInteractionOptions_Implementation(
 	const FFOLDInteractionQuery& Query) const
