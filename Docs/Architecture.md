@@ -2,7 +2,7 @@
 
 Однопользовательская изометрическая RPG на Unreal Engine 5.8. Игрок управляет выбранным героем через команды. Перемещение вне боя свободное, в бою используется сетка по поверхности NavMesh.
 
-[План работ](Roadmap.md) · [Правила разработки](CodingStandards.md) · [Персонаж и предметы](Architecture/Character.md) · [Взаимодействия](Architecture/Interaction.md) · [Навигация](Architecture/Navigation.md)
+[План работ](Roadmap.md) · [Правила разработки](CodingStandards.md) · [Сущности](Architecture/Entities.md) · [Персонаж и предметы](Architecture/Character.md) · [Взаимодействия](Architecture/Interaction.md) · [Навигация](Architecture/Navigation.md)
 
 ## Кто отвечает за состояние
 
@@ -17,6 +17,8 @@
 | GameInstance | UWorldPresetSubsystem и UFOLDActorsDataStorage | Состав локаций и снимки акторов между переходами |
 | Мир | AFOLDGameMode | Подготовка мира и запуск игрового процесса |
 | Мир | AFOLDGameState и UFOLDExperienceManagerComponent | Активные данные сценария, фаза запуска, оповещение подписчиков |
+| Мир | UFOLDEntitySpawnSubsystem и UFOLDActorRefSubsystem | Создание представлений, перенос предметов и поиск актора по именованной роли |
+| Актор | UFOLDIdentityComponent и UFOLDEntityExtensionComponent | GUID представления и связь с экземпляром через IFOLDEntityProvider |
 | Мир | UFOLDPlayModeSubsystem и UFOLDNavigationSubsystem | Режим исследования или боя, маршруты и резервы |
 | Актор | UFOLDCharacterExtensionComponent, UFOLDActionComponent и ASC | Инициализация персонажа, команды, эффекты, атрибуты и способности |
 | Локальный контроллер | Выбор, курсор и компоненты представления | Ввод и предварительная оценка действий |

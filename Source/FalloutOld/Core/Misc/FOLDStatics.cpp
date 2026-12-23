@@ -3,6 +3,8 @@
 #include "UObject/Package.h"
 
 #include "Core/FOLDActorRefSubsystem.h"
+#include "Core/Experience/FOLDExperienceDefinition.h"
+#include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Core/FOLDCampaignSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -24,6 +26,8 @@ AActor* UFOLDStatics::GetPlayerCharacter(UObject* WorldContext)
 UFOLDParty* UFOLDStatics::GetPlayerParty(UObject* WorldContext)
 {
 	UWorld* World = GetWorldFromContext(WorldContext);
+	const auto* Manager = UFOLDExperienceManagerComponent::Find(World);
+	if (Manager && Manager->GetExperience() && !Manager->GetExperience()->bUseCampaign) return nullptr;
 	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 	const auto* Campaign = GameInstance ? GameInstance->GetSubsystem<UFOLDCampaignSubsystem>() : nullptr;
 	return Campaign ? Campaign->GetPlayerParty() : nullptr;

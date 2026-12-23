@@ -1,25 +1,35 @@
 #include "Core/FOLDActorRefSubsystem.h"
+
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "GameplayActors/FOLDIdentityComponent.h"
 
-void UFOLDActorRefSubsystem::RegisterActor(AActor* Actor, const FGameplayTag& Tag, const FGuid& Guid)
+const UFOLDIdentityComponent* UFOLDActorRefSubsystem::FindIdentity(FGameplayTag ActorTag) const
 {
-	if (Tag.IsValid())
-	{
-		ActorRefs.Add(Tag, Actor);
-		ActorGuids.Add(Tag, Guid);
-	}
+	const auto* Identity = ActorRefs.FindRef(ActorTag).Get();
+	AActor* Actor = Identity ? Identity->GetOwner() : nullptr;
+	return IsValid(Actor) && !Actor->IsActorBeingDestroyed() ? Identity : nullptr;
 }
 
-void UFOLDActorRefSubsystem::UnregisterActor(const FGameplayTag& Tag)
+bool UFOLDActorRefSubsystem::RegisterActor(UFOLDIdentityComponent& Identity)
 {
-	ActorRefs.Remove(Tag);
-	ActorGuids.Remove(Tag);
+	const FGameplayTag Tag = Identity.GetTag();
+	if (!Tag.IsValid() || !Identity.GetID().IsValid() || Identity.GetWorld() != GetWorld()) return false;
+	if (const auto* Current = FindIdentity(Tag)) return Current == &Identity;
+	ActorRefs.Add(Tag, &Identity);
+	return true;
 }
 
-AActor* UFOLDActorRefSubsystem::GetActorByTag(FGameplayTag ActorTag)
+void UFOLDActorRefSubsystem::UnregisterActor(const UFOLDIdentityComponent& Identity)
 {
-	if (!ActorRefs.Contains(ActorTag)) return nullptr;
-	return ActorRefs.Find(ActorTag)->Get();
+	const auto* Current = ActorRefs.Find(Identity.GetTag());
+	if (Current && Current->Get() == &Identity) ActorRefs.Remove(Identity.GetTag());
+}
+
+AActor* UFOLDActorRefSubsystem::GetActorByTag(FGameplayTag ActorTag) const
+{
+	const auto* Identity = FindIdentity(ActorTag);
+	return Identity ? Identity->GetOwner() : nullptr;
 }
 
 AActor* UFOLDActorRefSubsystem::GetActorByTagStatic(const UObject* WorldContext, FGameplayTag ActorTag)
@@ -29,9 +39,8 @@ AActor* UFOLDActorRefSubsystem::GetActorByTagStatic(const UObject* WorldContext,
 	return Registry ? Registry->GetActorByTag(ActorTag) : nullptr;
 }
 
-const FGuid& UFOLDActorRefSubsystem::GetActorGuid(FGameplayTag ActorTag)
+FGuid UFOLDActorRefSubsystem::GetActorGuid(FGameplayTag ActorTag) const
 {
-	static const FGuid Invalid;
-	const FGuid* Found = ActorGuids.Find(ActorTag);
-	return Found ? *Found : Invalid;
+	const auto* Identity = FindIdentity(ActorTag);
+	return Identity ? Identity->GetID() : FGuid();
 }

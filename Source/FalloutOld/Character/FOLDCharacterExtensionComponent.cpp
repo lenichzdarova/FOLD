@@ -9,30 +9,21 @@
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDGameData.h"
 #include "Components/GameFrameworkComponentManager.h"
-#include "Core/FOLDLog.h"
+#include "Entities/FOLDEntityProvider.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Engine/World.h"
 #include "Core/FOLDGameplayTags.h"
-#include "Engine/GameInstance.h"
 
 const FName UFOLDCharacterExtensionComponent::FeatureName(TEXT("FOLD.Character"));
 
-void UFOLDCharacterExtensionComponent::Initialize(FGuid ID, TSoftObjectPtr<UFOLDCharacterDefinition> TemplateAsset,
-	UFOLDAbilitySystemComponent& ASC)
+UFOLDCharacterInstance* UFOLDCharacterExtensionComponent::GetCharacterInstance() const
 {
-	if (Instance) return;
-	auto* GI = GetOwner()->GetGameInstance();
-	auto* Registry = GI ? GI->GetSubsystem<UFOLDEntitySubsystem>() : nullptr;
-	auto* Definition = TemplateAsset.LoadSynchronous();
-	if (Registry && (TemplateAsset.IsNull() || Definition))
-	{
-		Instance = Registry->ResolveCharacter(ID, Definition);
-	}
-	if (!Instance)
-	{
-		UE_LOG(LogFOLDEntity, Error, TEXT("Cannot initialize %s (%s)"), *GetNameSafe(GetOwner()), *ID.ToString());
-		return;
-	}
+	return Cast<UFOLDCharacterInstance>(IFOLDEntityProvider::Find(GetOwner()));
+}
+
+void UFOLDCharacterExtensionComponent::Initialize(UFOLDAbilitySystemComponent& ASC)
+{
+	if (AbilitySystem.IsValid() || !GetCharacterInstance()) return;
 	AbilitySystem = &ASC;
 	CheckDefaultInitialization();
 }
@@ -41,7 +32,7 @@ bool UFOLDCharacterExtensionComponent::CanChangeInitState(UGameFrameworkComponen
 	FGameplayTag CurrentState, FGameplayTag DesiredState) const
 {
 	if (DesiredState == FOLDTags::Spawned) return GetOwner() != nullptr;
-	if (DesiredState == FOLDTags::DataAvailable) return Instance && AbilitySystem.IsValid();
+	if (DesiredState == FOLDTags::DataAvailable) return GetCharacterInstance() && AbilitySystem.IsValid();
 	if (DesiredState == FOLDTags::DataInitialized)
 	{
 		return Manager->HaveAllFeaturesReachedInitState(GetOwner(), FOLDTags::DataAvailable, FeatureName);
@@ -52,6 +43,8 @@ bool UFOLDCharacterExtensionComponent::CanChangeInitState(UGameFrameworkComponen
 void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkComponentManager* Manager,
 	FGameplayTag CurrentState, FGameplayTag DesiredState)
 {
+	auto* Instance = GetCharacterInstance();
+	if (!Instance || !AbilitySystem.IsValid()) return;
 	if (DesiredState == FOLDTags::DataInitialized)
 	{
 		auto& ASC = *AbilitySystem.Get();
@@ -66,7 +59,7 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 	}
 	if (DesiredState != FOLDTags::GameplayReady) return;
 	auto& ASC = *AbilitySystem.Get();
-	if (const auto* Definition = Cast<UFOLDCharacterDefinition>(Instance->Definition.Get()))
+	if (const auto* Definition = Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()))
 	{
 		for (const auto& Set : Definition->AbilitySets)
 		{
@@ -74,15 +67,15 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 		}
 	}
 	// Character-specific grants take precedence over scenario and project defaults.
-	const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
-	if (const auto* Experience = Manager ? Manager->GetExperience() : nullptr)
+	const auto* Scenario = UFOLDExperienceManagerComponent::Find(GetWorld());
+	if (const auto* Experience = Scenario ? Scenario->GetExperience() : nullptr)
 	{
 		for (const auto& Set : Experience->CharacterAbilitySets)
 		{
 			if (Set) Set->Grant(ASC, Grants);
 		}
 	}
-	const auto* Data = Manager ? Manager->GetGameData() : GetDefault<UFOLDGameData>();
+	const auto* Data = Scenario ? Scenario->GetGameData() : GetDefault<UFOLDGameData>();
 	if (Data)
 	{
 		for (const auto& Type : Data->DefaultCharacterAbilities)
@@ -114,7 +107,7 @@ void UFOLDCharacterExtensionComponent::FinalizeStartup()
 
 void UFOLDCharacterExtensionComponent::CaptureState()
 {
-	if (Instance && AbilitySystem.IsValid() && HasReachedInitState(FOLDTags::DataInitialized))
+	if (auto* Instance = GetCharacterInstance(); Instance && AbilitySystem.IsValid() && HasReachedInitState(FOLDTags::DataInitialized))
 	{
 		Instance->Capture(*AbilitySystem.Get());
 	}
@@ -130,6 +123,5 @@ void UFOLDCharacterExtensionComponent::Shutdown()
 	UpdateModeTag(FGameplayTag());
 	if (auto* ASC = AbilitySystem.Get()) Grants.Revoke(*ASC);
 	AbilitySystem.Reset();
-	Instance = nullptr;
 	bActorStarted = false;
 }

@@ -11,22 +11,28 @@ class FALLOUTOLD_API UFOLDIdentityComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-
 	UFOLDIdentityComponent();
 
-	const FGuid& GetID() const {return Guid;}
-	void SetID(const FGuid& NewID) {Guid = NewID;}
-	const FGameplayTag& GetTag() const {return Tag;}
-	void SetTag(const FGameplayTag& NewTag) {Tag = NewTag;}
+	const FGuid& GetID() const { return Guid; }
+	const FGameplayTag& GetTag() const { return Tag; }
+	bool RegisterActor();
+
+protected:
 	virtual void OnRegister() override;
-	void RegisterActor();
+	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	//Используется для идентификации и при хранениии даных актора
-	UPROPERTY(EditAnywhere, SaveGame, NonPIEDuplicateTransient)
+	bool RegisterRole();
+	friend class UFOLDActorsDataStorage;
+	friend class UFOLDEntitySpawnSubsystem;
+	friend class AFOLDItemActor;
+	void SetID(const FGuid& NewID) { Guid = NewID; }
+
+	// The GUID is the key of the world snapshot. Component bytes must never overwrite it.
+	UPROPERTY(VisibleAnywhere, NonPIEDuplicateTransient, Category="Identity")
 	FGuid Guid;
-	//именование значимых геймплейных акторов.  Является ключом для получения ссылки на такого актора.
-	UPROPERTY(EditAnywhere, SaveGame, meta=(Categories = "Actors"))
+
+	UPROPERTY(EditAnywhere, SaveGame, Category="Identity", meta=(Categories="Actors"))
 	FGameplayTag Tag;
 };

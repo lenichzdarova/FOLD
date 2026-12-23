@@ -2,8 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "Entities/FOLDEntity.h"
+#include "Entities/FOLDEntityProvider.h"
 #include "GameFramework/Actor.h"
 #include "FOLDItem.generated.h"
+
+class AFOLDItemActor;
+class UFOLDIdentityComponent;
 
 UCLASS(BlueprintType)
 class FALLOUTOLD_API UFOLDItemDefinition : public UFOLDEntityDefinition
@@ -19,6 +23,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item")
 	bool bAmmunition = false;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item")
+	TSubclassOf<AFOLDItemActor> WorldActorClass;
 };
 
 UCLASS(BlueprintType)
@@ -30,27 +37,63 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Item")
 	bool SetQuantity(int32 NewQuantity);
 
-	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Item")
+	int32 GetQuantity() const { return Quantity; }
+	FGuid GetHolderID() const { return Holder; }
+	virtual bool CanRepresentInWorld() const override { return !Holder.IsValid() && Quantity > 0; }
+
+private:
+	friend class AFOLDItemActor;
+	friend class UFOLDCharacterInstance;
+	friend class UFOLDEntitySubsystem;
+	friend class UFOLDEntitySpawnSubsystem;
+
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Item", meta=(AllowPrivateAccess="true"))
 	FGuid Holder;
 
-	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Item")
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Item", meta=(AllowPrivateAccess="true"))
 	int32 Quantity = 0;
+
+	// A map can be unloaded while it still owns the item.
+	UPROPERTY(SaveGame)
+	FName GroundMap;
+
+	bool bTransferring = false;
 };
 
 UCLASS(Blueprintable)
-class FALLOUTOLD_API AFOLDItemActor : public AActor
+class FALLOUTOLD_API AFOLDItemActor : public AActor, public IFOLDEntityProvider
 {
 	GENERATED_BODY()
 
 public:
 	AFOLDItemActor();
 
-	UFUNCTION(BlueprintCallable, Category="Item")
-	void SetItem(UFOLDItemInstance* InItem);
+	virtual UFOLDEntityInstance* GetEntityInstance() const override;
+
+	UFUNCTION(BlueprintPure, Category="Item")
+	UFOLDItemInstance* GetItem() const;
 
 	UFUNCTION(BlueprintImplementableEvent, Category="Item")
 	void OnItemAssigned();
 
-	UPROPERTY(Transient, BlueprintReadOnly, Category="Item")
-	TObjectPtr<UFOLDItemInstance> Item;
+	// Used only to create a new instance for a placed actor on its first visit.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Item")
+	TObjectPtr<UFOLDItemDefinition> ItemDefinition;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Item", meta=(ClampMin="1"))
+	int32 InitialQuantity = 1;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void Destroyed() override;
+
+private:
+	friend class UFOLDEntitySpawnSubsystem;
+	bool AssignItem(UFOLDItemInstance* Candidate);
+
+	UPROPERTY(VisibleAnywhere, Category="Entity")
+	TObjectPtr<UFOLDIdentityComponent> IDComponent;
+
+	UPROPERTY(VisibleAnywhere, Category="Entity")
+	TObjectPtr<UFOLDEntityExtensionComponent> EntityExtension;
 };

@@ -2,6 +2,7 @@
 
 #include "Core/FOLDActorRefSubsystem.h"
 #include "Engine/World.h"
+#include "Core/FOLDLog.h"
 #include "SaveGame/StorableObject.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Core/Misc/FOLDStatics.h"
@@ -16,44 +17,53 @@ UFOLDIdentityComponent::UFOLDIdentityComponent()
 void UFOLDIdentityComponent::OnRegister()
 {
 	Super::OnRegister();
-	/*
-	 *Присваивает GUID для инстанса компонента (не для CDO). Вызывается при создании актора в режиме редактора и
-	 *рантайм спавне. Чтобы присвоенные в редакторе айди не перезаписывались рантайм, делаем проверку на валидность.
-	 */
+	// Duplicated map actors get a fresh ID. PIE and restored actors keep their IDs.
 	if (!IsTemplate() && !Guid.IsValid())
 	{
 		Guid = FGuid::NewGuid();
 	}
 }
 
-void UFOLDIdentityComponent::RegisterActor()
+void UFOLDIdentityComponent::BeginPlay()
 {
-	if (Tag.IsValid())
+	Super::BeginPlay();
+	// Runtime spawns do not go through the map restoration pass.
+	if (Tag.IsValid() && IsValid(GetOwner())) RegisterRole();
+}
+
+bool UFOLDIdentityComponent::RegisterRole()
+{
+	if (!Guid.IsValid() || !IsValid(GetOwner())) return false;
+	if (!Tag.IsValid()) return true;
+	auto* Registry = GetWorld()->GetSubsystem<UFOLDActorRefSubsystem>();
+	if (Registry && Registry->GetActorByTag(Tag) == GetOwner()) return true;
+	if (!Registry || !Registry->RegisterActor(*this))
 	{
-		UFOLDActorRefSubsystem* RefSubsystem = GetWorld()->GetSubsystem<UFOLDActorRefSubsystem>();
-		if (RefSubsystem) RefSubsystem->RegisterActor(GetOwner(), Tag, Guid);
-		if (Tag == FOLDTags::Player.GetTag())
-		{
-			if (auto* Party = UFOLDStatics::GetPlayerParty(GetWorld())) Party->BindPlayer(Guid);
-		}
+		UE_LOG(LogFOLDEntity, Error, TEXT("Cannot register role %s for %s"), *Tag.ToString(), *GetNameSafe(GetOwner()));
+		return false;
 	}
-	if (GetOwner()->Implements<UStorableObject>())
+	if (Tag == FOLDTags::Player.GetTag())
+	{
+		if (auto* Party = UFOLDStatics::GetPlayerParty(GetWorld())) Party->BindPlayer(Guid);
+	}
+	return true;
+}
+
+bool UFOLDIdentityComponent::RegisterActor()
+{
+	if (!RegisterRole()) return false;
+	if (IsValid(GetOwner()) && GetOwner()->Implements<UStorableObject>())
 	{
 		IStorableObject::Execute_PostLoadInit(GetOwner());
 	}
+	return true;
 }
-
 
 void UFOLDIdentityComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (Tag.IsValid() && GetWorld())
 	{
-		auto* Registry = GetWorld()->GetSubsystem<UFOLDActorRefSubsystem>();
-		if (Registry && Registry->GetActorGuid(Tag) == Guid)
-		{
-			AActor* Registered = Registry->GetActorByTag(Tag);
-			if (!Registered || Registered == GetOwner()) Registry->UnregisterActor(Tag);
-		}
+		if (auto* Registry = GetWorld()->GetSubsystem<UFOLDActorRefSubsystem>()) Registry->UnregisterActor(*this);
 	}
 	Super::EndPlay(Reason);
 }

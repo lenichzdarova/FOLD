@@ -3,7 +3,7 @@
 #include "Character/FOLDCharacterInstance.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Items/FOLDItem.h"
-#include "Core/FOLDLog.h"
+#include "Entities/FOLDEntityExtensionComponent.h"
 
 UFOLDEntityFragment* UFOLDEntityDefinition::FindFragment(TSubclassOf<UFOLDEntityFragment> Type) const
 {
@@ -20,6 +20,28 @@ FPrimaryAssetId UFOLDEntityInstance::GetDefinitionID() const
 	return Definition ? Definition->GetPrimaryAssetId() : FPrimaryAssetId();
 }
 
+AActor* UFOLDEntityInstance::GetRepresentation() const
+{
+	const auto* Link = Representation.Get();
+	return Link ? Link->GetOwner() : nullptr;
+}
+
+bool UFOLDEntitySubsystem::Owns(const UFOLDEntityInstance* Instance) const
+{
+	return IsValid(Instance) && FindEntity(Instance->GetInstanceID()) == Instance;
+}
+
+bool UFOLDEntitySubsystem::ResetForNewGame()
+{
+	for (const auto& Entry : Instances)
+	{
+		const auto* Item = Cast<UFOLDItemInstance>(Entry.Value.Get());
+		if (Entry.Value->GetRepresentation() || (Item && Item->bTransferring)) return false;
+	}
+	Instances.Reset();
+	return true;
+}
+
 UFOLDEntityInstance* UFOLDEntitySubsystem::FindEntity(FGuid ID) const
 {
 	return Instances.FindRef(ID).Get();
@@ -32,13 +54,12 @@ UFOLDCharacterInstance* UFOLDEntitySubsystem::FindCharacter(FGuid ID) const
 
 UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveCharacter(FGuid ID, UFOLDCharacterDefinition* Definition)
 {
-	if (!ID.IsValid()) return nullptr;
+	if (!ID.IsValid() || (Definition && !IsValid(Definition))) return nullptr;
 	if (auto* Entity = FindEntity(ID))
 	{
 		auto* Existing = Cast<UFOLDCharacterInstance>(Entity);
 		if (!Existing || (Definition && Existing->Definition != Definition))
 		{
-			UE_LOG(LogFOLDEntity, Error, TEXT("Conflicting entity for GUID %s"), *ID.ToString());
 			return nullptr;
 		}
 		return Existing;
@@ -57,18 +78,40 @@ UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveCharacter(FGuid ID, UFOLDCh
 	return Instance;
 }
 
+UFOLDItemInstance* UFOLDEntitySubsystem::FindItem(FGuid ID) const
+{
+	return Cast<UFOLDItemInstance>(FindEntity(ID));
+}
+
 UFOLDItemInstance* UFOLDEntitySubsystem::CreateItem(UFOLDItemDefinition* Definition, int32 Quantity)
 {
-	if (!IsValid(Definition) || Quantity < 1 || Quantity > Definition->MaxStackSize) return nullptr;
+	FGuid ID;
+	do { ID = FGuid::NewGuid(); } while (Instances.Contains(ID));
+	return ResolveItem(ID, Definition, Quantity);
+}
+
+UFOLDItemInstance* UFOLDEntitySubsystem::ResolveItem(FGuid ID, UFOLDItemDefinition* Definition, int32 InitialQuantity)
+{
+	if (!ID.IsValid()) return nullptr;
+	if (auto* Existing = FindEntity(ID))
+	{
+		if (Definition && Existing->Definition != Definition) return nullptr;
+		return Cast<UFOLDItemInstance>(Existing);
+	}
+	if (!IsValid(Definition) || InitialQuantity < 1 || InitialQuantity > Definition->MaxStackSize) return nullptr;
 	auto* Item = NewObject<UFOLDItemInstance>(this);
-	do { Item->InstanceID = FGuid::NewGuid(); } while (Instances.Contains(Item->InstanceID));
+	Item->InstanceID = ID;
 	Item->Definition = Definition;
-	Item->SetQuantity(Quantity);
-	Instances.Add(Item->InstanceID, Item);
+	Item->Quantity = InitialQuantity;
+	Instances.Add(ID, Item);
 	return Item;
 }
 
-void UFOLDEntitySubsystem::ReleaseItem(UFOLDItemInstance* Item)
+bool UFOLDEntitySubsystem::ReleaseItem(UFOLDItemInstance* Item)
 {
-	if (Item && FindEntity(Item->InstanceID) == Item) Instances.Remove(Item->InstanceID);
+	if (!Owns(Item) || Item->GetRepresentation() || !Item->GroundMap.IsNone()
+		|| Item->Holder.IsValid() || Item->bTransferring) return false;
+	Instances.Remove(Item->GetInstanceID());
+	Item->Quantity = 0;
+	return true;
 }

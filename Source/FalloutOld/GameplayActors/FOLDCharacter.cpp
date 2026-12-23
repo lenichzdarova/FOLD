@@ -1,5 +1,9 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "Core/FOLDGameplayTags.h"
+#include "Core/FOLDLog.h"
+#include "Character/FOLDCharacterInstance.h"
+#include "Engine/GameInstance.h"
+#include "Entities/FOLDEntityExtensionComponent.h"
 #include "Components/GameFrameworkComponentManager.h"
 
 AFOLDCharacter::AFOLDCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
@@ -9,6 +13,7 @@ AFOLDCharacter::AFOLDCharacter(const FObjectInitializer& ObjectInitializer) : Su
 	Actions = CreateDefaultSubobject<UFOLDActionComponent>(TEXT("Actions"));
 	CharacterExtension = CreateDefaultSubobject<UFOLDCharacterExtensionComponent>(TEXT("CharacterExtension"));
 	AbilitySystemComponent = CreateDefaultSubobject<UFOLDAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+	EntityExtension = CreateDefaultSubobject<UFOLDEntityExtensionComponent>(TEXT("EntityExtension"));
 	IDComponent = CreateDefaultSubobject<UFOLDIdentityComponent>(TEXT("IDComponent"));
 	Interactable = CreateDefaultSubobject<UInteractableActorComponent>(TEXT("InteractableComponent"));
 }
@@ -19,11 +24,28 @@ void AFOLDCharacter::PreInitializeComponents()
 	UGameFrameworkComponentManager::AddGameFrameworkComponentReceiver(this);
 }
 
+UFOLDEntityInstance* AFOLDCharacter::GetEntityInstance() const
+{
+	return EntityExtension->GetEntityInstance();
+}
+
 void AFOLDCharacter::BeginPlay()
 {
-	CharacterExtension->Initialize(IDComponent->GetID(), Template, *AbilitySystemComponent);
+	auto* GI = GetGameInstance();
+	auto* Registry = GI ? GI->GetSubsystem<UFOLDEntitySubsystem>() : nullptr;
+	auto* Definition = Template.LoadSynchronous();
+	auto* Candidate = Registry && (Template.IsNull() || Definition)
+		? Registry->ResolveCharacter(IDComponent->GetID(), Definition) : nullptr;
+	const bool bBound = EntityExtension->Bind(Candidate);
+	if (bBound) CharacterExtension->Initialize(*AbilitySystemComponent);
 	Super::BeginPlay();
-	if (!IsValid(this)) return;
+	if (!IsValid(this) || IsActorBeingDestroyed()) return;
+	if (!bBound)
+	{
+		UE_LOG(LogFOLDEntity, Error, TEXT("Cannot bind character %s to %s"), *IDComponent->GetID().ToString(), *GetName());
+		Destroy();
+		return;
+	}
 	CharacterExtension->FinalizeStartup();
 	Actions->CheckDefaultInitialization();
 	if (Actions->HasReachedInitState(FOLDTags::GameplayReady))
@@ -39,6 +61,13 @@ void AFOLDCharacter::EndPlay(const EEndPlayReason::Type Reason)
 	CharacterExtension->Shutdown();
 	UGameFrameworkComponentManager::RemoveGameFrameworkComponentReceiver(this);
 	Super::EndPlay(Reason);
+}
+
+void AFOLDCharacter::Destroyed()
+{
+	// Super routes EndPlay first so GAS base values are captured before detachment.
+	Super::Destroyed();
+	EntityExtension->Unbind();
 }
 
 UAbilitySystemComponent* AFOLDCharacter::GetAbilitySystemComponent() const

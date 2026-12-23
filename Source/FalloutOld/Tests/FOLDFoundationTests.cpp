@@ -84,7 +84,7 @@ bool FFOLDCostTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Report ammunition failure"), Failures.HasTagExact(FOLDTags::CostAmmo));
 	TestTrue(TEXT("Second stack"), Character->AddItem(Registry->CreateItem(Ammo, 1)));
 	TestTrue(TEXT("Six rounds cover the total"), Plan.CanAffordItems(Character, nullptr));
-	TestEqual(TEXT("Checking never consumes"), Stack->Quantity, 5);
+	TestEqual(TEXT("Checking never consumes"), Stack->GetQuantity(), 5);
 	auto* Points = NewObject<UFOLDAbilityCostActionPoints>();
 	Points->Amount = 2;
 	TestTrue(TEXT("Sum AP"), Points->Accumulate(Plan) && Points->Accumulate(Plan) && Plan.ActionPoints == 4);

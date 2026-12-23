@@ -6,6 +6,8 @@
 #include "Engine/GameInstance.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "SaveGame/Serializer.h"
+#include "Items/FOLDItem.h"
+#include "Entities/FOLDEntityProvider.h"
 #include "Engine/World.h"
 
 bool UFOLDActorsDataStorage::StoreActors(const TMap<FGuid, TWeakObjectPtr<AActor>>& Actors)
@@ -18,6 +20,11 @@ bool UFOLDActorsDataStorage::StoreActors(const TMap<FGuid, TWeakObjectPtr<AActor
 		const auto* Identity = Actor ? Actor->FindComponentByClass<UFOLDIdentityComponent>() : nullptr;
 		if (!Identity || !Entry.Key.IsValid() || Identity->GetID() != Entry.Key) return false;
 
+		if (Actor->Implements<UFOLDEntityProvider>())
+		{
+			const auto* Instance = IFOLDEntityProvider::Find(Actor);
+			if (!Instance || Instance->GetInstanceID() != Entry.Key || Instance->GetRepresentation() != Actor) return false;
+		}
 		if (auto* Character = Cast<AFOLDCharacter>(Actor)) Character->CharacterExtension->CaptureState();
 		auto& Data = Staged.Add(Entry.Key);
 		Data.Transform = Actor->GetActorTransform();
@@ -111,19 +118,28 @@ AActor* UFOLDActorsDataStorage::SpawnActorAndRestore(FGuid ID)
 	if (!IsValid(Actor)) return nullptr;
 	// Native components must see the saved identity before BeginPlay.
 	if (auto* Identity = Actor->FindComponentByClass<UFOLDIdentityComponent>()) Identity->SetID(ID);
-	if (auto* Character = Cast<AFOLDCharacter>(Actor))
+	if (auto* Registry = GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>())
 	{
-		if (auto* Registry = GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>())
+		if (auto* Character = Cast<AFOLDCharacter>(Actor))
 		{
-			if (auto* Instance = Registry->FindCharacter(ID)) Character->Template = Cast<UFOLDCharacterDefinition>(Instance->Definition.Get());
+			if (auto* Instance = Registry->FindCharacter(ID))
+				Character->Template = Cast<UFOLDCharacterDefinition>(Instance->GetDefinition());
+		}
+		else if (auto* ItemActor = Cast<AFOLDItemActor>(Actor))
+		{
+			if (auto* Item = Registry->FindItem(ID))
+				ItemActor->ItemDefinition = Cast<UFOLDItemDefinition>(Item->GetDefinition());
 		}
 	}
 	Actor->FinishSpawning(Transform);
 	if (!IsValid(Actor)) return nullptr;
 	if (auto* Identity = Actor->FindComponentByClass<UFOLDIdentityComponent>())
 	{
-		Identity->SetID(ID);
-		if (AActor* Restored = RestoreActor(Actor)) return Restored;
+		if (Identity->GetID() != ID && !Actor->HasActorBegunPlay()) Identity->SetID(ID);
+		if (Identity->GetID() == ID)
+		{
+			if (AActor* Restored = RestoreActor(Actor)) return Restored;
+		}
 	}
 	if (IsValid(Actor)) Actor->Destroy();
 	return nullptr;

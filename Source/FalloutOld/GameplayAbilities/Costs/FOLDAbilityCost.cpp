@@ -3,7 +3,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
-#include "Character/FOLDCharacterExtensionComponent.h"
+#include "Entities/FOLDEntityProvider.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Items/FOLDItem.h"
@@ -12,9 +12,7 @@ namespace
 {
 	UFOLDCharacterInstance* CharacterForCost(const UAbilitySystemComponent& ASC)
 	{
-		auto* Avatar = ASC.GetAvatarActor();
-		const auto* Extension = Avatar ? Avatar->FindComponentByClass<UFOLDCharacterExtensionComponent>() : nullptr;
-		return Extension ? Extension->Instance.Get() : nullptr;
+		return Cast<UFOLDCharacterInstance>(IFOLDEntityProvider::Find(ASC.GetAvatarActor()));
 	}
 }
 
@@ -41,16 +39,7 @@ bool FFOLDCostPlan::CanAffordItems(const UFOLDCharacterInstance* Character, FGam
 {
 	for (const auto& Entry : Items)
 	{
-		int64 Required = Entry.Value;
-		if (Character)
-		{
-			for (const auto& Stack : Character->Inventory)
-			{
-				if (Stack && Stack->Definition.Get() == Entry.Key) Required -= Stack->Quantity;
-				if (Required <= 0) break;
-			}
-		}
-		if (Required > 0)
+		if (!Character || Character->CountItems(Entry.Key) < Entry.Value)
 		{
 			if (Failures) Failures->AddTag(Entry.Key->bAmmunition ? FOLDTags::CostAmmo.GetTag() : FOLDTags::CostItem.GetTag());
 			return false;
@@ -85,24 +74,9 @@ void FFOLDCostPlan::Spend(UAbilitySystemComponent& ASC) const
 	if (!Items.IsEmpty())
 	{
 		auto* Character = CharacterForCost(ASC);
-		auto* Registry = Character->GetTypedOuter<UFOLDEntitySubsystem>();
 		for (const auto& Entry : Items)
 		{
-			int64 Remaining = Entry.Value;
-			auto& Stacks = Character->Inventory;
-			for (int32 Index = Stacks.Num() - 1; Index >= 0 && Remaining > 0; --Index)
-			{
-				auto* Stack = Stacks[Index].Get();
-				if (!Stack || Stack->Definition.Get() != Entry.Key) continue;
-				const int32 Used = static_cast<int32>(FMath::Min<int64>(Stack->Quantity, Remaining));
-				Remaining -= Used;
-				Stack->Quantity -= Used;
-				if (Stack->Quantity == 0)
-				{
-					Stacks.RemoveAt(Index);
-					if (Registry) Registry->ReleaseItem(Stack);
-				}
-			}
+			verify(Character->ConsumeItems(Entry.Key, Entry.Value));
 		}
 	}
 	if (ActionPoints > 0)

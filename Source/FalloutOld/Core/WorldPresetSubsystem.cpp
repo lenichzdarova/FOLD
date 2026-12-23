@@ -23,9 +23,19 @@ bool UWorldPresetSubsystem::InitializeWorld(UWorld* World)
 
 	// Spawning a replacement during FActorIterator traversal could visit it a second time.
 	TArray<TWeakObjectPtr<AActor>> Existing;
+	TSet<FGuid> Seen;
 	for (FActorIterator It(World); It; ++It)
 	{
-		if (It->FindComponentByClass<UFOLDIdentityComponent>()) Existing.Add(*It);
+		const auto* Identity = It->FindComponentByClass<UFOLDIdentityComponent>();
+		if (!Identity) continue;
+		const FGuid ID = Identity->GetID();
+		if (!ID.IsValid() || Seen.Contains(ID))
+		{
+			UE_LOG(LogFOLDWorld, Error, TEXT("Invalid or duplicate map identity %s on %s"), *ID.ToString(), *It->GetName());
+			return false;
+		}
+		Seen.Add(ID);
+		Existing.Add(*It);
 	}
 
 	for (const auto& Entry : Existing)
@@ -50,7 +60,7 @@ bool UWorldPresetSubsystem::InitializeWorld(UWorld* World)
 			Actor->Destroy();
 			continue;
 		}
-		if (IsValid(Identity)) Identity->RegisterActor();
+		if (!IsValid(Identity) || !Identity->RegisterActor()) return false;
 	}
 
 	for (const FGuid& ID : Pending)
@@ -58,7 +68,7 @@ bool UWorldPresetSubsystem::InitializeWorld(UWorld* World)
 		AActor* Spawned = Storage->SpawnActorAndRestore(ID);
 		if (auto* Identity = IsValid(Spawned) ? Spawned->FindComponentByClass<UFOLDIdentityComponent>() : nullptr)
 		{
-			Identity->RegisterActor();
+			if (!Identity->RegisterActor()) return false;
 		}
 		else
 		{

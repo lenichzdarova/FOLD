@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
+#include "Entities/FOLDEntityProvider.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Character/FOLDCharacterExtensionComponent.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
@@ -15,12 +16,12 @@
 #include "FOLDCharacter.generated.h"
 
 UCLASS(Blueprintable, Abstract)
-class FALLOUTOLD_API AFOLDCharacter : public ACharacter, public IStorableObject, public IAbilitySystemInterface
+class FALLOUTOLD_API AFOLDCharacter : public ACharacter, public IStorableObject, public IAbilitySystemInterface, public IFOLDEntityProvider
 {
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category="Character")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Character")
 	TSoftObjectPtr<UFOLDCharacterDefinition> Template;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Character")
@@ -36,11 +37,19 @@ public:
 	TObjectPtr<UFOLDHealthComponent> Health;
 
 	AFOLDCharacter(const FObjectInitializer& ObjectInitializer);
+	virtual UFOLDEntityInstance* GetEntityInstance() const override;
+
+private:
+	friend class UFOLDEntitySpawnSubsystem;
+
+	UPROPERTY(VisibleAnywhere, Category="Entity")
+	TObjectPtr<UFOLDEntityExtensionComponent> EntityExtension;
 
 protected:
 	virtual void PreInitializeComponents() override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void Destroyed() override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "FOLD", meta=(AllowPrivateAccess = "true"))
 	TObjectPtr<UFOLDAbilitySystemComponent> AbilitySystemComponent;

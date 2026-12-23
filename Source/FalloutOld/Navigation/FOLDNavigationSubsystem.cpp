@@ -3,8 +3,7 @@
 #include "AIController.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "AITypes.h"
-#include "Character/FOLDCharacterExtensionComponent.h"
-#include "Character/FOLDCharacterInstance.h"
+#include "Entities/FOLDEntityProvider.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/PrimitiveComponent.h"
@@ -22,8 +21,8 @@ namespace
 {
 	const UFOLDNavigationFragment& GetNavigationSettings(const APawn& Agent)
 	{
-		const auto* Extension = Agent.FindComponentByClass<UFOLDCharacterExtensionComponent>();
-		const auto* Definition = Extension && Extension->Instance ? Extension->Instance->Definition.Get() : nullptr;
+		const auto* Instance = IFOLDEntityProvider::Find(&Agent);
+		const auto* Definition = Instance ? Instance->GetDefinition() : nullptr;
 		if (Definition)
 		{
 			if (auto* Fragment = Cast<UFOLDNavigationFragment>(

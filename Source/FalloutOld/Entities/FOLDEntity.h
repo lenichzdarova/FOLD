@@ -5,6 +5,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "FOLDEntity.generated.h"
 
+class UFOLDEntityExtensionComponent;
 class UFOLDCharacterDefinition;
 class UFOLDCharacterInstance;
 class UFOLDItemDefinition;
@@ -35,14 +36,31 @@ class FALLOUTOLD_API UFOLDEntityInstance : public UObject
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Entity")
-	FGuid InstanceID;
+	UFUNCTION(BlueprintPure, Category="Entity")
+	FGuid GetInstanceID() const { return InstanceID; }
 
-	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Entity")
-	TObjectPtr<UFOLDEntityDefinition> Definition;
+	UFUNCTION(BlueprintPure, Category="Entity")
+	UFOLDEntityDefinition* GetDefinition() const { return Definition; }
 
 	UFUNCTION(BlueprintPure, Category="Entity")
 	FPrimaryAssetId GetDefinitionID() const;
+
+	UFUNCTION(BlueprintPure, Category="Entity")
+	AActor* GetRepresentation() const;
+
+	virtual bool CanRepresentInWorld() const { return true; }
+
+private:
+	friend class UFOLDEntitySubsystem;
+	friend class UFOLDEntityExtensionComponent;
+
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Entity", meta=(AllowPrivateAccess="true"))
+	FGuid InstanceID;
+
+	UPROPERTY(BlueprintReadOnly, Category="Entity", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UFOLDEntityDefinition> Definition;
+
+	TWeakObjectPtr<UFOLDEntityExtensionComponent> Representation;
 };
 
 UCLASS()
@@ -57,15 +75,21 @@ public:
 	UFUNCTION(BlueprintPure, Category="Entity")
 	UFOLDCharacterInstance* FindCharacter(FGuid ID) const;
 
+	UFUNCTION(BlueprintCallable, Category="Entity")
 	UFOLDCharacterInstance* ResolveCharacter(FGuid ID, UFOLDCharacterDefinition* Definition);
 
 	UFUNCTION(BlueprintCallable, Category="Entity")
 	UFOLDItemInstance* CreateItem(UFOLDItemDefinition* Definition, int32 Quantity = 1);
 
-	void ReleaseItem(UFOLDItemInstance* Item);
+	UFUNCTION(BlueprintPure, Category="Entity")
+	UFOLDItemInstance* FindItem(FGuid ID) const;
+
+	UFOLDItemInstance* ResolveItem(FGuid ID, UFOLDItemDefinition* Definition, int32 InitialQuantity);
+	bool Owns(const UFOLDEntityInstance* Instance) const;
+	bool ReleaseItem(UFOLDItemInstance* Item);
 
 	UFUNCTION(BlueprintCallable, Category="Entity")
-	void ResetForNewGame() { Instances.Reset(); }
+	bool ResetForNewGame();
 
 private:
 	UPROPERTY(Transient)

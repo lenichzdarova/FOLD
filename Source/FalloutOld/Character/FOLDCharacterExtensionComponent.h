@@ -7,7 +7,6 @@
 
 class UFOLDCharacterInstance;
 class UFOLDAbilitySystemComponent;
-class UFOLDCharacterDefinition;
 
 UCLASS()
 class FALLOUTOLD_API UFOLDCharacterExtensionComponent : public UFOLDFeatureComponent
@@ -22,10 +21,10 @@ public:
 	virtual void HandleChangeInitState(UGameFrameworkComponentManager* Manager, FGameplayTag CurrentState,
 		FGameplayTag DesiredState) override;
 
-	UPROPERTY(BlueprintReadOnly, Transient, Category="Character")
-	TObjectPtr<UFOLDCharacterInstance> Instance;
+	UFUNCTION(BlueprintPure, Category="Character")
+	UFOLDCharacterInstance* GetCharacterInstance() const;
 
-	void Initialize(FGuid ID, TSoftObjectPtr<UFOLDCharacterDefinition> TemplateAsset, UFOLDAbilitySystemComponent& ASC);
+	void Initialize(UFOLDAbilitySystemComponent& ASC);
 	void FinalizeStartup();
 	void CaptureState();
 	void Shutdown();
