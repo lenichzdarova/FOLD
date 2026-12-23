@@ -12,6 +12,8 @@ class FALLOUTOLD_API UFOLDCampaignSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
 
+	friend class UPersistentDataSubsystem;
+
 public:
 	void EnsureStarted();
 

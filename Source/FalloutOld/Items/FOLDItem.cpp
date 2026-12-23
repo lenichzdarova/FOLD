@@ -10,7 +10,7 @@
 bool UFOLDItemInstance::SetQuantity(int32 NewQuantity)
 {
 	const auto* ItemDefinition = Cast<UFOLDItemDefinition>(GetDefinition());
-	if (bTransferring || Quantity == 0 || !ItemDefinition || NewQuantity < 1 || NewQuantity > ItemDefinition->MaxStackSize)
+	if (Holder.IsValid() || bTransferring || Quantity == 0 || !ItemDefinition || NewQuantity < 1 || NewQuantity > ItemDefinition->MaxStackSize)
 		return false;
 	Quantity = NewQuantity;
 	return true;

@@ -66,7 +66,7 @@ AActor* UFOLDActorsDataStorage::RestoreActor(AActor* Actor)
 	// Deserialization can run game code and mutate the subsystem.
 	const FFOLDGameplayActorData Data = *Saved;
 	Actor->SetActorTransform(Data.Transform);
-	Serializer::DeserializeObject(Actor, Data.SerializedData);
+	if (!Serializer::DeserializeObject(Actor, Data.SerializedData)) return nullptr;
 	TSet<UActorComponent*> Restored;
 	for (const auto& Record : Data.Components)
 	{
@@ -98,10 +98,11 @@ AActor* UFOLDActorsDataStorage::RestoreActor(AActor* Actor)
 		{
 			UE_LOG(LogFOLDWorld, Warning, TEXT("Skipping unmatched component %s on %s"),
 				*Record.ComponentName.ToString(), *ID.ToString());
+			if (Record.bRuntimeComponent) return nullptr;
 			continue;
 		}
 		Restored.Add(Match);
-		Serializer::DeserializeObject(Match, Record.SerializedData);
+		if (!Serializer::DeserializeObject(Match, Record.SerializedData)) return nullptr;
 	}
 	return Actor;
 }

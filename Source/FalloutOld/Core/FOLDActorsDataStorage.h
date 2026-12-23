@@ -10,6 +10,8 @@ class FALLOUTOLD_API UFOLDActorsDataStorage : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
 
+	friend class UPersistentDataSubsystem;
+
 	UPROPERTY()
 	TMap<FGuid, FFOLDGameplayActorData> ActorsSerializedData;
 

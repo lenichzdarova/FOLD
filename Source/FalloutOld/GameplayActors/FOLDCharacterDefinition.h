@@ -1,9 +1,26 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/FOLDProgression.h"
 #include "Entities/FOLDEntity.h"
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "FOLDCharacterDefinition.generated.h"
+
+class UAttributeListConfig;
+class USkillListConfig;
+
+UCLASS(meta=(DisplayName="Prototype starting stats"))
+class FALLOUTOLD_API UFOLDStartingStatsFragment : public UFOLDEntityFragment
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditDefaultsOnly, Category="Prototype")
+	TObjectPtr<UAttributeListConfig> Attributes;
+
+	UPROPERTY(EditDefaultsOnly, Category="Prototype")
+	TObjectPtr<USkillListConfig> Skills;
+};
 
 UCLASS(Blueprintable, BlueprintType)
 class FALLOUTOLD_API UFOLDCharacterDefinition : public UFOLDEntityDefinition
@@ -28,4 +45,15 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	TArray<TObjectPtr<UFOLDAbilitySet>> AbilitySets;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	FFOLDAttributes Attributes;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	bool bDeriveResources = false;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	FGameplayTag Faction;
+
+	bool BuildProgression(FFOLDProgression& OutProgression) const;
 };

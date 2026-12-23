@@ -52,7 +52,8 @@ bool UWorldPresetSubsystem::InitializeWorld(UWorld* World)
 			}
 			else
 			{
-				UE_LOG(LogFOLDWorld, Warning, TEXT("Cannot restore %s, keeping map defaults"), *ID.ToString());
+				UE_LOG(LogFOLDWorld, Error, TEXT("Cannot restore %s"), *ID.ToString());
+				return false;
 			}
 		}
 		else if (bRestoringLocation)

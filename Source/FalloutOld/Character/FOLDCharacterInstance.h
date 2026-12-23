@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/FOLDProgression.h"
+#include "Items/FOLDInventory.h"
 #include "Entities/FOLDEntity.h"
 #include "FOLDCharacterInstance.generated.h"
 
@@ -45,12 +47,20 @@ public:
 	void Capture(const UAbilitySystemComponent& ASC);
 	void Apply(UAbilitySystemComponent& ASC) const;
 
-private:
-	friend class UFOLDEntitySpawnSubsystem;
-	bool CanAccept(const UFOLDItemInstance* Item) const;
-	void AttachItem(UFOLDItemInstance& Item, int32 Index = INDEX_NONE);
-	int32 DetachItem(UFOLDItemInstance& Item);
+	UFOLDCharacterInstance();
 
-	UPROPERTY(BlueprintReadOnly, Category="Character", meta=(AllowPrivateAccess="true"))
-	TArray<TObjectPtr<UFOLDItemInstance>> Inventory;
+	UPROPERTY(BlueprintReadOnly, Category="Character")
+	TObjectPtr<UFOLDInventory> Inventory;
+
+	UPROPERTY(BlueprintReadOnly, Category="Character")
+	FFOLDProgression Progression;
+
+	UFUNCTION(BlueprintCallable, Category="Progression")
+	bool GainExperience(int32 Amount) { return Progression.GainExperience(Amount); }
+
+	UFUNCTION(BlueprintCallable, Category="Progression")
+	bool Train(FGameplayTag Skill) { return Progression.Train(Skill); }
+
+	UFUNCTION(BlueprintCallable, Category="Progression")
+	bool LearnPerk(FGameplayTag Perk) { return Progression.LearnPerk(Perk); }
 };

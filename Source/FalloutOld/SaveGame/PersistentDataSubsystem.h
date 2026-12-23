@@ -1,19 +1,51 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "SaveGame/FOLDSaveGame.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "PersistentDataSubsystem.generated.h"
 
-/**
- * система сохранения и загрузки
- */
+class UFOLDEntityInstance;
+class UFOLDSaveGame;
+class IFOLDSaveParticipant;
+
+UENUM(BlueprintType)
+enum class EFOLDSlotResult : uint8
+{
+	Saved, TravelRequested, InvalidName, Busy, NotReady, WriteFailed, ReadFailed,
+	Corrupt, UnsupportedVersion, MissingContent
+};
+
 UCLASS()
 class FALLOUTOLD_API UPersistentDataSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
 
 public:
-	void SaveGame (FString Name);
-	void LoadGame (FString Name);
+	UFUNCTION(BlueprintCallable, Category="Save")
+	EFOLDSlotResult SaveGame(const FString& Name);
+
+	UFUNCTION(BlueprintCallable, Category="Save")
+	EFOLDSlotResult LoadGame(const FString& Name);
+
+	bool HasPendingLoad() const { return Pending != nullptr; }
+	virtual void Deinitialize() override;
+
+private:
+	friend class AFOLDGameMode;
+	bool CommitLoad(UWorld& World, const FString& Options);
+	TArray<IFOLDSaveParticipant*> Participants() const;
+	bool Capture(UFOLDSaveGame& Save);
+	bool StageEntities(const UFOLDSaveGame& Save);
+	void ClearPending();
+	void TravelFailed(UWorld* World, ETravelFailure::Type Failure, const FString& Reason);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFOLDSaveGame> Pending;
+
+	UPROPERTY(Transient)
+	TMap<FGuid, TObjectPtr<UFOLDEntityInstance>> Staged;
+
+	FGuid Ticket;
+	bool bBusy = false;
 };

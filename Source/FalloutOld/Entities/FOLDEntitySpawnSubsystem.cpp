@@ -49,12 +49,13 @@ AFOLDItemActor* UFOLDEntitySpawnSubsystem::SpawnItem(UFOLDItemInstance* Item, co
 	if (ClassToSpawn->HasAnyClassFlags(CLASS_Abstract)) return nullptr;
 
 	// Construction scripts, BeginPlay and destruction callbacks may issue nested commands.
+	if (From && (!IsValid(From) || !From->Inventory->CanRemove(Item))) return nullptr;
 	TGuardValue<bool> Guard(Item->bTransferring, true);
 	int32 PreviousIndex = INDEX_NONE;
 	if (From)
 	{
 		if (!Item->GetTypedOuter<UFOLDEntitySubsystem>()->Owns(From)) return nullptr;
-		PreviousIndex = From->DetachItem(*Item);
+		PreviousIndex = From->Inventory->Detach(*Item);
 		if (PreviousIndex == INDEX_NONE) return nullptr;
 	}
 	else if (Item->Holder.IsValid()) return nullptr;
@@ -69,7 +70,7 @@ AFOLDItemActor* UFOLDEntitySpawnSubsystem::SpawnItem(UFOLDItemInstance* Item, co
 
 	if (IsValid(Actor)) Actor->Destroy();
 	Item->GroundMap = NAME_None;
-	if (From) From->AttachItem(*Item, PreviousIndex);
+	if (From) From->Inventory->Attach(*Item, PreviousIndex);
 	return nullptr;
 }
 
@@ -78,11 +79,11 @@ bool UFOLDEntitySpawnSubsystem::PickUpItem(AFOLDItemActor* Source, UFOLDCharacte
 	if (!IsValid(Source) || Source->GetWorld() != GetWorld() || Source->IsActorBeingDestroyed()
 		|| Source->IsActorBeginningPlay() || !IsValid(Recipient)) return false;
 	auto* Item = Source->GetItem();
-	if (!Recipient->CanAccept(Item) || Item->GetRepresentation() != Source) return false;
+	if (!Recipient->Inventory->CanAccept(Item) || Item->GetRepresentation() != Source) return false;
 
 	TGuardValue<bool> Guard(Item->bTransferring, true);
 	if (!Source->Destroy()) return false;
 	Item->GroundMap = NAME_None;
-	Recipient->AttachItem(*Item);
+	Recipient->Inventory->Attach(*Item);
 	return true;
 }

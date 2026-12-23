@@ -1,6 +1,7 @@
 #include "PlayerController/FOLDCursorComponent.h"
 
 #include "Character/FOLDHeroComponent.h"
+#include "UI/FOLDPresentation.h"
 #include "PlayerController/CursorController.h"
 #include "PlayerController/FOLDSelectionComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -27,10 +28,16 @@ void UFOLDCursorComponent::Refresh()
 
 	auto* Selection = PC->FindComponentByClass<UFOLDSelectionComponent>();
 	auto* Hero = Selection ? Selection->ResolveHero() : nullptr;
-	if (!Hero) return;
+	auto* View = PC->FindComponentByClass<UFOLDPresentation>();
+	if (!Hero || (View && View->BlocksGameplay()))
+	{
+		if (View) View->Highlight(nullptr);
+		return;
+	}
 	Focus.Interactor = Hero->GetOwner();
 	PC->GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), true, Focus.Hit);
 	Options = FOLDInteraction::Gather(Focus);
+	if (View) View->Highlight(Options.IsEmpty() ? nullptr : Focus.Hit.GetComponent());
 	if (auto* Cursor = PC->FindComponentByClass<UCursorController>())
 	{
 		FGameplayTag Icon;

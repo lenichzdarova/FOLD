@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "Engine/DataAsset.h"
+#include "Mechanics/Skills/SkillData.h"
 #include "SkillListConfig.generated.h"
 
 /**

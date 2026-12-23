@@ -1,1 +1,129 @@
 #include "SaveGame/FOLDSaveGame.h"
+
+#include "Engine/AssetManager.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "Items/FOLDItem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Crc.h"
+#include "Misc/PackageName.h"
+
+namespace
+{
+	constexpr int32 MaxPayloadBytes = 64 * 1024 * 1024;
+
+	bool ValidResources(const FFOLDCharacterState& State)
+	{
+		return FMath::IsFinite(State.MaxHealth) && State.MaxHealth >= 1.f
+			&& FMath::IsFinite(State.MaxActionPoints) && State.MaxActionPoints >= 0.f
+			&& FMath::IsWithinInclusive(State.Health, 0.f, State.MaxHealth)
+			&& FMath::IsWithinInclusive(State.ActionPoints, 0.f, State.MaxActionPoints);
+	}
+}
+
+void FFOLDSavedDefinition::Capture(const UFOLDEntityInstance& Instance)
+{
+	ID = Instance.GetDefinitionID();
+	Asset = Instance.GetDefinition();
+}
+
+UFOLDEntityDefinition* FFOLDSavedDefinition::Resolve() const
+{
+	if (!ID.IsValid()) return nullptr;
+	const auto* Manager = UAssetManager::GetIfInitialized();
+	const auto Path = Manager ? Manager->GetPrimaryAssetPath(ID) : FSoftObjectPath();
+	auto* Result = Path.IsValid() ? Cast<UFOLDEntityDefinition>(Path.TryLoad()) : Asset.LoadSynchronous();
+	return Result && Result->GetPrimaryAssetId() == ID ? Result : nullptr;
+}
+
+bool UFOLDSaveGame::Migrate()
+{
+	// Schema 1 stored the travelling party inside the active location.
+	if (Version == 1)
+	{
+		auto* Map = Maps.Find(CurrentLevel);
+		if (!Map) return false;
+		for (FGuid ID : Party) Map->GameplayActorsID.Remove(ID);
+		Version = 2;
+	}
+	return Version == CurrentVersion;
+}
+
+bool UFOLDSaveGame::ValidateReferences() const
+{
+	if (Version != CurrentVersion || !CampaignID.IsValid() || Party.IsEmpty() || !Maps.Contains(CurrentLevel))
+		return false;
+
+	TSet<FGuid> Placed;
+	for (FGuid ID : Party)
+	{
+		if (!Characters.Contains(ID) || Placed.Contains(ID)) return false;
+		Placed.Add(ID);
+	}
+	for (const auto& Pair : Maps)
+	{
+		if (!FPackageName::IsValidLongPackageName(Pair.Key.ToString())) return false;
+		for (FGuid ID : Pair.Value.GameplayActorsID)
+		{
+			if (Placed.Contains(ID)) return false;
+			if (const auto* Item = Items.Find(ID); Item && Item->GroundMap != Pair.Key) return false;
+			Placed.Add(ID);
+		}
+	}
+	if (Placed.Num() != Actors.Num()) return false;
+	for (const auto& Pair : Actors)
+	{
+		const auto& Actor = Pair.Value;
+		if (!Pair.Key.IsValid() || !Placed.Contains(Pair.Key) || !Actor.ActorSubtype
+			|| Actor.ActorSubtype->HasAnyClassFlags(CLASS_Abstract) || !Actor.Transform.IsValid()
+			|| Actor.ActorSubtype->IsChildOf(AFOLDCharacter::StaticClass()) != Characters.Contains(Pair.Key)
+			|| Actor.ActorSubtype->IsChildOf(AFOLDItemActor::StaticClass()) != Items.Contains(Pair.Key)) return false;
+		for (const auto& Component : Actor.Components)
+		{
+			if (!Component.ComponentSubtype || Component.ComponentName.IsNone()) return false;
+		}
+	}
+
+	TSet<FGuid> Held;
+	for (const auto& Pair : Characters)
+	{
+		const auto& Character = Pair.Value;
+		if (!Pair.Key.IsValid() || Items.Contains(Pair.Key) || !ValidResources(Character.Resources)
+			|| !Character.Progression.IsValid()) return false;
+		for (FGuid ID : Character.Items)
+		{
+			if (!Items.Contains(ID) || Placed.Contains(ID) || Held.Contains(ID)) return false;
+			Held.Add(ID);
+		}
+		for (const auto& Slot : Character.Equipment)
+		{
+			if (!Slot.Key.IsValid() || !Character.Items.Contains(Slot.Value)) return false;
+		}
+	}
+	for (const auto& Pair : Items)
+	{
+		if (!Pair.Key.IsValid() || !Pair.Value.Definition.ID.IsValid() || Pair.Value.Quantity <= 0
+			|| Placed.Contains(Pair.Key) != !Pair.Value.GroundMap.IsNone()) return false;
+	}
+	return true;
+}
+
+bool UFOLDSaveGame::Encode(UFOLDSaveGame* Save, TArray<uint8>& Bytes)
+{
+	Bytes.Reset();
+	if (!IsValid(Save) || !UGameplayStatics::SaveGameToMemory(Save, Bytes)
+		|| Bytes.IsEmpty() || Bytes.Num() > MaxPayloadBytes) return false;
+	const uint32 Checksum = FCrc::MemCrc32(Bytes.GetData(), Bytes.Num());
+	Bytes.Append(reinterpret_cast<const uint8*>(&Checksum), sizeof(Checksum));
+	return true;
+}
+
+UFOLDSaveGame* UFOLDSaveGame::Decode(TArray<uint8>& Bytes)
+{
+	const int32 Size = Bytes.Num() - static_cast<int32>(sizeof(uint32));
+	if (Size <= 0 || Size > MaxPayloadBytes) return nullptr;
+	uint32 Stored = 0;
+	FMemory::Memcpy(&Stored, Bytes.GetData() + Size, sizeof(Stored));
+	if (Stored != FCrc::MemCrc32(Bytes.GetData(), Size)) return nullptr;
+	Bytes.SetNum(Size);
+	return Cast<UFOLDSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
+}

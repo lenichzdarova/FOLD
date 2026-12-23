@@ -21,68 +21,22 @@ void UFOLDCharacterInstance::Apply(UAbilitySystemComponent& ASC) const
 	ASC.SetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute(), Snapshot.ActionPoints);
 }
 
-bool UFOLDCharacterInstance::CanAccept(const UFOLDItemInstance* Item) const
+UFOLDCharacterInstance::UFOLDCharacterInstance()
 {
-	const auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
-	return Registry && Registry->Owns(this) && Registry->Owns(Item) && !Item->Holder.IsValid()
-		&& Item->Quantity > 0 && !Item->bTransferring;
-}
-
-void UFOLDCharacterInstance::AttachItem(UFOLDItemInstance& Item, int32 Index)
-{
-	Item.Holder = GetInstanceID();
-	if (Index == INDEX_NONE) Inventory.Add(&Item);
-	else Inventory.Insert(&Item, FMath::Min(Index, Inventory.Num()));
+	Inventory = CreateDefaultSubobject<UFOLDInventory>(TEXT("Inventory"));
 }
 
 bool UFOLDCharacterInstance::AddItem(UFOLDItemInstance* Item)
 {
-	if (!CanAccept(Item) || !Item->GroundMap.IsNone() || Item->GetRepresentation()) return false;
-	AttachItem(*Item);
-	return true;
-}
-
-int32 UFOLDCharacterInstance::DetachItem(UFOLDItemInstance& Item)
-{
-	if (Item.Holder != GetInstanceID()) return INDEX_NONE;
-	const int32 Index = Inventory.IndexOfByKey(&Item);
-	if (Index != INDEX_NONE)
-	{
-		Inventory.RemoveAt(Index);
-		Item.Holder.Invalidate();
-	}
-	return Index;
+	return Inventory->Add(Item);
 }
 
 int64 UFOLDCharacterInstance::CountItems(const UFOLDItemDefinition* ItemType) const
 {
-	int64 Count = 0;
-	for (const auto& Stack : Inventory)
-	{
-		if (Stack && Stack->GetDefinition() == ItemType) Count += Stack->GetQuantity();
-	}
-	return Count;
+	return Inventory->Count(ItemType);
 }
 
 bool UFOLDCharacterInstance::ConsumeItems(UFOLDItemDefinition* ItemType, int64 Amount)
 {
-	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
-	if (!Registry || !Registry->Owns(this) || !IsValid(ItemType) || Amount <= 0 || CountItems(ItemType) < Amount)
-		return false;
-
-	for (int32 Index = Inventory.Num() - 1; Index >= 0 && Amount > 0; --Index)
-	{
-		auto* Stack = Inventory[Index].Get();
-		if (!Stack || Stack->GetDefinition() != ItemType) continue;
-		const int32 Used = static_cast<int32>(FMath::Min<int64>(Stack->Quantity, Amount));
-		Amount -= Used;
-		if (Used == Stack->Quantity)
-		{
-			Inventory.RemoveAt(Index);
-			Stack->Holder.Invalidate();
-			verify(Registry->ReleaseItem(Stack));
-		}
-		else Stack->Quantity -= Used;
-	}
-	return true;
+	return Inventory->Consume(ItemType, Amount);
 }

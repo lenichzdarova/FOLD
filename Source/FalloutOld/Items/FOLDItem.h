@@ -4,9 +4,11 @@
 #include "Entities/FOLDEntity.h"
 #include "Entities/FOLDEntityProvider.h"
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "FOLDItem.generated.h"
 
 class AFOLDItemActor;
+class UFOLDAbilitySet;
 class UFOLDIdentityComponent;
 
 UCLASS(BlueprintType)
@@ -23,6 +25,15 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item")
 	bool bAmmunition = false;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Equipment")
+	FGameplayTag Slot;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Equipment")
+	TObjectPtr<UFOLDAbilitySet> Abilities;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Trading", meta=(ClampMin="0"))
+	int32 UnitPrice = 1;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item")
 	TSubclassOf<AFOLDItemActor> WorldActorClass;
@@ -43,7 +54,9 @@ public:
 
 private:
 	friend class AFOLDItemActor;
-	friend class UFOLDCharacterInstance;
+class UFOLDAbilitySet;
+	friend class UFOLDInventory;
+	friend class UPersistentDataSubsystem;
 	friend class UFOLDEntitySubsystem;
 	friend class UFOLDEntitySpawnSubsystem;
 

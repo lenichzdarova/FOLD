@@ -1,0 +1,233 @@
+#include "CoreMinimal.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Combat/FOLDEncounter.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "Items/FOLDEconomy.h"
+#include "Items/FOLDItem.h"
+#include "Misc/AutomationTest.h"
+#include "Mechanics/Attributes/AttributeListConfig.h"
+#include "Mechanics/Skills/SkillListConfig.h"
+#include "SaveGame/FOLDSaveGame.h"
+#include "SaveGame/PersistentDataSubsystem.h"
+#include "Story/FOLDJournal.h"
+#include "Travel/FOLDWorldMap.h"
+#include "UI/FOLDPresentation.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDProgressionTest, "FOLD.Progression.Training",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDProgressionTest::RunTest(const FString& Parameters)
+{
+	FFOLDProgression Sheet;
+	TestTrue(TEXT("Valid defaults"), Sheet.IsValid() && Sheet.Attributes.HitPoints() == 30 && Sheet.Attributes.ActionPoints() == 8);
+	TestFalse(TEXT("No points"), Sheet.Train(FOLDTags::Use));
+	TestTrue(TEXT("Two levels"), Sheet.GainExperience(2000) && Sheet.Level() == 3 && Sheet.SkillPoints == 20);
+	TestTrue(TEXT("Spend one point"), Sheet.Train(FOLDTags::Use) && Sheet.SkillPoints == 19);
+	TestTrue(TEXT("Choose perk"), Sheet.LearnPerk(FOLDTags::Inspect));
+	TestFalse(TEXT("No repeat"), Sheet.LearnPerk(FOLDTags::Inspect));
+	TestFalse(TEXT("Overflow"), Sheet.GainExperience(MAX_int32));
+	TestTrue(TEXT("Consistent budget"), Sheet.IsValid());
+	Sheet.Attributes.Agility = 11;
+	TestFalse(TEXT("Bad creation data"), Sheet.IsValid());
+
+	auto* Template = NewObject<UFOLDCharacterDefinition>();
+	auto* Source = NewObject<UFOLDStartingStatsFragment>(Template);
+	Source->Attributes = NewObject<UAttributeListConfig>();
+	Source->Skills = NewObject<USkillListConfig>();
+	const auto Strength = FGameplayTag::RequestGameplayTag(TEXT("Character.Attributes.Strength"));
+	Source->Attributes->Attributes.Add(Strength, 8);
+	Source->Skills->Skills.Add(FOLDTags::Use).SkillLevel = 12;
+	Template->Fragments.Add(Source);
+	TestTrue(TEXT("Prototype data"), Template->BuildProgression(Sheet) && Sheet.Attributes.Strength == 8
+		&& Sheet.Skills.FindRef(FOLDTags::Use) == 12 && Sheet.IsValid());
+	Source->Attributes->Attributes.Add(Strength, 11);
+	TestFalse(TEXT("Invalid import"), Template->BuildProgression(Sheet));
+	TestEqual(TEXT("Keep valid sheet"), Sheet.Attributes.Strength, 8);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDTradeTest, "FOLD.Inventory.Exchange",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDTradeTest::RunTest(const FString& Parameters)
+{
+	auto* Registry = NewObject<UFOLDEntitySubsystem>(NewObject<UGameInstance>());
+	auto* Buyer = Registry->ResolveCharacter(FGuid::NewGuid(), nullptr);
+	auto* Seller = Registry->ResolveCharacter(FGuid::NewGuid(), nullptr);
+	auto* Type = NewObject<UFOLDItemDefinition>();
+	Type->MaxStackSize = 10;
+	Type->Slot = FOLDTags::Use;
+	auto* Coins = Registry->CreateItem(Type, 5);
+	auto* Goods = Registry->CreateItem(Type, 2);
+	if (!TestTrue(TEXT("Stock"), Buyer->AddItem(Coins) && Seller->AddItem(Goods))) return false;
+	auto* Part = Buyer->Inventory->Split(Coins, 1);
+	if (!TestNotNull(TEXT("Split"), Part)) return false;
+	TestTrue(TEXT("Equip"), Buyer->Inventory->Equip(Part));
+	TestFalse(TEXT("Equipped items cannot be traded"), Buyer->Inventory->Exchange(Seller->Inventory, { Part }, {}));
+	TestFalse(TEXT("Equipped items cannot be consumed"), Buyer->ConsumeItems(Type, 5));
+	TestTrue(TEXT("Unequip"), Buyer->Inventory->Unequip(Type->Slot));
+	TestFalse(TEXT("Duplicate payment"), Buyer->Inventory->Exchange(Seller->Inventory, { Coins, Coins }, { Goods }));
+	TestFalse(TEXT("Reject underpayment"), UFOLDEconomy::Trade(Buyer->Inventory, Seller->Inventory, { Part }, { Goods }));
+	TestTrue(TEXT("No partial transfer"), Buyer->CountItems(Type) == 5 && Seller->CountItems(Type) == 2);
+	TestTrue(TEXT("Barter"), UFOLDEconomy::Trade(Buyer->Inventory, Seller->Inventory, { Coins }, { Goods }));
+	TestTrue(TEXT("New holders"), Buyer->CountItems(Type) == 3 && Seller->CountItems(Type) == 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDLootTest, "FOLD.Inventory.Loot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDLootTest::RunTest(const FString& Parameters)
+{
+	auto* Registry = NewObject<UFOLDEntitySubsystem>(NewObject<UGameInstance>());
+	auto* Owner = Registry->ResolveCharacter(FGuid::NewGuid(), nullptr);
+	auto* Table = NewObject<UFOLDLootTable>();
+	auto& Entry = Table->Entries.AddDefaulted_GetRef();
+	Entry.Item = NewObject<UFOLDItemDefinition>();
+	Entry.Maximum = 5;
+	TestNull(TEXT("Oversized roll"), Table->Roll(Owner->Inventory, 7));
+	Entry.Item->MaxStackSize = 5;
+	auto* A = Table->Roll(Owner->Inventory, 7);
+	auto* B = Table->Roll(Owner->Inventory, 7);
+	TestTrue(TEXT("Deterministic quantity, independent identity"), A && B && A != B && A->GetQuantity() == B->GetQuantity());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDWorldTimeTest, "FOLD.World.Schedule",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDWorldTimeTest::RunTest(const FString& Parameters)
+{
+	FFOLDWorldState State;
+	FFOLDConsequence Open;
+	Open.Add.AddTag(FOLDTags::OpenDoor);
+	Open.Faction = FOLDTags::Player;
+	Open.ReputationDelta = 10;
+	FFOLDConsequence Close;
+	Close.Remove = Open.Add;
+	FFOLDCondition Gate;
+	Gate.Required = Open.Add;
+	TestTrue(TEXT("Schedule out of order"), State.Schedule(60, Close).IsValid() && State.Schedule(30, Open).IsValid());
+	TestTrue(TEXT("Pending"), State.Advance(29) && !State.Meets(Gate, nullptr));
+	TestTrue(TEXT("Unloaded location changes"), State.Advance(1) && State.Meets(Gate, nullptr));
+	FFOLDWorldState Reloaded = State;
+	TestTrue(TEXT("Process once"), Reloaded.Advance(50) && !Reloaded.Meets(Gate, nullptr)
+		&& Reloaded.Reputation.FindRef(FOLDTags::Player) == 10 && Reloaded.Events.IsEmpty());
+	TestFalse(TEXT("No overflow"), Reloaded.Advance(MAX_int64));
+	TestTrue(TEXT("Still valid"), Reloaded.IsValid() && Reloaded.Minutes == 80);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDStoryTest, "FOLD.Story.Branch",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDStoryTest::RunTest(const FString& Parameters)
+{
+	auto* WorldState = NewObject<UFOLDWorldStateSubsystem>(NewObject<UGameInstance>());
+	auto* Story = NewObject<UFOLDStoryDefinition>();
+	Story->Entry = TEXT("Start");
+	auto& Choice = Story->Nodes.Add(Story->Entry).Choices.Add(TEXT("Unlock"));
+	Choice.Condition.Required.AddTag(FOLDTags::Use);
+	Choice.Effect.Add.AddTag(FOLDTags::OpenDoor);
+	FFOLDStoryInstance Entry;
+	Entry.Definition = Story;
+	Entry.Current = Story->Entry;
+	TestTrue(TEXT("Complete definition"), Story->IsPlayable());
+	TestFalse(TEXT("Gate closed"), Entry.Choose(Story->Entry, TEXT("Unlock"), nullptr, *WorldState));
+	FFOLDConsequence GiveKey;
+	GiveKey.Add = Choice.Condition.Required;
+	WorldState->Apply(GiveKey);
+	TestTrue(TEXT("Gate open"), Entry.Choose(Story->Entry, TEXT("Unlock"), nullptr, *WorldState));
+	TestFalse(TEXT("Stale response"), Entry.Choose(Story->Entry, TEXT("Unlock"), nullptr, *WorldState));
+	auto* Save = NewObject<UFOLDSaveGame>();
+	WorldState->CaptureSave(*Save);
+	TestTrue(TEXT("Consequence saved"), Save->Simulation.Facts.HasTagExact(FOLDTags::OpenDoor) && Entry.Current.IsNone());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDSlotTest, "FOLD.Save.RoundTrip",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDSlotTest::RunTest(const FString& Parameters)
+{
+	auto* Save = NewObject<UFOLDSaveGame>();
+	Save->Version = 1;
+	Save->CurrentLevel = TEXT("/Game/Maps/TestLocation");
+	Save->CampaignID = FGuid::NewGuid();
+	const FGuid Hero = FGuid::NewGuid();
+	const FGuid Stack = FGuid::NewGuid();
+	Save->Party.Add(Hero);
+	Save->Maps.Add(Save->CurrentLevel).GameplayActorsID.Add(Hero);
+	Save->Maps.Add(FName(TEXT("/Game/Maps/TestVillage")));
+	Save->Characters.Add(Hero).Resources.Health = 12.f;
+	Save->Characters[Hero].Items.Add(Stack);
+	auto& Item = Save->Items.Add(Stack);
+	Item.Quantity = 4;
+	Item.Definition.ID = FPrimaryAssetId(FPrimaryAssetType(TEXT("FOLDItemDefinition")), FName(TEXT("TestItem")));
+	auto& Avatar = Save->Actors.Add(Hero);
+	Avatar.ActorSubtype = LoadClass<AFOLDCharacter>(nullptr, TEXT("/Game/Blueprints/BP_DefaultCharacter.BP_DefaultCharacter_C"));
+	Avatar.Transform = FTransform::Identity;
+	Avatar.ControlRotator = FRotator::ZeroRotator;
+	Save->Simulation.Schedule(7, FFOLDConsequence());
+	TArray<uint8> Bytes;
+	if (!TestTrue(TEXT("Encode"), UFOLDSaveGame::Encode(Save, Bytes))) return false;
+	auto Damaged = Bytes;
+	Damaged[0] ^= 1;
+	TestNull(TEXT("Damaged input rejected before deserializing"), UFOLDSaveGame::Decode(Damaged));
+	auto* Loaded = UFOLDSaveGame::Decode(Bytes);
+	if (!TestTrue(TEXT("Migrate and validate"), Loaded && Loaded->Migrate() && Loaded->ValidateReferences())) return false;
+	TestTrue(TEXT("Round trip"), Loaded->Maps.Num() == 2 && Loaded->Characters[Hero].Resources.Health == 12.f
+		&& Loaded->Items[Stack].Quantity == 4 && Loaded->Simulation.Events.Num() == 1);
+	Loaded->Characters[Hero].Items.Add(Stack);
+	TestFalse(TEXT("Duplicate stack"), Loaded->ValidateReferences());
+	Loaded->Version = 999;
+	TestFalse(TEXT("No unknown migrations"), Loaded->Migrate());
+	auto* Slots = NewObject<UPersistentDataSubsystem>(NewObject<UGameInstance>());
+	TestTrue(TEXT("Reject path"), Slots->LoadGame(TEXT("../test")) == EFOLDSlotResult::InvalidName);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDRouteTest, "FOLD.Travel.Route",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDRouteTest::RunTest(const FString& Parameters)
+{
+	FFOLDRoute Route;
+	Route.Origin = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/TestLocation.TestLocation")));
+	Route.Destination = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/TestVillage.TestVillage")));
+	Route.EncounterChance = 25;
+	Route.EncounterMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/TestVillageEntrance.TestVillageEntrance")));
+	TSoftObjectPtr<UWorld> Result;
+	FGameplayTag Arrival;
+	const FName Start(TEXT("/Game/Maps/TestLocation"));
+	TestFalse(TEXT("Invalid origin"), Route.PickDestination(NAME_None, 25, Result, Arrival));
+	TestTrue(TEXT("Encounter boundary"), Route.PickDestination(Start, 25, Result, Arrival) && Result == Route.EncounterMap);
+	TestTrue(TEXT("Normal arrival"), Route.PickDestination(Start, 26, Result, Arrival) && Result == Route.Destination);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDEncounterTest, "FOLD.Combat.Guards",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDEncounterTest::RunTest(const FString& Parameters)
+{
+	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("World"), World)) return false;
+	auto* Fight = World->GetSubsystem<UFOLDEncounter>();
+	if (TestNotNull(TEXT("Combat subsystem"), Fight))
+	{
+		TestFalse(TEXT("No empty encounter"), Fight->Start({}, {}));
+		TestFalse(TEXT("No turn without participant"), Fight->EndTurn(nullptr));
+		TestTrue(TEXT("No implicit attack"), Fight->EvaluateAttack(nullptr, nullptr) == EFOLDActionResult::NotReady);
+	}
+	auto* View = NewObject<UFOLDPresentation>();
+	TestFalse(TEXT("Empty stack"), View->Pop());
+	TestFalse(TEXT("Gameplay enabled"), View->BlocksGameplay());
+	World->DestroyWorld(false);
+	return true;
+}
+#endif

@@ -1,18 +1,269 @@
 #include "SaveGame/PersistentDataSubsystem.h"
-#include "Kismet/GameplayStatics.h"
-#include "Serialization/ObjectAndNameAsStringProxyArchive.h"
 
-void UPersistentDataSubsystem::LoadGame(FString Name)
+#include "Core/Experience/FOLDExperienceDefinition.h"
+#include "Core/Experience/FOLDExperienceManagerComponent.h"
+#include "Core/FOLDActorsDataStorage.h"
+#include "Core/FOLDCampaignSubsystem.h"
+#include "Core/FOLDPlayModeSubsystem.h"
+#include "Core/Misc/FOLDParty.h"
+#include "Core/Misc/FOLDStatics.h"
+#include "Core/WorldPresetSubsystem.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameplayActors/FOLDCharacterDefinition.h"
+#include "Items/FOLDItem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
+#include "SaveGame/FOLDSaveGame.h"
+#include "UObject/StrongObjectPtrTemplates.h"
+
+namespace
 {
-	UFOLDSaveGame* SaveFile = nullptr;
-	if (UGameplayStatics::DoesSaveGameExist(Name,0))
+	bool ValidSlotName(const FString& Name)
 	{
-		USaveGame* save = UGameplayStatics::LoadGameFromSlot(Name,0);
-		SaveFile = Cast<UFOLDSaveGame>(save);
+		if (Name.IsEmpty() || Name.Len() > 64) return false;
+		for (TCHAR Ch : Name)
+		{
+			if (!FChar::IsAlnum(Ch) && Ch != TEXT('_') && Ch != TEXT('-')) return false;
+		}
+		return true;
 	}
 }
 
-void UPersistentDataSubsystem::SaveGame(FString Name)
+TArray<IFOLDSaveParticipant*> UPersistentDataSubsystem::Participants() const
 {
+	return { GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>(),
+		GetGameInstance()->GetSubsystem<UFOLDJournal>() };
+}
 
+bool UPersistentDataSubsystem::Capture(UFOLDSaveGame& Save)
+{
+	auto* GI = GetGameInstance();
+	auto* Maps = GI->GetSubsystem<UWorldPresetSubsystem>();
+	const auto* Storage = GI->GetSubsystem<UFOLDActorsDataStorage>();
+	const auto* Campaign = GI->GetSubsystem<UFOLDCampaignSubsystem>();
+	const auto* Registry = GI->GetSubsystem<UFOLDEntitySubsystem>();
+	if (!Maps || !Storage || !Registry || !Campaign || !Campaign->GetPlayerParty()
+		|| !Maps->MakePresetFromWorld(GetWorld())) return false;
+
+	Save.Version = UFOLDSaveGame::CurrentVersion;
+	Save.CurrentLevel = UFOLDStatics::GetMapPackage(*GetWorld());
+	Save.CampaignID = Campaign->GetCampaignID();
+	Save.Party = Campaign->GetPlayerParty()->GetMembers();
+	Save.Maps = Maps->Presets;
+
+	// Old actor records can remain in the cache after pickup. Only reachable records belong in the slot.
+	TSet<FGuid> Reachable = Maps->GlobalID;
+	for (const auto& Map : Save.Maps) Reachable.Append(Map.Value.GameplayActorsID);
+	for (FGuid ID : Reachable)
+	{
+		const auto* Actor = Storage->ActorsSerializedData.Find(ID);
+		if (!Actor) return false;
+		Save.Actors.Add(ID, *Actor);
+	}
+	for (const auto& Entry : Registry->Instances)
+	{
+		if (const auto* Character = Cast<UFOLDCharacterInstance>(Entry.Value.Get()))
+		{
+			auto& Record = Save.Characters.Add(Entry.Key);
+			Record.Definition.Capture(*Character);
+			Record.Resources = Character->Snapshot;
+			Record.Progression = Character->Progression;
+			for (const auto& Item : Character->Inventory->Stacks) Record.Items.Add(Item->GetInstanceID());
+			for (const auto& Slot : Character->Inventory->Equipment)
+				Record.Equipment.Add(Slot.Key, Slot.Value->GetInstanceID());
+		}
+		else if (const auto* Item = Cast<UFOLDItemInstance>(Entry.Value.Get()))
+		{
+			if (Item->bTransferring || !Item->GetDefinitionID().IsValid()) return false;
+			if (Item->Holder.IsValid())
+			{
+				const auto* Holder = Registry->FindCharacter(Item->Holder);
+				if (!Holder || !Holder->Inventory->Stacks.Contains(Item)) return false;
+			}
+			auto& Record = Save.Items.Add(Entry.Key);
+			Record.Definition.Capture(*Item);
+			Record.Quantity = Item->Quantity;
+			Record.GroundMap = Item->GroundMap;
+		}
+		else return false;
+	}
+	for (auto* Participant : Participants())
+	{
+		if (!Participant) return false;
+		Participant->CaptureSave(Save);
+		if (!Participant->ValidateSave(Save)) return false;
+	}
+	return Save.ValidateReferences();
+}
+
+EFOLDSlotResult UPersistentDataSubsystem::SaveGame(const FString& Name)
+{
+	if (!ValidSlotName(Name)) return EFOLDSlotResult::InvalidName;
+	if (bBusy || Pending) return EFOLDSlotResult::Busy;
+	TGuardValue<bool> Guard(bBusy, true);
+	auto* World = GetWorld();
+	const auto* Manager = UFOLDExperienceManagerComponent::Find(World);
+	const auto* Modes = World ? World->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr;
+	if (!Modes || !Manager || !Manager->IsReady() || !Manager->GetExperience()->bUseCampaign
+		|| Modes->IsInCombat() || Modes->IsApplyingMode()) return EFOLDSlotResult::NotReady;
+
+	TStrongObjectPtr<UFOLDSaveGame> Save(NewObject<UFOLDSaveGame>());
+	TArray<uint8> Bytes;
+	if (!Capture(*Save.Get()) || !UFOLDSaveGame::Encode(Save.Get(), Bytes)) return EFOLDSlotResult::WriteFailed;
+	return UGameplayStatics::SaveDataToSlot(Bytes, Name, 0) ? EFOLDSlotResult::Saved : EFOLDSlotResult::WriteFailed;
+}
+
+bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
+{
+	auto* Registry = GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>();
+	if (!Registry) return false;
+	// Objects have their final outer, but are unreachable through the live registry until commit.
+	for (const auto& Pair : Save.Items)
+	{
+		const auto& Record = Pair.Value;
+		auto* Type = Cast<UFOLDItemDefinition>(Record.Definition.Resolve());
+		if (!Type || Record.Quantity > Type->MaxStackSize) return false;
+		auto* Item = NewObject<UFOLDItemInstance>(Registry);
+		Staged.Add(Pair.Key, Item);
+		Item->InstanceID = Pair.Key;
+		Item->Definition = Type;
+		Item->Quantity = Record.Quantity;
+		Item->GroundMap = Record.GroundMap;
+	}
+	for (const auto& Pair : Save.Characters)
+	{
+		const auto& Record = Pair.Value;
+		auto* Type = Cast<UFOLDCharacterDefinition>(Record.Definition.Resolve());
+		if (!Type && (Record.Definition.ID.IsValid() || !Record.Definition.Asset.IsNull())) return false;
+		auto* Character = NewObject<UFOLDCharacterInstance>(Registry);
+		Staged.Add(Pair.Key, Character);
+		Character->InstanceID = Pair.Key;
+		Character->Definition = Type;
+		Character->Snapshot = Record.Resources;
+		Character->Progression = Record.Progression;
+		for (FGuid ID : Record.Items)
+		{
+			auto* Item = Cast<UFOLDItemInstance>(Staged.FindRef(ID).Get());
+			if (!Item) return false;
+			Character->Inventory->Attach(*Item);
+		}
+		for (const auto& Slot : Record.Equipment)
+		{
+			auto* Item = Cast<UFOLDItemInstance>(Staged.FindRef(Slot.Value).Get());
+			if (!Item || CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Slot != Slot.Key
+				|| !Character->Inventory->Equip(Item)) return false;
+		}
+	}
+	return true;
+}
+
+EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
+{
+	if (!ValidSlotName(Name)) return EFOLDSlotResult::InvalidName;
+	if (bBusy || Pending) return EFOLDSlotResult::Busy;
+	if (!GetWorld() || !GEngine) return EFOLDSlotResult::NotReady;
+	TGuardValue<bool> Guard(bBusy, true);
+
+	TArray<uint8> Bytes;
+	if (!UGameplayStatics::LoadDataFromSlot(Bytes, Name, 0)) return EFOLDSlotResult::ReadFailed;
+	TStrongObjectPtr<UFOLDSaveGame> Save(UFOLDSaveGame::Decode(Bytes));
+	if (!Save.IsValid()) return EFOLDSlotResult::Corrupt;
+	if (!Save->Migrate()) return EFOLDSlotResult::UnsupportedVersion;
+	if (!Save->ValidateReferences()) return EFOLDSlotResult::Corrupt;
+	for (auto* Participant : Participants())
+	{
+		if (!Participant || !Participant->ValidateSave(*Save.Get())) return EFOLDSlotResult::Corrupt;
+	}
+	for (const auto& Map : Save->Maps)
+	{
+		if (!FPackageName::DoesPackageExist(Map.Key.ToString())) return EFOLDSlotResult::MissingContent;
+	}
+	if (!StageEntities(*Save.Get()))
+	{
+		Staged.Reset();
+		return EFOLDSlotResult::MissingContent;
+	}
+
+	Pending = Save.Get();
+	Ticket = FGuid::NewGuid();
+	GEngine->OnTravelFailure().AddUObject(this, &UPersistentDataSubsystem::TravelFailed);
+	UGameplayStatics::OpenLevel(GetWorld(), Save->CurrentLevel, true, TEXT("FOLDLoad=") + Ticket.ToString());
+	return Pending ? EFOLDSlotResult::TravelRequested : EFOLDSlotResult::ReadFailed;
+}
+
+bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options)
+{
+	auto* GI = GetGameInstance();
+	auto* Campaign = GI->GetSubsystem<UFOLDCampaignSubsystem>();
+	auto* Maps = GI->GetSubsystem<UWorldPresetSubsystem>();
+	auto* Storage = GI->GetSubsystem<UFOLDActorsDataStorage>();
+	auto* Registry = GI->GetSubsystem<UFOLDEntitySubsystem>();
+	const auto* Manager = UFOLDExperienceManagerComponent::Find(&World);
+	if (!Pending || !Campaign || !Maps || !Storage || !Registry || !Manager || !Manager->GetExperience()
+		|| !Manager->GetExperience()->bUseCampaign || Pending->CurrentLevel != UFOLDStatics::GetMapPackage(World)
+		|| UGameplayStatics::ParseOption(Options, TEXT("FOLDLoad")) != Ticket.ToString())
+	{
+		ClearPending();
+		return false;
+	}
+
+	// Retain the old campaign until every representation has been restored. Staged and
+	// Pending are reflected, so the swapped-out objects stay reachable during callbacks.
+	TGuardValue<bool> Guard(bBusy, true);
+	if (GEngine) GEngine->OnTravelFailure().RemoveAll(this);
+	TStrongObjectPtr<UFOLDParty> PreviousParty(Campaign->GetPlayerParty());
+	TStrongObjectPtr<UFOLDSaveGame> PreviousState(NewObject<UFOLDSaveGame>());
+	const auto Systems = Participants();
+	for (auto* System : Systems) System->CaptureSave(*PreviousState.Get());
+
+	auto* Party = NewObject<UFOLDParty>(Campaign);
+	Party->BindPlayer(Pending->Party[0]);
+	TSet<FGuid> Travellers;
+	for (FGuid ID : Pending->Party)
+	{
+		Party->AddMember(ID);
+		Travellers.Add(ID);
+	}
+	auto SwapCampaign = [&]()
+	{
+		Swap(Campaign->CampaignID, Pending->CampaignID);
+		Swap(Registry->Instances, Staged);
+		Swap(Storage->ActorsSerializedData, Pending->Actors);
+		Swap(Maps->Presets, Pending->Maps);
+		Swap(Maps->GlobalID, Travellers);
+	};
+	Campaign->PlayerParty = Party;
+	SwapCampaign();
+	for (auto* System : Systems) System->RestoreSave(*Pending);
+
+	const bool bRestored = Maps->InitializeWorld(&World);
+	if (!bRestored)
+	{
+		SwapCampaign();
+		Campaign->PlayerParty = PreviousParty.Get();
+		for (auto* System : Systems) System->RestoreSave(*PreviousState.Get());
+	}
+	ClearPending();
+	return bRestored;
+}
+
+void UPersistentDataSubsystem::ClearPending()
+{
+	if (GEngine) GEngine->OnTravelFailure().RemoveAll(this);
+	Ticket.Invalidate();
+	Pending = nullptr;
+	Staged.Reset();
+}
+
+void UPersistentDataSubsystem::TravelFailed(UWorld* World, ETravelFailure::Type Failure, const FString& Reason)
+{
+	if (!World || World->GetGameInstance() == GetGameInstance()) ClearPending();
+}
+
+void UPersistentDataSubsystem::Deinitialize()
+{
+	ClearPending();
+	Super::Deinitialize();
 }

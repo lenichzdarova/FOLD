@@ -1,5 +1,8 @@
 #include "PlayerController/FOLDPlayerInputHandler.h"
 #include "Core/FOLDGameplayTags.h"
+#include "Combat/FOLDEncounter.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "PlayerController/FOLDSelectionComponent.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Engine/World.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
@@ -30,6 +33,13 @@ void UFOLDPlayerInputHandler::BindInputEvents()
 
 void UFOLDPlayerInputHandler::OnToggleCombat()
 {
+	auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
+	if (Encounter && Encounter->GetActive())
+	{
+		const auto* Selection = GetOwner()->FindComponentByClass<UFOLDSelectionComponent>();
+		if (Selection && Selection->GetSelected() == Encounter->GetActive()) Encounter->EndTurn(Encounter->GetActive());
+		return;
+	}
 	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()) Modes->ToggleCombatMode();
 }
 

@@ -10,10 +10,11 @@ bool Serializer::SerializeObject(UObject* Object, TArray<uint8>& Storage)
 	return !Ar.IsError() && !Writer.IsError();
 }
 
-void Serializer::DeserializeObject(UObject* Object, const TArray<uint8>& Storage)
+bool Serializer::DeserializeObject(UObject* Object, const TArray<uint8>& Storage)
 {
 	FMemoryReader Reader(Storage, true);
 	FObjectAndNameAsStringProxyArchive Ar(Reader, false);
 	Ar.ArIsSaveGame = true;
 	Object->Serialize(Ar);
+	return !Ar.IsError() && !Reader.IsError();
 }

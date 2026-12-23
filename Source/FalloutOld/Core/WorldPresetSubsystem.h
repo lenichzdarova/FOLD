@@ -10,6 +10,8 @@ class FALLOUTOLD_API UWorldPresetSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
 
+	friend class UPersistentDataSubsystem;
+
 public:
 	bool InitializeWorld(UWorld* World);
 	bool MakePresetFromWorld(UWorld* World, bool bWritePlayerPartyToPreset = false);

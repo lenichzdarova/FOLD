@@ -12,6 +12,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Travel/LevelTransitionSubsystem.h"
+#include "SaveGame/PersistentDataSubsystem.h"
 #include "Travel/PlayerSpawnZone.h"
 
 AFOLDGameMode::AFOLDGameMode()
@@ -39,6 +40,9 @@ void AFOLDGameMode::InitGameState()
 			return ConfigureWorld(Definition, Error);
 		}))
 	{
+		auto* Instance = GetGameInstance();
+		auto* Saves = Instance ? Instance->GetSubsystem<UPersistentDataSubsystem>() : nullptr;
+		if (Saves && Saves->HasPendingLoad()) Saves->ClearPending();
 		UE_LOG(LogFOLDWorld, Error, TEXT("Cannot prepare %s: %s"), *MapPackage.ToString(), *Manager->GetFailureReason());
 	}
 }
@@ -61,6 +65,16 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 
 	auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>();
 	const FGameplayTag SpawnTag = Travel ? Travel->ConsumeSpawnTag(*World) : FGameplayTag();
+	auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>();
+	if (Saves && Saves->HasPendingLoad())
+	{
+		if (!Saves->CommitLoad(*World, OptionsString))
+		{
+			OutError = TEXT("Could not install the requested campaign");
+			return false;
+		}
+		return true;
+	}
 	if (!Experience.bUseCampaign) return true;
 
 	auto* Campaign = Instance->GetSubsystem<UFOLDCampaignSubsystem>();

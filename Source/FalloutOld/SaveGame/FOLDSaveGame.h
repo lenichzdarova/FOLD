@@ -1,25 +1,104 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/FOLDCharacterInstance.h"
 #include "GameFramework/SaveGame.h"
-#include "SaveGame/WorldPreset.h"
 #include "SaveGame/FOLDGameplayActorData.h"
+#include "SaveGame/WorldPreset.h"
+#include "Story/FOLDJournal.h"
 #include "FOLDSaveGame.generated.h"
 
-/**
- * Сейв файл
- */
+USTRUCT()
+struct FFOLDSavedDefinition
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FPrimaryAssetId ID;
+
+	UPROPERTY()
+	TSoftObjectPtr<UFOLDEntityDefinition> Asset;
+
+	void Capture(const UFOLDEntityInstance& Instance);
+	UFOLDEntityDefinition* Resolve() const;
+};
+
+USTRUCT()
+struct FFOLDSavedCharacter
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FFOLDSavedDefinition Definition;
+
+	UPROPERTY()
+	FFOLDCharacterState Resources;
+
+	UPROPERTY()
+	FFOLDProgression Progression;
+
+	UPROPERTY()
+	TArray<FGuid> Items;
+
+	UPROPERTY()
+	TMap<FGameplayTag, FGuid> Equipment;
+};
+
+USTRUCT()
+struct FFOLDSavedItem
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FFOLDSavedDefinition Definition;
+
+	UPROPERTY()
+	int32 Quantity = 0;
+
+	UPROPERTY()
+	FName GroundMap;
+};
+
 UCLASS()
 class FALLOUTOLD_API UFOLDSaveGame : public USaveGame
 {
 	GENERATED_BODY()
 
+public:
+	static constexpr int32 CurrentVersion = 2;
+
+	UPROPERTY()
+	int32 Version = 0;
+
+	UPROPERTY()
+	FGuid CampaignID;
+
 	UPROPERTY()
 	FName CurrentLevel;
+
 	UPROPERTY()
-	FDateTime DateTime;
+	TArray<FGuid> Party;
+
 	UPROPERTY()
-	TMap<FString, FWorldPreset> MapsData;
+	TMap<FName, FWorldPreset> Maps;
+
 	UPROPERTY()
-	TMap<FString, FFOLDGameplayActorData> ActorsData;
+	TMap<FGuid, FFOLDGameplayActorData> Actors;
+
+	UPROPERTY()
+	TMap<FGuid, FFOLDSavedCharacter> Characters;
+
+	UPROPERTY()
+	TMap<FGuid, FFOLDSavedItem> Items;
+
+	UPROPERTY()
+	FFOLDWorldState Simulation;
+
+	UPROPERTY()
+	TMap<FPrimaryAssetId, FFOLDStoryInstance> Stories;
+
+	bool Migrate();
+	bool ValidateReferences() const;
+	static bool Encode(UFOLDSaveGame* Save, TArray<uint8>& Bytes);
+	static UFOLDSaveGame* Decode(TArray<uint8>& Bytes);
 };

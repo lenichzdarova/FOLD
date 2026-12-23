@@ -1,5 +1,12 @@
 #include "Actions/FOLDActionComponent.h"
 #include "GameFramework/Actor.h"
+#include "AIController.h"
+#include "Character/FOLDCharacterInstance.h"
+#include "Combat/FOLDEncounter.h"
+#include "Engine/GameInstance.h"
+#include "GameplayAbilities/Costs/FOLDAbilityCost.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "Navigation/FOLDNavigationSubsystem.h"
 #include "Engine/World.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 
@@ -37,35 +44,54 @@ void UFOLDActionComponent::HandleChangeInitState(UGameFrameworkComponentManager*
 	}
 }
 
-FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
+bool UFOLDActionComponent::MeetsRule(FGameplayTag Action) const
 {
-	const FGuid ID = Request.RequestID.IsValid() ? Request.RequestID : FGuid::NewGuid();
-	auto Reject = [this, ID](EFOLDActionResult Result)
+	const auto* Rule = Rules.Find(Action);
+	if (!Rule) return true;
+	const auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+	const auto* Subject = Cast<UFOLDCharacterInstance>(IFOLDEntityProvider::Find(GetOwner()));
+	return State && Rule->Effect.IsValid() && State->Meets(Rule->Condition, Subject);
+}
+
+void UFOLDActionComponent::ApplyRule(FGameplayTag Action)
+{
+	if (const auto* Rule = Rules.Find(Action))
 	{
-		OnFinished.Broadcast(ID, Result);
-		return ID;
-	};
+		auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+		if (State) State->Apply(Rule->Effect);
+	}
+}
+
+EFOLDActionResult UFOLDActionComponent::Evaluate(FFOLDActionRequest Request) const
+{
+	return Prepare(Request);
+}
+
+EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) const
+{
 	auto* ASC = AbilitySystem.Get();
-	if (!ASC || bStopping || !HasReachedInitState(FOLDTags::GameplayReady)) return Reject(EFOLDActionResult::NotReady);
+	if (!ASC || bStopping || !HasReachedInitState(FOLDTags::GameplayReady)) return EFOLDActionResult::NotReady;
 	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
-	if (Modes && Modes->IsApplyingMode()) return Reject(EFOLDActionResult::NotReady);
-	if (!Request.ActionTag.IsValid() || ASC->HasMatchingGameplayTag(FOLDTags::Dead))
-		return Reject(EFOLDActionResult::RequirementsNotMet);
+	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
+	if (!Modes || Modes->IsApplyingMode() || !Encounter || !Encounter->CanAct(GetOwner())) return EFOLDActionResult::NotReady;
+	if (!Request.ActionTag.IsValid() || ASC->HasMatchingGameplayTag(FOLDTags::Dead) || !MeetsRule(Request.ActionTag))
+		return EFOLDActionResult::RequirementsNotMet;
+
+	auto* Target = Request.Hit.GetActor();
+	if (Request.ActionTag == FOLDTags::Attack.GetTag())
+		return Encounter->EvaluateAttack(Cast<AFOLDCharacter>(GetOwner()), Cast<AFOLDCharacter>(Target));
 
 	const bool bMove = Request.ActionTag == FOLDTags::MoveToLocation.GetTag();
-	FGameplayEventData Event;
-	Event.Instigator = GetOwner();
-	Event.Target = Request.Hit.GetActor();
-	Event.EventTag = bMove ? FOLDTags::MoveToLocation.GetTag() : FOLDTags::Interact.GetTag();
+	bool bNeedsPath = bMove;
 	if (bMove)
 	{
-		if (Request.Hit.Location.ContainsNaN()) return Reject(EFOLDActionResult::InvalidTarget);
+		if (Request.Hit.Location.ContainsNaN()) return EFOLDActionResult::InvalidTarget;
 		Request.Hit.bBlockingHit = true;
 	}
 	else
 	{
-		if (!Request.Hit.bBlockingHit || !IsValid(Request.Hit.GetActor()) || Request.Hit.GetActor()->GetWorld() != GetWorld())
-			return Reject(EFOLDActionResult::InvalidTarget);
+		if (!Request.Hit.bBlockingHit || !IsValid(Target) || Target->GetWorld() != GetWorld())
+			return EFOLDActionResult::InvalidTarget;
 		FFOLDInteractionQuery Query;
 		Query.Interactor = GetOwner();
 		Query.Hit = Request.Hit;
@@ -75,36 +101,88 @@ FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
 			return Option.Action == Request.ActionTag &&
 				(!Request.Choice.Action.IsValid() || Request.Choice.Matches(Option));
 		});
-		if (!Choice) return Reject(EFOLDActionResult::RequirementsNotMet);
+		if (!Choice) return EFOLDActionResult::RequirementsNotMet;
 		Request.Choice = *Choice;
+		bNeedsPath = !FOLDInteraction::InReach(Query, Choice->Range);
+	}
+
+	const auto* Spec = ASC->FindAbilitySpecFromClass(bMove ? UFOLDGameplayAbilityMove::StaticClass()
+		: UFOLDGameplayAbilityInteract::StaticClass());
+	if (!Spec || !Spec->Ability) return EFOLDActionResult::NotReady;
+	FGameplayTagContainer Failures;
+	if (!Spec->Ability->CanActivateAbility(Spec->Handle, ASC->AbilityActorInfo.Get(), nullptr, nullptr, &Failures))
+		return Failures.HasTagExact(FOLDTags::CostAP)
+			? EFOLDActionResult::NotEnoughActionPoints : EFOLDActionResult::RequirementsNotMet;
+
+	if (bNeedsPath && Modes->IsInCombat() && !ActiveHandle.IsValid())
+	{
+		const auto* Pawn = Cast<APawn>(GetOwner());
+		auto* Controller = Pawn ? Cast<AAIController>(Pawn->GetController()) : nullptr;
+		const auto* Nav = GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>();
+		FAIMoveRequest Move = bMove ? FAIMoveRequest(Request.Hit.Location) : FAIMoveRequest(Target);
+		FFOLDMovePlan Plan;
+		if (!Controller || !Nav || !Nav->PrepareMove(*Controller, Move, bMove ? 0.f : Request.Choice.Range, Plan))
+			return EFOLDActionResult::PathNotFound;
+		if (Plan.ActionPoints > FFOLDCostPlan::AvailableActionPoints(*ASC)) return EFOLDActionResult::NotEnoughActionPoints;
+	}
+	return EFOLDActionResult::Success;
+}
+
+FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
+{
+	const FGuid ID = Request.RequestID.IsValid() ? Request.RequestID : FGuid::NewGuid();
+	auto Finish = [this, ID](EFOLDActionResult Result)
+	{
+		OnFinished.Broadcast(ID, Result);
+		return ID;
+	};
+	const uint64 BeforeEvaluation = SubmissionSerial;
+	const auto Result = Prepare(Request);
+	if (BeforeEvaluation != SubmissionSerial) return Finish(EFOLDActionResult::Cancelled);
+	if (Result != EFOLDActionResult::Success) return Finish(Result);
+	const uint64 Serial = ++SubmissionSerial;
+	if (ActiveHandle.IsValid())
+	{
+		CancelActive();
+		if (Serial != SubmissionSerial || ActiveHandle.IsValid()) return Finish(EFOLDActionResult::Cancelled);
+		const auto Rechecked = Prepare(Request);
+		if (Rechecked != EFOLDActionResult::Success) return Finish(Rechecked);
+	}
+	if (Serial != SubmissionSerial || !AbilitySystem.IsValid() || bStopping) return Finish(EFOLDActionResult::Cancelled);
+
+	if (Request.ActionTag == FOLDTags::Attack.GetTag())
+	{
+		auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
+		EFOLDActionResult Outcome;
+		{
+			TGuardValue<FGuid> Scope(DispatchingID, ID);
+			Outcome = Encounter->Attack(Cast<AFOLDCharacter>(GetOwner()), Cast<AFOLDCharacter>(Request.Hit.GetActor()));
+			if (Outcome == EFOLDActionResult::Success && IsValid(this)) ApplyRule(Request.ActionTag);
+		}
+		return Finish(Outcome);
+	}
+
+	const bool bMove = Request.ActionTag == FOLDTags::MoveToLocation.GetTag();
+	auto* ASC = AbilitySystem.Get();
+	const auto* Spec = ASC->FindAbilitySpecFromClass(bMove ? UFOLDGameplayAbilityMove::StaticClass()
+		: UFOLDGameplayAbilityInteract::StaticClass());
+	if (!Spec) return Finish(EFOLDActionResult::NotReady);
+	const auto Handle = Spec->Handle;
+	FGameplayEventData Event;
+	Event.Instigator = GetOwner();
+	Event.Target = Request.Hit.GetActor();
+	Event.EventTag = bMove ? FOLDTags::MoveToLocation.GetTag() : FOLDTags::Interact.GetTag();
+	if (!bMove)
+	{
 		auto* Selection = NewObject<UFOLDInteractionRequest>(this);
-		Selection->Selection = *Choice;
+		Selection->Selection = Request.Choice;
 		Event.OptionalObject = Selection;
 	}
 	Event.TargetData.Add(new FGameplayAbilityTargetData_SingleTargetHit(Request.Hit));
-	const auto* Spec = ASC->FindAbilitySpecFromClass(bMove ? UFOLDGameplayAbilityMove::StaticClass()
-		: UFOLDGameplayAbilityInteract::StaticClass());
-	if (!Spec) return Reject(EFOLDActionResult::NotReady);
-	const auto Handle = Spec->Handle;
-	const uint64 Serial = ++SubmissionSerial;
-	CancelActive();
-	// A cancellation listener may have issued a newer command.
-	if (Serial != SubmissionSerial || ActiveHandle.IsValid() || !AbilitySystem.IsValid() || bStopping)
-		return Reject(EFOLDActionResult::Cancelled);
-	Spec = ASC->FindAbilitySpecFromHandle(Handle);
-	FGameplayTagContainer Failures;
-	if (!Spec || !Spec->Ability || !Spec->Ability->CanActivateAbility(Handle, ASC->AbilityActorInfo.Get(),
-		nullptr, nullptr, &Failures))
-	{
-		return Reject(Failures.HasTagExact(FOLDTags::CostAP)
-			? EFOLDActionResult::NotEnoughActionPoints : EFOLDActionResult::RequirementsNotMet);
-	}
-
 	Request.RequestID = ID;
 	Active = MoveTemp(Request);
 	ActiveHandle = Handle;
 	bPathFailed = false;
-	// AlreadyAtGoal may finish synchronously during activation.
 	if (!ASC->TriggerAbilityFromGameplayEvent(Handle, ASC->AbilityActorInfo.Get(), Event.EventTag, &Event, *ASC)
 		&& SubmissionSerial == Serial && Active.RequestID == ID)
 	{
@@ -131,6 +209,8 @@ void UFOLDActionComponent::Complete(EFOLDActionResult Result)
 	Active = {};
 	ActiveHandle = FGameplayAbilitySpecHandle();
 	bPathFailed = false;
+	if (Result == EFOLDActionResult::Success && !MeetsRule(Finished.ActionTag))
+		Result = EFOLDActionResult::RequirementsNotMet;
 	if (Result == EFOLDActionResult::Success && Finished.ActionTag != FOLDTags::MoveToLocation.GetTag())
 	{
 		FFOLDInteractionQuery Query;
@@ -143,6 +223,7 @@ void UFOLDActionComponent::Complete(EFOLDActionResult Result)
 		else if (!FOLDInteraction::InReach(Query, Current.Range)) Result = EFOLDActionResult::OutOfRange;
 		else if (!FOLDInteraction::Execute(Query, Current)) Result = EFOLDActionResult::Failed;
 	}
+	if (Result == EFOLDActionResult::Success && IsValid(this)) ApplyRule(Finished.ActionTag);
 	UE_LOG(LogFOLDAction, Verbose, TEXT("%s %s result %d"), *Finished.RequestID.ToString(),
 		*Finished.ActionTag.ToString(), static_cast<int32>(Result));
 	OnFinished.Broadcast(Finished.RequestID, Result);

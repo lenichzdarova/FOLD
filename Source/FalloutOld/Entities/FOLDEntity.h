@@ -51,6 +51,7 @@ public:
 	virtual bool CanRepresentInWorld() const { return true; }
 
 private:
+	friend class UPersistentDataSubsystem;
 	friend class UFOLDEntitySubsystem;
 	friend class UFOLDEntityExtensionComponent;
 
@@ -92,6 +93,7 @@ public:
 	bool ResetForNewGame();
 
 private:
+	friend class UPersistentDataSubsystem;
 	UPROPERTY(Transient)
 	TMap<FGuid, TObjectPtr<UFOLDEntityInstance>> Instances;
 };

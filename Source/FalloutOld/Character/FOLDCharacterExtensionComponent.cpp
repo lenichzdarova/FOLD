@@ -83,6 +83,7 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 			UFOLDAbilitySet::GrantUnique(ASC, Type, Grants);
 		}
 	}
+	if (AbilitySystem.IsValid()) Instance->Inventory->BindAbilities(&ASC);
 }
 
 void UFOLDCharacterExtensionComponent::UpdateModeTag(FGameplayTag NewTag)
@@ -116,6 +117,7 @@ void UFOLDCharacterExtensionComponent::CaptureState()
 void UFOLDCharacterExtensionComponent::Shutdown()
 {
 	CaptureState();
+	if (auto* Instance = GetCharacterInstance()) Instance->Inventory->BindAbilities(nullptr);
 	if (auto* Modes = GetWorld() ? GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr)
 	{
 		Modes->ApplyModeTag().RemoveAll(this);

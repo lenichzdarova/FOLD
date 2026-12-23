@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/FOLDFeatureComponent.h"
+#include "World/FOLDWorldState.h"
 #include "GameplayAbilitySpec.h"
 #include "Mechanics/Interaction/FOLDInteraction.h"
 #include "FOLDActionComponent.generated.h"
@@ -14,6 +15,18 @@ enum class EFOLDActionResult : uint8
 {
 	Success, Cancelled, NotReady, InvalidTarget, OutOfRange, NotEnoughActionPoints,
 	RequirementsNotMet, PathNotFound, Failed
+};
+
+USTRUCT(BlueprintType)
+struct FFOLDActionRule
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditDefaultsOnly, Category="Action")
+	FFOLDCondition Condition;
+
+	UPROPERTY(EditDefaultsOnly, Category="Action")
+	FFOLDConsequence Effect;
 };
 
 // The owning character is the instigator. For movement only Hit.Location is required.
@@ -56,6 +69,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Action")
 	FGuid Submit(FFOLDActionRequest Request);
 
+	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Action")
+	EFOLDActionResult Evaluate(FFOLDActionRequest Request) const;
+
+	UPROPERTY(EditDefaultsOnly, Category="Action")
+	TMap<FGameplayTag, FFOLDActionRule> Rules;
+
 	UFUNCTION(BlueprintCallable, Category="Action")
 	void CancelActive();
 	void Shutdown();
@@ -68,6 +87,9 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	EFOLDActionResult Prepare(FFOLDActionRequest& Request) const;
+	bool MeetsRule(FGameplayTag Action) const;
+	void ApplyRule(FGameplayTag Action);
 	void HandleModeChanging();
 	void OnAbilityEnded(const FAbilityEndedData& Data);
 	void Complete(EFOLDActionResult Result);
