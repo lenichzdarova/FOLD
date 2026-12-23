@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/FOLDPlayModeSubsystem.h"
+#include "Dialogue/FOLDDialogueSubsystem.h"
 #include "Misc/PackageName.h"
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "Travel/FOLDWorldMap.h"
@@ -32,7 +33,7 @@ bool ULevelTransitionSubsystem::RequestTransitionToGameLevel(TSoftObjectPtr<UWor
 	const FGameplayTag& InPlayerSpawnTag, bool bAbsolute, FString Options, int32 Duration)
 {
 	UWorld* World = GetWorld();
-	if (!World || TargetLevelAsset.IsNull() || Duration < 0
+	if (!World || UFOLDDialogueSubsystem::IsTalking(World) || TargetLevelAsset.IsNull() || Duration < 0
 		|| !FPackageName::DoesPackageExist(TargetLevelAsset.ToSoftObjectPath().GetLongPackageName())) return false;
 	const auto* Saves = GetGameInstance()->GetSubsystem<UPersistentDataSubsystem>();
 	const auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>();

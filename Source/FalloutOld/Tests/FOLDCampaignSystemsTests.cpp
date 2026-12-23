@@ -184,6 +184,17 @@ bool FFOLDSlotTest::RunTest(const FString& Parameters)
 		&& Loaded->Items[Stack].Quantity == 4 && Loaded->Simulation.Events.Num() == 1);
 	Loaded->Characters[Hero].Items.Add(Stack);
 	TestFalse(TEXT("Duplicate stack"), Loaded->ValidateReferences());
+	Loaded->Characters[Hero].Items.Pop();
+	Loaded->Version = 2;
+	Loaded->DialogueRewards.AddTag(FOLDTags::Inspect);
+	TestTrue(TEXT("No inferred rewards for old saves"), Loaded->Migrate() && Loaded->DialogueRewards.IsEmpty());
+	Loaded->DialogueMemory.Add(Loaded->Party[0]).AddTag(FOLDTags::Inspect);
+	Loaded->DialogueRewards.AddTag(FOLDTags::Use);
+	Bytes.Reset();
+	if (!TestTrue(TEXT("Encode memory"), UFOLDSaveGame::Encode(Loaded, Bytes))) return false;
+	auto* Restored = UFOLDSaveGame::Decode(Bytes);
+	TestTrue(TEXT("Memory survives serialization"), Restored && Restored->ValidateReferences() && Restored->DialogueRewards.HasTagExact(FOLDTags::Use)
+		&& Restored->DialogueMemory.FindRef(Loaded->Party[0]).HasTagExact(FOLDTags::Inspect));
 	Loaded->Version = 999;
 	TestFalse(TEXT("No unknown migrations"), Loaded->Migrate());
 	auto* Slots = NewObject<UPersistentDataSubsystem>(NewObject<UGameInstance>());

@@ -65,7 +65,7 @@ class FALLOUTOLD_API UFOLDSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 2;
+	static constexpr int32 CurrentVersion = 3;
 
 	UPROPERTY()
 	int32 Version = 0;
@@ -96,6 +96,12 @@ public:
 
 	UPROPERTY()
 	TMap<FPrimaryAssetId, FFOLDStoryInstance> Stories;
+
+	UPROPERTY()
+	TMap<FGuid, FGameplayTagContainer> DialogueMemory;
+
+	UPROPERTY()
+	FGameplayTagContainer DialogueRewards;
 
 	bool Migrate();
 	bool ValidateReferences() const;

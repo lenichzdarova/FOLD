@@ -153,6 +153,8 @@ public:
 	bool SetCompanion(UFOLDCharacterInstance* Character, bool bRecruit);
 
 private:
+	friend struct FFOLDDialogueBridge;
+
 	UPROPERTY()
 	FFOLDWorldState State;
 };

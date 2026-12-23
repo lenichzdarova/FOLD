@@ -5,6 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "FOLDInventory.generated.h"
 
+struct FFOLDRuleActor;
 class UFOLDCharacterInstance;
 class UFOLDItemDefinition;
 class UFOLDItemInstance;
@@ -40,6 +41,8 @@ public:
 	UFOLDItemInstance* GetEquipped(FGameplayTag Slot) const { return Equipment.FindRef(Slot).Get(); }
 
 	void BindAbilities(UAbilitySystemComponent* Component);
+	void ReadItems(FFOLDRuleActor& Out) const;
+	bool ApplyItems(const FFOLDRuleActor& Before, const FFOLDRuleActor& After);
 
 private:
 	UPROPERTY(BlueprintReadOnly, Category="Inventory", meta=(AllowPrivateAccess="true"))

@@ -45,6 +45,12 @@ bool UFOLDSaveGame::Migrate()
 		for (FGuid ID : Party) Map->GameplayActorsID.Remove(ID);
 		Version = 2;
 	}
+	if (Version == 2)
+	{
+		DialogueMemory.Reset();
+		DialogueRewards.Reset();
+		Version = 3;
+	}
 	return Version == CurrentVersion;
 }
 

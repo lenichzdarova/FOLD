@@ -34,11 +34,10 @@ bool FFOLDStoryInstance::Choose(FName ExpectedNode, FName Choice, const UFOLDCha
 
 bool UFOLDJournal::Start(UFOLDStoryDefinition* Story)
 {
-	if (!IsValid(Story) || !Story->IsPlayable()) return false;
+	if (!IsValid(Story) || Story->bDialogue || !Story->IsPlayable()) return false;
 	const auto ID = Story->GetPrimaryAssetId();
 	if (!ID.IsValid()) return false;
-	auto* Existing = Entries.Find(ID);
-	if (Existing && (Existing->Definition != Story || !Story->bDialogue || !Existing->Current.IsNone())) return false;
+	if (Entries.Contains(ID)) return false;
 	auto& Entry = Entries.FindOrAdd(ID);
 	Entry.Definition = Story;
 	Entry.Current = Story->Entry;

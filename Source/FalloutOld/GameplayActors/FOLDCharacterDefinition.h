@@ -55,5 +55,8 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	FGameplayTag Faction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	FGameplayTagContainer Traits;
+
 	bool BuildProgression(FFOLDProgression& OutProgression) const;
 };

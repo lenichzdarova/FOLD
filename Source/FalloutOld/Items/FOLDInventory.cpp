@@ -3,6 +3,7 @@
 #include "AbilitySystemComponent.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Items/FOLDItem.h"
+#include "Rules/FOLDRules.h"
 
 bool UFOLDInventory::CanAccept(const UFOLDItemInstance* Item) const
 {
@@ -163,4 +164,62 @@ void UFOLDInventory::RefreshGrants()
 		const auto* Definition = CastChecked<UFOLDItemDefinition>(Pair.Value->GetDefinition());
 		if (Definition->Abilities && AbilitySystem.IsValid()) Definition->Abilities->Grant(*ASC, Grants);
 	}
+}
+
+void UFOLDInventory::ReadItems(FFOLDRuleActor& Out) const
+{
+	Out.Items.Reset();
+	Out.Equipped.Reset();
+	for (const auto& Item : Stacks)
+	{
+		auto* Type = CastChecked<UFOLDItemDefinition>(Item->GetDefinition());
+		if (IsAvailable(*Item)) Out.Items.FindOrAdd(Type) += Item->GetQuantity();
+		else if (GetEquipped(Type->Slot) == Item.Get()) Out.Equipped.Add(Type);
+	}
+}
+
+bool UFOLDInventory::ApplyItems(const FFOLDRuleActor& Before, const FFOLDRuleActor& After)
+{
+	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
+	if (!Registry || !Registry->Owns(GetTypedOuter<UFOLDCharacterInstance>()) || bUpdating) return false;
+
+	// Allocate rewards before removing anything. Bound the total number of new objects per choice.
+	int64 NewStacks = 0;
+	for (const auto& Pair : Before.Items)
+	{
+		if (!IsValid(Pair.Key) || Count(Pair.Key) != Pair.Value) return false;
+	}
+	for (const auto& Pair : After.Items)
+	{
+		if (!IsValid(Pair.Key) || Pair.Value < 0 || Pair.Key->MaxStackSize < 1) return false;
+		const int64 Extra = Pair.Value - Before.Items.FindRef(Pair.Key);
+		if (Extra <= 0) continue;
+		const int64 Required = 1 + (Extra - 1) / Pair.Key->MaxStackSize;
+		if (Required > 256 - NewStacks) return false;
+		NewStacks += Required;
+	}
+	TArray<UFOLDItemInstance*> Prepared;
+	for (const auto& Pair : After.Items)
+	{
+		int64 Extra = Pair.Value - Before.Items.FindRef(Pair.Key);
+		while (Extra > 0)
+		{
+			const int32 Amount = static_cast<int32>(FMath::Min<int64>(Extra, Pair.Key->MaxStackSize));
+			auto* Item = Registry->CreateItem(Pair.Key, Amount);
+			if (!Item)
+			{
+				for (auto* Reserved : Prepared) Registry->ReleaseItem(Reserved);
+				return false;
+			}
+			Prepared.Add(Item);
+			Extra -= Amount;
+		}
+	}
+	for (const auto& Pair : Before.Items)
+	{
+		const int64 Used = Pair.Value - After.Items.FindRef(Pair.Key);
+		if (Used > 0) verify(Consume(Pair.Key, Used));
+	}
+	for (auto* Item : Prepared) Attach(*Item);
+	return true;
 }

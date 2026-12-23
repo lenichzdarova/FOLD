@@ -4,6 +4,20 @@
 #include "FOLDInteractionAbilities.generated.h"
 
 class ADoorBase;
+class AFOLDCharacter;
+
+UCLASS()
+class FALLOUTOLD_API UFOLDTalkInteraction : public UFOLDGameplayAbility
+{
+	GENERATED_BODY()
+
+protected:
+	virtual bool PrepareExecution(const FGameplayEventData* Event) override;
+	virtual void ExecuteAbility() override;
+
+private:
+	TWeakObjectPtr<AFOLDCharacter> Target;
+};
 
 UCLASS()
 class FALLOUTOLD_API UFOLDUseInteraction : public UFOLDGameplayAbility

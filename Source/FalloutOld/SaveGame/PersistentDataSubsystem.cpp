@@ -3,6 +3,8 @@
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDActorsDataStorage.h"
+#include "Dialogue/FOLDDialogueMemory.h"
+#include "Dialogue/FOLDDialogueSubsystem.h"
 #include "Core/FOLDCampaignSubsystem.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Core/Misc/FOLDParty.h"
@@ -34,7 +36,8 @@ namespace
 TArray<IFOLDSaveParticipant*> UPersistentDataSubsystem::Participants() const
 {
 	return { GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>(),
-		GetGameInstance()->GetSubsystem<UFOLDJournal>() };
+		GetGameInstance()->GetSubsystem<UFOLDJournal>(),
+		GetGameInstance()->GetSubsystem<UFOLDDialogueMemory>() };
 }
 
 bool UPersistentDataSubsystem::Capture(UFOLDSaveGame& Save)
@@ -104,6 +107,7 @@ EFOLDSlotResult UPersistentDataSubsystem::SaveGame(const FString& Name)
 	if (bBusy || Pending) return EFOLDSlotResult::Busy;
 	TGuardValue<bool> Guard(bBusy, true);
 	auto* World = GetWorld();
+	if (UFOLDDialogueSubsystem::IsTalking(World)) return EFOLDSlotResult::Busy;
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(World);
 	const auto* Modes = World ? World->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr;
 	if (!Modes || !Manager || !Manager->IsReady() || !Manager->GetExperience()->bUseCampaign
@@ -162,7 +166,7 @@ bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
 EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 {
 	if (!ValidSlotName(Name)) return EFOLDSlotResult::InvalidName;
-	if (bBusy || Pending) return EFOLDSlotResult::Busy;
+	if (bBusy || Pending || UFOLDDialogueSubsystem::IsTalking(GetWorld())) return EFOLDSlotResult::Busy;
 	if (!GetWorld() || !GEngine) return EFOLDSlotResult::NotReady;
 	TGuardValue<bool> Guard(bBusy, true);
 

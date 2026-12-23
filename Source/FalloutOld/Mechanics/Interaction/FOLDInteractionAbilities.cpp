@@ -1,6 +1,9 @@
 #include "Mechanics/Interaction/FOLDInteractionAbilities.h"
 
 #include "Character/FOLDHeroComponent.h"
+#include "Dialogue/FOLDDialogueSubsystem.h"
+#include "Engine/World.h"
+#include "GameplayActors/FOLDCharacter.h"
 #include "GameplayActors/Doors/DoorBase.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Mechanics/Interaction/Interactable.h"
@@ -65,4 +68,18 @@ void UFOLDDoorInteraction::ExecuteAbility()
 	if (bOpen) Door->Open();
 	else Door->Close();
 	FinishExecution(true);
+}
+
+bool UFOLDTalkInteraction::PrepareExecution(const FGameplayEventData* Event)
+{
+	const auto* Hit = GetTargetHit(Event);
+	Target = Hit ? Cast<AFOLDCharacter>(Hit->GetActor()) : nullptr;
+	auto* System = GetWorld()->GetSubsystem<UFOLDDialogueSubsystem>();
+	return System && System->CanTalk(Cast<AFOLDCharacter>(GetAvatarActorFromActorInfo()), Target.Get());
+}
+
+void UFOLDTalkInteraction::ExecuteAbility()
+{
+	auto* System = GetWorld()->GetSubsystem<UFOLDDialogueSubsystem>();
+	FinishExecution(System && System->Start(Cast<AFOLDCharacter>(GetAvatarActorFromActorInfo()), Target.Get()));
 }

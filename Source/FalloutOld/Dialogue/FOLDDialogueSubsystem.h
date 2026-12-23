@@ -1,0 +1,55 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Dialogue/FOLDDialogueSession.h"
+#include "Engine/EngineTypes.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "FOLDDialogueSubsystem.generated.h"
+
+class AFOLDCharacter;
+class UFOLDDialogueScreen;
+struct FFOLDDialogueBridge;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFOLDTradeRequested, AFOLDCharacter*, Customer, AFOLDCharacter*, Vendor);
+
+UCLASS()
+class FALLOUTOLD_API UFOLDDialogueSubsystem : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	static bool IsTalking(const UWorld* World);
+	bool CanTalk(AFOLDCharacter* Player, AFOLDCharacter* Target) const;
+	bool Start(AFOLDCharacter* Player, AFOLDCharacter* Target);
+	void Choose(FFOLDChoiceToken Token);
+	void Close();
+
+	UPROPERTY(BlueprintAssignable, Category="Dialogue")
+	FFOLDTradeRequested OnTradeRequested;
+
+	virtual void Deinitialize() override;
+
+private:
+	const UFOLDDialogueFragment* FindOfferSource(AFOLDCharacter* Player, AFOLDCharacter* Target) const;
+	UFOLDDialogueDefinition* Select(const UFOLDDialogueFragment& Fragment, const FFOLDRuleContext& Context) const;
+	void Show(const FFOLDRuleContext& Context, bool bFailed);
+	void Finish();
+
+	UFUNCTION()
+	void OnDeath(bool bDead);
+
+	UFUNCTION()
+	void OnParticipantEnd(AActor* Actor, EEndPlayReason::Type Reason);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFOLDDialogueDefinition> Definition;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFOLDDialogueScreen> Screen;
+
+	TWeakObjectPtr<AFOLDCharacter> Hero;
+	TWeakObjectPtr<AFOLDCharacter> NPC;
+	FFOLDDialogueSession Session;
+	FGameplayTagContainer Local;
+	bool bBusy = false;
+};

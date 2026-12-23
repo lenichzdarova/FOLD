@@ -2,6 +2,7 @@
 
 namespace FOLDTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Talk, "Interaction.Type.Talk");
 	UE_DEFINE_GAMEPLAY_TAG(Attack, "GameplayAbilities.Ability.Attack");
 	UE_DEFINE_GAMEPLAY_TAG(MoveToLocation, "GameplayAbilities.Ability.MoveToLocation");
 	UE_DEFINE_GAMEPLAY_TAG(Interact, "GameplayAbilities.Ability.Interact");

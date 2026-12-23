@@ -16,6 +16,11 @@
 				"Slate",
 				"SlateCore"
 			]
+		},
+		{
+			"Name": "FOLDDialogueEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
 		}
 	],
 	"Plugins": [
