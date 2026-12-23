@@ -23,6 +23,7 @@ public:
 	bool Start(AFOLDCharacter* Player, AFOLDCharacter* Target);
 	void Choose(FFOLDChoiceToken Token);
 	void Close();
+	void OnScreenDeactivated(const UFOLDDialogueScreen* Deactivated);
 
 	UPROPERTY(BlueprintAssignable, Category="Dialogue")
 	FFOLDTradeRequested OnTradeRequested;

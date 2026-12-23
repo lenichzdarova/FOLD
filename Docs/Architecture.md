@@ -2,7 +2,7 @@
 
 Однопользовательская изометрическая RPG на Unreal Engine 5.8. Игрок управляет выбранным героем через команды. Перемещение вне боя свободное, в бою используется сетка по поверхности NavMesh.
 
-[Диалоги и правила](Architecture/Dialogue.md) · [План работ](Roadmap.md) · [Системы кампании](Architecture/Campaign.md) · [Правила разработки](CodingStandards.md) · [Сущности](Architecture/Entities.md) · [Персонаж и предметы](Architecture/Character.md) · [Взаимодействия](Architecture/Interaction.md) · [Навигация](Architecture/Navigation.md)
+[Интерфейс](Architecture/UI.md) · [Диалоги и правила](Architecture/Dialogue.md) · [План работ](Roadmap.md) · [Системы кампании](Architecture/Campaign.md) · [Правила разработки](CodingStandards.md) · [Сущности](Architecture/Entities.md) · [Персонаж и предметы](Architecture/Character.md) · [Взаимодействия](Architecture/Interaction.md) · [Навигация](Architecture/Navigation.md)
 
 ## Кто отвечает за состояние
 
@@ -10,8 +10,9 @@
 | --- | --- | --- |
 | Приложение | UFOLDAssetManager | Находит GameData и определения сценариев. Выбор сценария принадлежит конкретному миру |
 | Ассет | UFOLDGameData | Общие способности персонажей, сценарий по умолчанию, назначения для карт |
-| Ассет | UFOLDExperienceDefinition | Начальный режим, участие в кампании, управление игрока и дополнительные наборы способностей |
+| Ассет | UFOLDExperienceDefinition | Начальный режим, участие в кампании, управление игрока, HUD, стартовое меню и дополнительные наборы способностей |
 | GameInstance | UFOLDGameInstance | Регистрирует стадии инициализации компонентов Modular Gameplay |
+| Локальный игрок | UFOLDPrimaryGameLayout | Слои CommonUI. Активный HUD и виджеты текущего сценария подключает AFOLDHUD |
 | GameInstance | UFOLDCampaignSubsystem | GUID текущего прохождения и группа игрока. Стартует при первой загрузке карты кампании |
 | GameInstance | UFOLDEntitySubsystem | Экземпляры персонажей и предметов по GUID |
 | GameInstance | UWorldPresetSubsystem и UFOLDActorsDataStorage | Состав локаций и снимки акторов между переходами |

@@ -240,7 +240,6 @@ bool FFOLDEncounterTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("No implicit attack"), Fight->EvaluateAttack(nullptr, nullptr) == EFOLDActionResult::NotReady);
 	}
 	auto* View = NewObject<UFOLDPresentation>();
-	TestFalse(TEXT("Empty stack"), View->Pop());
 	TestFalse(TEXT("Gameplay enabled"), View->BlocksGameplay());
 	World->DestroyWorld(false);
 	return true;

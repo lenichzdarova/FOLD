@@ -6,7 +6,35 @@
 #include "FOLDExperienceDefinition.generated.h"
 
 class UFOLDAbilitySet;
+class UFOLDHUDLayout;
+class UFOLDMenuScreen;
 class UPlayerControllerConfig;
+class UUserWidget;
+
+UENUM(BlueprintType)
+enum class EFOLDHUDContext : uint8
+{
+	Always,
+	Exploration,
+	Combat
+};
+
+USTRUCT(BlueprintType)
+struct FALLOUTOLD_API FFOLDHUDWidget
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category="UI", meta=(Categories="UI.Extension.HUD"))
+	FGameplayTag Point;
+
+	UPROPERTY(EditAnywhere, Category="UI")
+	TSubclassOf<UUserWidget> Widget;
+
+	UPROPERTY(EditAnywhere, Category="UI")
+	EFOLDHUDContext Context = EFOLDHUDContext::Always;
+
+	bool Matches(EFOLDPlayMode Mode) const;
+};
 
 // One scenario per world. Instances of this asset are shared and read-only at runtime.
 UCLASS(BlueprintType)
@@ -31,6 +59,16 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Characters")
 	TArray<TObjectPtr<UFOLDAbilitySet>> CharacterAbilitySets;
+
+	// Empty selects the built-in point-and-click layout.
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	TSubclassOf<UFOLDHUDLayout> HUDLayout;
+
+	UPROPERTY(EditDefaultsOnly, Category="UI", meta=(TitleProperty="Point"))
+	TArray<FFOLDHUDWidget> HUDWidgets;
+
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	TSubclassOf<UFOLDMenuScreen> InitialMenu;
 
 	bool ValidateConfiguration(FString& OutError) const;
 };

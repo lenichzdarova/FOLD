@@ -9,7 +9,8 @@
 #include "GameFramework/PlayerController.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
-#include "UI/FOLDPresentation.h"
+#include "UI/FOLDPrimaryGameLayout.h"
+#include "Core/FOLDGameplayTags.h"
 
 bool UFOLDDialogueSubsystem::IsTalking(const UWorld* World)
 {
@@ -50,8 +51,8 @@ bool UFOLDDialogueSubsystem::Start(AFOLDCharacter* Player, AFOLDCharacter* Targe
 {
 	const auto* Fragment = FindOfferSource(Player, Target);
 	auto* PC = GetWorld()->GetFirstPlayerController();
-	auto* UI = PC ? PC->FindComponentByClass<UFOLDPresentation>() : nullptr;
-	if (!Fragment || !UI || UI->BlocksGameplay()) return false;
+	auto* Layout = UPrimaryGameLayout::GetPrimaryGameLayout(PC);
+	if (!Fragment || !Layout || UFOLDPrimaryGameLayout::BlocksGameplay(PC)) return false;
 	TGuardValue<bool> Guard(bBusy, true);
 	FFOLDDialogueBridge Bridge;
 	FFOLDRuleContext Before;
@@ -72,8 +73,9 @@ bool UFOLDDialogueSubsystem::Start(AFOLDCharacter* Player, AFOLDCharacter* Targe
 		Member->OnEndPlay.AddUniqueDynamic(this, &UFOLDDialogueSubsystem::OnParticipantEnd);
 	}
 	GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->BeforeModeChange().AddUObject(this, &UFOLDDialogueSubsystem::Close);
-	Screen = Cast<UFOLDDialogueScreen>(UI->Push(EFOLDLayer::Modal, UFOLDDialogueScreen::StaticClass()));
-	if (!Screen || !Definition || !Bridge.Commit(Before, Plan))
+	Screen = Layout->PushWidgetToLayerStack<UFOLDDialogueScreen>(
+		FOLDTags::LayerDialogue, UFOLDDialogueScreen::StaticClass());
+	if (!Screen || !Screen->IsActivated() || !Definition || !Bridge.Commit(Before, Plan))
 	{
 		Close();
 		return false;
@@ -150,6 +152,11 @@ void UFOLDDialogueSubsystem::OnDeath(bool bDead)
 void UFOLDDialogueSubsystem::OnParticipantEnd(AActor* Actor, EEndPlayReason::Type Reason)
 {
 	Close();
+}
+
+void UFOLDDialogueSubsystem::OnScreenDeactivated(const UFOLDDialogueScreen* Deactivated)
+{
+	if (Screen == Deactivated) Close();
 }
 
 void UFOLDDialogueSubsystem::Close()

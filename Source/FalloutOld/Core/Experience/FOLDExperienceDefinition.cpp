@@ -1,7 +1,18 @@
 #include "Core/Experience/FOLDExperienceDefinition.h"
 
+#include "Core/FOLDGameplayTags.h"
+#include "Blueprint/UserWidget.h"
+#include "UI/FOLDHUDLayout.h"
+#include "UI/FOLDMenuScreen.h"
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "PlayerController/PlayerControllerConfig.h"
+
+bool FFOLDHUDWidget::Matches(EFOLDPlayMode Mode) const
+{
+	return Context == EFOLDHUDContext::Always
+		|| (Context == EFOLDHUDContext::Exploration && Mode == EFOLDPlayMode::Exploration)
+		|| (Context == EFOLDHUDContext::Combat && Mode == EFOLDPlayMode::Combat);
+}
 
 bool UFOLDExperienceDefinition::ValidateConfiguration(FString& OutError) const
 {
@@ -16,6 +27,25 @@ bool UFOLDExperienceDefinition::ValidateConfiguration(FString& OutError) const
 	{
 		OutError = FString::Printf(TEXT("Incomplete controller configuration %s"), *ControllerConfig->GetPathName());
 		return false;
+	}
+	if ((HUDLayout && HUDLayout->HasAnyClassFlags(CLASS_Abstract))
+		|| (InitialMenu && InitialMenu->HasAnyClassFlags(CLASS_Abstract)))
+	{
+		OutError = TEXT("The HUD layout and initial menu must be concrete widget classes");
+		return false;
+	}
+	for (int32 Index = 0; Index < HUDWidgets.Num(); ++Index)
+	{
+		const auto& Entry = HUDWidgets[Index];
+		const bool bNativePoint = Entry.Point == FOLDTags::HUDParty || Entry.Point == FOLDTags::HUDStatus
+			|| Entry.Point == FOLDTags::HUDActions || Entry.Point == FOLDTags::HUDNotices;
+		if ((!HUDLayout && !bNativePoint) || !Entry.Point.MatchesTag(FOLDTags::HUDRoot) || Entry.Point == FOLDTags::HUDRoot
+			|| !Entry.Widget || Entry.Widget->HasAnyClassFlags(CLASS_Abstract)
+			|| (!Entry.Matches(EFOLDPlayMode::Exploration) && !Entry.Matches(EFOLDPlayMode::Combat)))
+		{
+			OutError = FString::Printf(TEXT("Invalid HUD widget or extension point at index %d"), Index);
+			return false;
+		}
 	}
 	for (int32 Index = 0; Index < CharacterAbilitySets.Num(); ++Index)
 	{

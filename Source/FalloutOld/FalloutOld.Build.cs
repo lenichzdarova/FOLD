@@ -16,6 +16,8 @@ public class FalloutOld : ModuleRules
 			"InputCore",
 			"UMG",
 			"CommonUI",
+			"CommonGame",
+			"UIExtension",
 			"CommonInput",
 			"EnhancedInput",
 			"AIModule",

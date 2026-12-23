@@ -14,15 +14,22 @@
 #include "Travel/LevelTransitionSubsystem.h"
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "Travel/PlayerSpawnZone.h"
+#include "UI/FOLDHUD.h"
 
 AFOLDGameMode::AFOLDGameMode()
 {
 	bUseSeamlessTravel = true;
 	GameStateClass = AFOLDGameState::StaticClass();
+	HUDClass = AFOLDHUD::StaticClass();
 }
 
 void AFOLDGameMode::InitGameState()
 {
+	// The prototype GameMode Blueprint still points at BP_HUD, which creates a second viewport UI.
+	if (!HUDClass || !HUDClass->IsChildOf(AFOLDHUD::StaticClass()))
+	{
+		HUDClass = AFOLDHUD::StaticClass();
+	}
 	Super::InitGameState();
 	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	const auto* Assets = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());

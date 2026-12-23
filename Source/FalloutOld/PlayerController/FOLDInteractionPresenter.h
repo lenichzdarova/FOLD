@@ -14,7 +14,9 @@ class FALLOUTOLD_API UFOLDInteractionPresenter : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	bool IsMenuOpen() const { return bMenuOpen; }
+	DECLARE_MULTICAST_DELEGATE_OneParam(FNotice, const FText&);
+	FNotice OnNotice;
+
 	void PrimaryAction();
 	void OpenMenu();
 	void Cancel();
@@ -31,7 +33,6 @@ private:
 	bool SnapshotFocus();
 	void Select(int32 Index);
 	void SendCommand(const FFOLDInteractionOption* Choice);
-	void ShowPopup(bool bNotice, const TArray<FText>& Labels);
 	void ClosePopup();
 
 	UPROPERTY(Transient)
@@ -40,9 +41,5 @@ private:
 	UPROPERTY(Transient)
 	TArray<FFOLDInteractionOption> Options;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UFOLDInteractionPopup> Popup;
-
-	bool bMenuOpen = false;
-	FTimerHandle NoticeTimer;
+	TWeakObjectPtr<UFOLDInteractionPopup> Popup;
 };

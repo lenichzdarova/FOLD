@@ -2,7 +2,7 @@
 
 #include "Character/FOLDCharacterInstance.h"
 #include "Combat/FOLDEncounter.h"
-#include "CommonActivatableWidget.h"
+#include "UI/FOLDPrimaryGameLayout.h"
 #include "Components/PrimitiveComponent.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Core/Misc/PlayerView.h"
@@ -62,79 +62,9 @@ FFOLDCharacterView UFOLDPresentation::ReadCharacter(AFOLDCharacter* Character) c
 	return View;
 }
 
-UCommonActivatableWidget* UFOLDPresentation::Push(EFOLDLayer Layer, TSubclassOf<UCommonActivatableWidget> Type)
+bool UFOLDPresentation::BlocksGameplay() const
 {
-	auto* PC = Cast<APlayerController>(GetOwner());
-	if (Layer != EFOLDLayer::HUD && Layer != EFOLDLayer::Menu && Layer != EFOLDLayer::Modal) return nullptr;
-	if (bChanging || !PC || !PC->IsLocalController() || !Type || Type->HasAnyClassFlags(CLASS_Abstract)
-		|| (Layer == EFOLDLayer::HUD && BlocksGameplay()) || (Layer == EFOLDLayer::Menu && ModalCount)) return nullptr;
-	TGuardValue<bool> Guard(bChanging, true);
-	auto* Screen = CreateWidget<UCommonActivatableWidget>(PC, Type);
-	if (!Screen || !Screen->AddToPlayerScreen(200 + Screens.Num())) return nullptr;
-
-	if (Layer != EFOLDLayer::HUD)
-	{
-		if (!BlocksGameplay())
-		{
-			bPreviousCursor = PC->bShowMouseCursor;
-			Highlight(nullptr);
-		}
-		else Screens.Last()->DeactivateWidget();
-		if (Layer == EFOLDLayer::Modal) ++ModalCount;
-		else ++MenuCount;
-		PC->SetShowMouseCursor(true);
-		PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Screen->TakeWidget()));
-	}
-
-	Screens.Add(Screen);
-	Screen->OnDeactivated().AddUObject(this, &UFOLDPresentation::OnScreenClosed);
-	Screen->ActivateWidget();
-	if (!Screen->IsActivated())
-	{
-		bChanging = false;
-		Pop();
-		return nullptr;
-	}
-	return Screen;
-}
-
-void UFOLDPresentation::OnScreenClosed()
-{
-	if (!bChanging && !Screens.IsEmpty() && !Screens.Last()->IsActivated()) Pop();
-}
-
-void UFOLDPresentation::RestoreInput()
-{
-	auto* PC = Cast<APlayerController>(GetOwner());
-	if (!PC) return;
-	if (BlocksGameplay())
-	{
-		auto* Previous = Screens.Last().Get();
-		Previous->ActivateWidget();
-		PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Previous->TakeWidget()));
-	}
-	else
-	{
-		PC->SetShowMouseCursor(bPreviousCursor);
-		PC->SetInputMode(FInputModeGameOnly().SetConsumeCaptureMouseDown(false));
-	}
-}
-
-bool UFOLDPresentation::Pop()
-{
-	if (bChanging || Screens.IsEmpty()) return false;
-	TGuardValue<bool> Guard(bChanging, true);
-	auto* Screen = Screens.Pop().Get();
-	Screen->OnDeactivated().RemoveAll(this);
-	Screen->DeactivateWidget();
-	Screen->RemoveFromParent();
-	if (BlocksGameplay())
-	{
-		if (ModalCount) --ModalCount;
-		else --MenuCount;
-		RestoreInput();
-	}
-	return true;
+	return UFOLDPrimaryGameLayout::BlocksGameplay(Cast<APlayerController>(GetOwner()));
 }
 
 void UFOLDPresentation::Highlight(UPrimitiveComponent* Component)
@@ -156,6 +86,5 @@ void UFOLDPresentation::EndPlay(const EEndPlayReason::Type Reason)
 		Encounter->OnTurnChanged.RemoveDynamic(this, &UFOLDPresentation::TurnChanged);
 	Observe(nullptr);
 	Highlight(nullptr);
-	while (Pop()) {}
 	Super::EndPlay(Reason);
 }

@@ -2,6 +2,11 @@
 #include "Components/GameFrameworkComponentManager.h"
 #include "Core/FOLDGameplayTags.h"
 
+UFOLDGameInstance::UFOLDGameInstance(const FObjectInitializer& Initializer)
+	: Super(Initializer)
+{
+}
+
 void UFOLDGameInstance::Init()
 {
 	Super::Init();

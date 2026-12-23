@@ -9,7 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameplayAbilities/Costs/FOLDAbilityCost.h"
 #include "PlayerController/FOLDCursorComponent.h"
-#include "PlayerController/FOLDInteractionPresenter.h"
+#include "UI/FOLDPrimaryGameLayout.h"
 #include "PlayerController/FOLDSelectionComponent.h"
 
 UFOLDNavigationPreview::UFOLDNavigationPreview()
@@ -48,12 +48,11 @@ void UFOLDNavigationPreview::TickComponent(float DeltaTime, ELevelTick TickType,
 
 	const auto* Selection = PC->FindComponentByClass<UFOLDSelectionComponent>();
 	const auto* Cursor = PC->FindComponentByClass<UFOLDCursorComponent>();
-	const auto* Presenter = PC->FindComponentByClass<UFOLDInteractionPresenter>();
 	auto* Pawn = Selection ? Cast<APawn>(Selection->GetSelected()) : nullptr;
 	auto* Controller = IsValid(Pawn) ? Cast<AAIController>(Pawn->GetController()) : nullptr;
 	const auto* Actions = Controller ? Pawn->FindComponentByClass<UFOLDActionComponent>() : nullptr;
 	if (!Controller || Controller->GetPawn() != Pawn || !Cursor || Cursor->GetFocus().Interactor.Get() != Pawn
-		|| (Presenter && Presenter->IsMenuOpen()) || (Actions && Actions->GetActiveID().IsValid()))
+		|| UFOLDPrimaryGameLayout::BlocksGameplay(PC) || (Actions && Actions->GetActiveID().IsValid()))
 	{
 		Clear();
 		return;

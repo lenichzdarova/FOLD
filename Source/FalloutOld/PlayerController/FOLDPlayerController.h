@@ -1,14 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/PlayerController.h"
+#include "CommonPlayerController.h"
 #include "FOLDPlayerController.generated.h"
 
 class APlayerView;
 class UPlayerControllerConfig;
 
 UCLASS(Blueprintable, Abstract)
-class FALLOUTOLD_API AFOLDPlayerController : public APlayerController
+class FALLOUTOLD_API AFOLDPlayerController : public ACommonPlayerController
 {
 	GENERATED_BODY()
 

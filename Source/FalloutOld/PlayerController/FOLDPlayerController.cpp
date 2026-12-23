@@ -40,10 +40,6 @@ void AFOLDPlayerController::Initialize(UPlayerControllerConfig* InConfig)
 	bAutoManageActiveCameraTarget = false;
 	SetViewTarget(PlayerView);
 
-	FInputModeGameOnly Mode;
-	Mode.SetConsumeCaptureMouseDown(false);
-	SetInputMode(Mode);
-
 	auto* Handler = NewObject<UFOLDInputComponent>(this, InConfig->InputHandlerClass);
 	Handler->RegisterComponent();
 	Handler->Initialize(EnhancedInput, InConfig->InputConfig);
