@@ -43,14 +43,14 @@ namespace
 		auto Display = SNew(SOverlay);
 		if (Texture)
 		{
-			auto Brush = MakeShared<FSlateBrush>();
+			const TSharedRef<FSlateBrush> Brush = MakeShared<FSlateBrush>();
 			Brush->SetResourceObject(Texture);
 			Brush->SetImageSize(FVector2f(Texture->GetSizeX(), Texture->GetSizeY()));
 			Display->AddSlot()
 			[
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
 				[
-					SNew(SImage).Image_Lambda([Brush]() -> const FSlateBrush* { return Brush.Get(); })
+					SNew(SImage).Image_Lambda([Brush]() -> const FSlateBrush* { return &Brush.Get(); })
 				]
 			];
 		}
