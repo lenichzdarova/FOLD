@@ -81,12 +81,7 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 	if (Saves && Saves->HasPendingLoad())
 	{
 		if (Travel) Travel->CancelPending();
-		if (!Saves->CommitLoad(*World, OptionsString))
-		{
-			OutError = TEXT("Could not install the requested campaign");
-			return false;
-		}
-		return true;
+		return Saves->CommitLoad(*World, OptionsString, OutError);
 	}
 	if (!Experience.bUseCampaign)
 	{
@@ -102,11 +97,7 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 		return false;
 	}
 	Campaign->EnsureStarted();
-	if (!Presets->InitializeWorld(World))
-	{
-		OutError = TEXT("Could not restore the world snapshot");
-		return false;
-	}
+	if (!Presets->InitializeWorld(*World, OutError)) return false;
 	// Only a successfully restored campaign can consume elapsed time and scheduled events.
 	FGameplayTag SpawnTag;
 	if (Travel && !Travel->CommitArrival(*World, SpawnTag))
@@ -127,13 +118,6 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 
 void AFOLDGameMode::StartPlay()
 {
-	auto CancelPendingRequests = [this]()
-	{
-		auto* Instance = GetGameInstance();
-		if (!Instance) return;
-		if (auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>()) Travel->CancelPending();
-		if (auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>()) Saves->ClearPending();
-	};
 	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	if (bStartingPlay || !Manager || Manager->GetState() != EFOLDExperienceState::Prepared) return;
 

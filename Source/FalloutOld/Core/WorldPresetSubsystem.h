@@ -13,7 +13,7 @@ class FALLOUTOLD_API UWorldPresetSubsystem : public UGameInstanceSubsystem
 	friend class UPersistentDataSubsystem;
 
 public:
-	bool InitializeWorld(UWorld* World);
+	bool InitializeWorld(UWorld& World, FString& OutError);
 	bool MakePresetFromWorld(UWorld* World, bool bWritePlayerPartyToPreset = false);
 
 private:
@@ -24,5 +24,5 @@ private:
 	UPROPERTY()
 	TSet<FGuid> GlobalID;
 
-	bool bCapturing = false;
+	bool bProcessing = false;
 };

@@ -174,6 +174,10 @@ EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 	if (IsBusy() || (Travel && Travel->HasPendingTravel()) || UFOLDDialogueSubsystem::IsTalking(GetWorld()))
 		return EFOLDSlotResult::Busy;
 	if (!GetWorld() || !GEngine) return EFOLDSlotResult::NotReady;
+	// Retry from a failed world opens a fresh level. Never nest a load in restoration callbacks.
+	const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	if (Manager && !Manager->IsReady() && Manager->GetState() != EFOLDExperienceState::Failed)
+		return EFOLDSlotResult::NotReady;
 	TGuardValue<bool> Guard(bBusy, true);
 
 	TArray<uint8> Bytes;
@@ -182,6 +186,11 @@ EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 	if (!Save.IsValid()) return EFOLDSlotResult::Corrupt;
 	if (!Save->Migrate()) return EFOLDSlotResult::UnsupportedVersion;
 	if (!Save->ValidateReferences()) return EFOLDSlotResult::Corrupt;
+	// Reject broken records even on unloaded maps while the current world is still intact.
+	for (const auto& Pair : Save->Actors)
+	{
+		if (!Pair.Value.IsRestorable()) return EFOLDSlotResult::Corrupt;
+	}
 	for (auto* Participant : Participants())
 	{
 		if (!Participant || !Participant->ValidateSave(*Save.Get())) return EFOLDSlotResult::Corrupt;
@@ -203,7 +212,7 @@ EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 	return Pending ? EFOLDSlotResult::TravelRequested : EFOLDSlotResult::ReadFailed;
 }
 
-bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options)
+bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options, FString& OutError)
 {
 	auto* GI = GetGameInstance();
 	auto* Campaign = GI->GetSubsystem<UFOLDCampaignSubsystem>();
@@ -211,10 +220,11 @@ bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options)
 	auto* Storage = GI->GetSubsystem<UFOLDActorsDataStorage>();
 	auto* Registry = GI->GetSubsystem<UFOLDEntitySubsystem>();
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(&World);
-	if (!Pending || !Campaign || !Maps || !Storage || !Registry || !Manager || !Manager->GetExperience()
+	if (!Pending || Pending->Party.IsEmpty() || !Campaign || !Maps || !Storage || !Registry || !Manager || !Manager->GetExperience()
 		|| !Manager->GetExperience()->bUseCampaign || Pending->CurrentLevel != UFOLDStatics::GetMapPackage(World)
 		|| UGameplayStatics::ParseOption(Options, TEXT("FOLDLoad")) != Ticket.ToString())
 	{
+		OutError = TEXT("Campaign load ticket, map or scenario no longer matches");
 		ClearPending();
 		return false;
 	}
@@ -226,7 +236,16 @@ bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options)
 	TStrongObjectPtr<UFOLDParty> PreviousParty(Campaign->GetPlayerParty());
 	TStrongObjectPtr<UFOLDSaveGame> PreviousState(NewObject<UFOLDSaveGame>());
 	const auto Systems = Participants();
-	for (auto* System : Systems) System->CaptureSave(*PreviousState.Get());
+	for (auto* System : Systems)
+	{
+		if (!System || !System->ValidateSave(*Pending))
+		{
+			OutError = TEXT("Campaign participant unavailable or rejected the staged save");
+			ClearPending();
+			return false;
+		}
+		System->CaptureSave(*PreviousState.Get());
+	}
 
 	auto* Party = NewObject<UFOLDParty>(Campaign);
 	Party->BindPlayer(Pending->Party[0]);
@@ -248,7 +267,7 @@ bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options)
 	SwapCampaign();
 	for (auto* System : Systems) System->RestoreSave(*Pending);
 
-	const bool bRestored = Maps->InitializeWorld(&World);
+	const bool bRestored = Maps->InitializeWorld(World, OutError);
 	if (!bRestored)
 	{
 		SwapCampaign();

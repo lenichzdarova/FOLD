@@ -25,6 +25,7 @@ EXPECTED_TESTS = {
     "FOLD.World.Schedule",
     "FOLD.Story.Branch",
     "FOLD.Save.RoundTrip",
+    "FOLD.Save.WorldRestore",
     "FOLD.Travel.Route",
     "FOLD.Travel.Arrival",
     "FOLD.Combat.Guards",

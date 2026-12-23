@@ -15,7 +15,6 @@ public:
 
 	const FGuid& GetID() const { return Guid; }
 	const FGameplayTag& GetTag() const { return Tag; }
-	bool RegisterActor();
 
 protected:
 	virtual void OnRegister() override;
@@ -24,7 +23,8 @@ protected:
 
 private:
 	bool RegisterRole();
-	friend class UFOLDActorsDataStorage;
+	friend class FFOLDWorldRestore;
+	friend class FFOLDWorldRestoreTest;
 	friend class UFOLDEntitySpawnSubsystem;
 	friend class AFOLDItemActor;
 	void SetID(const FGuid& NewID) { Guid = NewID; }

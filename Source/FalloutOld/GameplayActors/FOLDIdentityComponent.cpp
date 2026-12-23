@@ -3,7 +3,6 @@
 #include "Core/FOLDActorRefSubsystem.h"
 #include "Engine/World.h"
 #include "Core/FOLDLog.h"
-#include "SaveGame/StorableObject.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Core/Misc/FOLDParty.h"
@@ -45,16 +44,6 @@ bool UFOLDIdentityComponent::RegisterRole()
 	if (Tag == FOLDTags::Player.GetTag())
 	{
 		if (auto* Party = UFOLDStatics::GetPlayerParty(GetWorld())) Party->BindPlayer(Guid);
-	}
-	return true;
-}
-
-bool UFOLDIdentityComponent::RegisterActor()
-{
-	if (!RegisterRole()) return false;
-	if (IsValid(GetOwner()) && GetOwner()->Implements<UStorableObject>())
-	{
-		IStorableObject::Execute_PostLoadInit(GetOwner());
 	}
 	return true;
 }

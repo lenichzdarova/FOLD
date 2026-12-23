@@ -34,7 +34,7 @@ public:
 
 private:
 	friend class AFOLDGameMode;
-	bool CommitLoad(UWorld& World, const FString& Options);
+	bool CommitLoad(UWorld& World, const FString& Options, FString& OutError);
 	TArray<IFOLDSaveParticipant*> Participants() const;
 	bool Capture(UFOLDSaveGame& Save);
 	bool StageEntities(const UFOLDSaveGame& Save);
