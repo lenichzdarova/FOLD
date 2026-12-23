@@ -1,14 +1,5 @@
 #include "Character/FOLDProgression.h"
 
-bool FFOLDAttributes::IsValid() const
-{
-	for (int32 Value : { Strength, Perception, Endurance, Charisma, Intelligence, Agility, Luck })
-	{
-		if (Value < 1 || Value > 10) return false;
-	}
-	return true;
-}
-
 int32 FFOLDProgression::Level() const
 {
 	return 1 + Experience / 1000;

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Character/FOLDProgression.h"
+#include "Rules/FOLDAttributes.h"
 #include "Engine/DataAsset.h"
 #include "GameplayTagContainer.h"
 #include "FOLDRules.generated.h"

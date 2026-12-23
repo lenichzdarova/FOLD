@@ -4,7 +4,7 @@
 #include "Dialogue/FOLDDialogueSubsystem.h"
 #include "Engine/World.h"
 #include "GameplayActors/FOLDCharacter.h"
-#include "Mechanics/Interaction/FOLDInteractionAbilities.h"
+#include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
 
 TArray<FFOLDInteractionOption> UInteractableActorComponent::GatherInteractionOptions_Implementation(
 	const FFOLDInteractionQuery& Query) const

@@ -1,7 +1,7 @@
 #include "Rules/FOLDRuleChanges.h"
 
 #include "Items/FOLDItem.h"
-#include "Story/FOLDJournal.h"
+#include "Story/FOLDStoryDefinition.h"
 
 bool FFOLDRuleChange::IsConfigured() const
 {

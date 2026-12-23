@@ -18,6 +18,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "SaveGame/FOLDSaveGame.h"
+#include "World/FOLDWorldState.h"
+#include "Story/FOLDJournal.h"
+#include "Travel/LevelTransitionSubsystem.h"
 #include "UObject/StrongObjectPtrTemplates.h"
 
 namespace
@@ -104,7 +107,8 @@ bool UPersistentDataSubsystem::Capture(UFOLDSaveGame& Save)
 EFOLDSlotResult UPersistentDataSubsystem::SaveGame(const FString& Name)
 {
 	if (!ValidSlotName(Name)) return EFOLDSlotResult::InvalidName;
-	if (bBusy || Pending) return EFOLDSlotResult::Busy;
+	const auto* Travel = GetGameInstance()->GetSubsystem<ULevelTransitionSubsystem>();
+	if (IsBusy() || (Travel && Travel->HasPendingTravel())) return EFOLDSlotResult::Busy;
 	TGuardValue<bool> Guard(bBusy, true);
 	auto* World = GetWorld();
 	if (UFOLDDialogueSubsystem::IsTalking(World)) return EFOLDSlotResult::Busy;
@@ -166,7 +170,9 @@ bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
 EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 {
 	if (!ValidSlotName(Name)) return EFOLDSlotResult::InvalidName;
-	if (bBusy || Pending || UFOLDDialogueSubsystem::IsTalking(GetWorld())) return EFOLDSlotResult::Busy;
+	const auto* Travel = GetGameInstance()->GetSubsystem<ULevelTransitionSubsystem>();
+	if (IsBusy() || (Travel && Travel->HasPendingTravel()) || UFOLDDialogueSubsystem::IsTalking(GetWorld()))
+		return EFOLDSlotResult::Busy;
 	if (!GetWorld() || !GEngine) return EFOLDSlotResult::NotReady;
 	TGuardValue<bool> Guard(bBusy, true);
 

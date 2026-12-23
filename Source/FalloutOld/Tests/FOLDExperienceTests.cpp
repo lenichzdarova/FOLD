@@ -11,7 +11,10 @@
 #include "Core/FOLDGameState.h"
 #include "Core/Misc/FOLDParty.h"
 #include "Engine/GameInstance.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbility.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
+#include "PlayerController/FOLDPlayerInputHandler.h"
+#include "PlayerController/PlayerControllerConfig.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityMove.h"
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "Core/FOLDActorsDataStorage.h"
@@ -73,6 +76,37 @@ bool FFOLDExperienceSelectionTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("Empty map override rejected"), Assets->LoadExperience(*Data, Map, FString(), Error));
 	Override->CharacterAbilitySets.Add(nullptr);
 	TestFalse(TEXT("Null grant rejected"), Override->ValidateConfiguration(Error));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDExperienceValidationTest, "FOLD.Experience.Validation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDExperienceValidationTest::RunTest(const FString& Parameters)
+{
+	auto* Scenario = NewObject<UFOLDExperienceDefinition>();
+	auto* Set = NewObject<UFOLDAbilitySet>();
+	Scenario->CharacterAbilitySets.Add(Set);
+	FString Error;
+	Set->Abilities.Add(nullptr);
+	TestFalse(TEXT("Nested empty ability"), Scenario->ValidateConfiguration(Error));
+	Set->Abilities[0] = UFOLDGameplayAbility::StaticClass();
+	TestFalse(TEXT("Abstract grant"), Scenario->ValidateConfiguration(Error));
+	Set->Abilities[0] = UFOLDGameplayAbilityMove::StaticClass();
+	TestTrue(TEXT("Concrete grant"), Scenario->ValidateConfiguration(Error) && Error.IsEmpty());
+
+	auto* Controls = NewObject<UPlayerControllerConfig>();
+	Scenario->ControllerConfig = Controls;
+	Controls->CursorContextClass = UFOLDCursorComponent::StaticClass();
+	Controls->InputHandlerClass = UFOLDPlayerInputHandler::StaticClass();
+	Controls->InputConfig = NewObject<UInputConfig>();
+	TestFalse(TEXT("Missing mapping"), Scenario->ValidateConfiguration(Error));
+	Controls->InputConfig->InputMappingContext = NewObject<UInputMappingContext>();
+	TestTrue(TEXT("Usable input"), Scenario->ValidateConfiguration(Error));
+	Controls->InputHandlerClass = UFOLDInputComponent::StaticClass();
+	TestFalse(TEXT("Abstract handler"), Scenario->ValidateConfiguration(Error));
+	Scenario->bEnablePlayerControls = false;
+	TestTrue(TEXT("Front-end ignores controls"), Scenario->ValidateConfiguration(Error));
 	return true;
 }
 

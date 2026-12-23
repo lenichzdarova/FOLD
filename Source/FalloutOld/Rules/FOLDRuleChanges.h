@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Rules/FOLDRules.h"
-#include "World/FOLDWorldState.h"
+#include "Rules/FOLDConsequence.h"
 #include "FOLDRuleChanges.generated.h"
 
 UENUM()

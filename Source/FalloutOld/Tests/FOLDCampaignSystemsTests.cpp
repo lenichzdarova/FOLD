@@ -15,6 +15,8 @@
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "Story/FOLDJournal.h"
 #include "Travel/FOLDWorldMap.h"
+#include "Travel/LevelTransitionSubsystem.h"
+#include "World/FOLDWorldState.h"
 #include "UI/FOLDPresentation.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDProgressionTest, "FOLD.Progression.Training",
@@ -222,6 +224,42 @@ bool FFOLDRouteTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Invalid origin"), Route.PickDestination(NAME_None, 25, Result, Arrival));
 	TestTrue(TEXT("Encounter boundary"), Route.PickDestination(Start, 25, Result, Arrival) && Result == Route.EncounterMap);
 	TestTrue(TEXT("Normal arrival"), Route.PickDestination(Start, 26, Result, Arrival) && Result == Route.Destination);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDTravelArrivalTest, "FOLD.Travel.Arrival",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDTravelArrivalTest::RunTest(const FString& Parameters)
+{
+	auto* State = NewObject<UFOLDWorldStateSubsystem>(NewObject<UGameInstance>());
+	FFOLDConsequence Event;
+	Event.Add.AddTag(FOLDTags::OpenDoor);
+	TestTrue(TEXT("Scheduled event"), State->Schedule(10, Event).IsValid());
+	const FName Map(TEXT("/Game/Maps/TestVillage"));
+	const FName Other(TEXT("/Game/Maps/TestLocation"));
+	FFOLDPendingTravel Request;
+	FGameplayTag Spawn;
+
+	TestTrue(TEXT("Reserve trip"), Request.Begin(Map, FOLDTags::Player, 10));
+	TestFalse(TEXT("Reject overlapping travel"), Request.Begin(Other, FOLDTags::Use, 60));
+	Request.Cancel();
+	TestTrue(TEXT("Failed restore cannot consume time"), Request.Commit(Map, State, Spawn)
+		&& !Spawn.IsValid() && State->GetMinutes() == 0);
+	TestTrue(TEXT("A different map discards the pending trip"), Request.Begin(Map, FOLDTags::Player, 10)
+		&& Request.Commit(Other, State, Spawn) && !Spawn.IsValid() && !Request.IsPending() && State->GetMinutes() == 0);
+
+	TestTrue(TEXT("Restored destination"), Request.Begin(Map, FOLDTags::Player, 10)
+		&& Request.Commit(Map, State, Spawn) && Spawn == FOLDTags::Player && State->GetMinutes() == 10);
+	auto* Save = NewObject<UFOLDSaveGame>();
+	State->CaptureSave(*Save);
+	TestTrue(TEXT("Due event applied"), Save->Simulation.Events.IsEmpty()
+		&& Save->Simulation.Facts.HasTagExact(FOLDTags::OpenDoor));
+	TestTrue(TEXT("No repeated spawn or charge"), Request.Commit(Map, State, Spawn)
+		&& !Spawn.IsValid() && State->GetMinutes() == 10);
+	TestTrue(TEXT("Prepare overflow"), State->Advance(MAX_int64 - 10) && Request.Begin(Map, FOLDTags::Player, 1));
+	TestFalse(TEXT("Reject overflow"), Request.Commit(Map, State, Spawn));
+	TestTrue(TEXT("Failure clears request"), !Spawn.IsValid() && !Request.IsPending() && State->GetMinutes() == MAX_int64);
 	return true;
 }
 

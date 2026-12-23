@@ -2,7 +2,7 @@
 
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Items/FOLDItem.h"
-#include "Story/FOLDJournal.h"
+#include "Story/FOLDStoryDefinition.h"
 
 namespace
 {

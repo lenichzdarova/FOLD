@@ -3,91 +3,11 @@
 #include "CoreMinimal.h"
 #include "SaveGame/FOLDSaveParticipant.h"
 #include "Rules/FOLDCondition.h"
-#include "GameplayTagContainer.h"
+#include "World/FOLDWorldSnapshot.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "FOLDWorldState.generated.h"
 
 class UFOLDCharacterInstance;
-
-USTRUCT(BlueprintType)
-struct FALLOUTOLD_API FFOLDConsequence
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Consequences")
-	FGameplayTagContainer Add;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Consequences")
-	FGameplayTagContainer Remove;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Consequences")
-	FGameplayTag Faction;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Consequences")
-	int32 ReputationDelta = 0;
-
-	bool IsValid() const;
-};
-
-USTRUCT()
-struct FFOLDScheduledEvent
-{
-	GENERATED_BODY()
-
-	UPROPERTY()
-	FGuid ID;
-
-	UPROPERTY()
-	int64 Due = 0;
-
-	UPROPERTY()
-	FFOLDConsequence Effect;
-};
-
-USTRUCT()
-struct FFOLDFactionRelation
-{
-	GENERATED_BODY()
-
-	UPROPERTY()
-	FGameplayTag First;
-
-	UPROPERTY()
-	FGameplayTag Second;
-
-	UPROPERTY()
-	int32 Attitude = 0;
-
-	bool Matches(FGameplayTag A, FGameplayTag B) const;
-};
-
-// Serializable simulation. No world actors or timers are needed to process an unloaded location.
-USTRUCT()
-struct FALLOUTOLD_API FFOLDWorldState
-{
-	GENERATED_BODY()
-
-	UPROPERTY()
-	int64 Minutes = 0;
-
-	UPROPERTY()
-	FGameplayTagContainer Facts;
-
-	UPROPERTY()
-	TMap<FGameplayTag, int32> Reputation;
-
-	UPROPERTY()
-	TArray<FFOLDFactionRelation> Relations;
-
-	UPROPERTY()
-	TArray<FFOLDScheduledEvent> Events;
-
-	bool IsValid() const;
-	bool Meets(const FFOLDCondition& Condition, const UFOLDCharacterInstance* Subject) const;
-	bool Apply(const FFOLDConsequence& Effect);
-	FGuid Schedule(int64 Delay, const FFOLDConsequence& Effect);
-	bool Advance(int64 Duration);
-};
 
 UCLASS()
 class FALLOUTOLD_API UFOLDWorldStateSubsystem : public UGameInstanceSubsystem, public IFOLDSaveParticipant

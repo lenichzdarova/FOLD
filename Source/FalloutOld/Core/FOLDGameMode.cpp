@@ -31,10 +31,18 @@ void AFOLDGameMode::InitGameState()
 		HUDClass = AFOLDHUD::StaticClass();
 	}
 	Super::InitGameState();
+	auto CancelPendingRequests = [this]()
+	{
+		auto* Instance = GetGameInstance();
+		if (!Instance) return;
+		if (auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>()) Travel->CancelPending();
+		if (auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>()) Saves->ClearPending();
+	};
 	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	const auto* Assets = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());
 	if (!Manager || !Assets)
 	{
+		CancelPendingRequests();
 		UE_LOG(LogFOLDWorld, Error, TEXT("FOLD requires AFOLDGameState and UFOLDAssetManager"));
 		return;
 	}
@@ -47,9 +55,7 @@ void AFOLDGameMode::InitGameState()
 			return ConfigureWorld(Definition, Error);
 		}))
 	{
-		auto* Instance = GetGameInstance();
-		auto* Saves = Instance ? Instance->GetSubsystem<UPersistentDataSubsystem>() : nullptr;
-		if (Saves && Saves->HasPendingLoad()) Saves->ClearPending();
+		CancelPendingRequests();
 		UE_LOG(LogFOLDWorld, Error, TEXT("Cannot prepare %s: %s"), *MapPackage.ToString(), *Manager->GetFailureReason());
 	}
 }
@@ -71,10 +77,10 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 	}
 
 	auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>();
-	const FGameplayTag SpawnTag = Travel ? Travel->ConsumeSpawnTag(*World) : FGameplayTag();
 	auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>();
 	if (Saves && Saves->HasPendingLoad())
 	{
+		if (Travel) Travel->CancelPending();
 		if (!Saves->CommitLoad(*World, OptionsString))
 		{
 			OutError = TEXT("Could not install the requested campaign");
@@ -82,7 +88,11 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 		}
 		return true;
 	}
-	if (!Experience.bUseCampaign) return true;
+	if (!Experience.bUseCampaign)
+	{
+		if (Travel) Travel->CancelPending();
+		return true;
+	}
 
 	auto* Campaign = Instance->GetSubsystem<UFOLDCampaignSubsystem>();
 	auto* Presets = Instance->GetSubsystem<UWorldPresetSubsystem>();
@@ -95,6 +105,13 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 	if (!Presets->InitializeWorld(World))
 	{
 		OutError = TEXT("Could not restore the world snapshot");
+		return false;
+	}
+	// Only a successfully restored campaign can consume elapsed time and scheduled events.
+	FGameplayTag SpawnTag;
+	if (Travel && !Travel->CommitArrival(*World, SpawnTag))
+	{
+		OutError = TEXT("Cannot advance campaign time for the requested journey");
 		return false;
 	}
 	if (SpawnTag.IsValid())
@@ -110,6 +127,13 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 
 void AFOLDGameMode::StartPlay()
 {
+	auto CancelPendingRequests = [this]()
+	{
+		auto* Instance = GetGameInstance();
+		if (!Instance) return;
+		if (auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>()) Travel->CancelPending();
+		if (auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>()) Saves->ClearPending();
+	};
 	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	if (bStartingPlay || !Manager || Manager->GetState() != EFOLDExperienceState::Prepared) return;
 

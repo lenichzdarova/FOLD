@@ -26,4 +26,10 @@ public:
 	void Grant(UAbilitySystemComponent& ASC, FFOLDGrantedAbilities& OutGrants) const;
 	static void GrantUnique(UAbilitySystemComponent& ASC, TSubclassOf<UGameplayAbility> Type,
 		FFOLDGrantedAbilities& OutGrants);
+
+	bool ValidateConfiguration(FString& OutError) const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
 };

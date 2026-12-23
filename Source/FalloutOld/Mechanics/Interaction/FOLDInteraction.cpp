@@ -8,7 +8,7 @@
 #include "Actions/FOLDActionComponent.h"
 #include "Rules/FOLDRuleScope.h"
 #include "Mechanics/Interaction/Interactable.h"
-#include "Mechanics/Interaction/FOLDInteractionAbilities.h"
+#include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
 #include "Core/FOLDGameplayTags.h"
 
 namespace
@@ -95,7 +95,7 @@ TArray<FFOLDInteractionOption> FOLDInteraction::Gather(const FFOLDInteractionQue
 		if (!ASC) return true;
 		const auto* Spec = ASC->FindAbilitySpecFromClass(Option.Ability);
 		if (!Spec) return bOnTarget;
-		return !Spec->Ability || !Spec->Ability->CanActivateAbility(Spec->Handle, ASC->AbilityActorInfo.Get());
+		return Spec->IsActive() || !Spec->Ability || !Spec->Ability->CanActivateAbility(Spec->Handle, ASC->AbilityActorInfo.Get());
 	});
 	SortAndDeduplicate(Options);
 	return Options;
@@ -138,7 +138,12 @@ bool FOLDInteraction::Execute(const FFOLDInteractionQuery& Query, const FFOLDInt
 {
 	FFOLDInteractionOption Current;
 	if (!Resolve(Query, Selection, Current) || !InReach(Query, Current.Range)) return false;
+	return ActivateResolved(Query, Current, [](UAbilitySystemComponent&, FGameplayAbilitySpecHandle) {});
+}
 
+bool FOLDInteraction::ActivateResolved(const FFOLDInteractionQuery& Query, const FFOLDInteractionOption& Current,
+	FBeforeActivation BeforeActivation)
+{
 	AActor* Target = Query.Hit.GetActor();
 	const bool bOnTarget = Current.Executor == EFOLDInteractionExecutor::Target;
 	auto* ASC = GetASC(bOnTarget ? Target : Query.Interactor.Get());
@@ -151,10 +156,15 @@ bool FOLDInteraction::Execute(const FFOLDInteractionQuery& Query, const FFOLDInt
 	Payload.TargetData.Add(new FGameplayAbilityTargetData_SingleTargetHit(Query.Hit));
 	if (auto* Spec = ASC->FindAbilitySpecFromClass(Current.Ability))
 	{
-		return ASC->TriggerAbilityFromGameplayEvent(Spec->Handle, ASC->AbilityActorInfo.Get(),
+		// A spec that is already executing has no unique completion event for a second command.
+		if (Spec->IsActive()) return false;
+		const auto Handle = Spec->Handle;
+		BeforeActivation(*ASC, Handle);
+		return ASC->TriggerAbilityFromGameplayEvent(Handle, ASC->AbilityActorInfo.Get(),
 			Current.Action, &Payload, *ASC);
 	}
 	if (bOnTarget) return false;
 	FGameplayAbilitySpec Temporary(Current.Ability, 1);
+	BeforeActivation(*ASC, Temporary.Handle);
 	return ASC->GiveAbilityAndActivateOnce(Temporary, &Payload).IsValid();
 }

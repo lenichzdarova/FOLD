@@ -27,4 +27,13 @@ public:
 	TSubclassOf<UWidgetCursor> CursorWidget;
 	UPROPERTY(EditAnywhere)
 	TMap<FGameplayTag, UTexture2D*> CursorIcons;
+
+	bool IsUsable() const
+	{
+		return InputHandlerClass && !InputHandlerClass->HasAnyClassFlags(CLASS_Abstract)
+			&& CursorContextClass && !CursorContextClass->HasAnyClassFlags(CLASS_Abstract)
+			&& (!CursorController || !CursorController->HasAnyClassFlags(CLASS_Abstract))
+			&& (!CursorWidget || !CursorWidget->HasAnyClassFlags(CLASS_Abstract))
+			&& InputConfig && InputConfig->InputMappingContext;
+	}
 };

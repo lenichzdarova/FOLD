@@ -2,12 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "GameplayAbilitySpecHandle.h"
 #include "Engine/HitResult.h"
 #include "UObject/Interface.h"
 #include "Rules/FOLDCondition.h"
 #include "FOLDInteraction.generated.h"
 
 class UGameplayAbility;
+class UAbilitySystemComponent;
 class FFOLDRuleScope;
 
 USTRUCT(BlueprintType)
@@ -101,6 +103,10 @@ namespace FOLDInteraction
 		FFOLDInteractionOption& OutOption);
 	FALLOUTOLD_API bool InReachFrom(AActor* Source, AActor* Target, const FVector& Origin, float Range);
 	FALLOUTOLD_API bool InReach(const FFOLDInteractionQuery& Query, float Range);
+	// The callback runs before GAS can end even an instant ability. Return value means dispatched only.
+	using FBeforeActivation = TFunctionRef<void(UAbilitySystemComponent&, FGameplayAbilitySpecHandle)>;
+	bool ActivateResolved(const FFOLDInteractionQuery& Query, const FFOLDInteractionOption& Current,
+		FBeforeActivation BeforeActivation);
 	FALLOUTOLD_API bool Execute(const FFOLDInteractionQuery& Query, const FFOLDInteractionOption& Selection);
 	FALLOUTOLD_API void SortAndDeduplicate(TArray<FFOLDInteractionOption>& Options);
 }

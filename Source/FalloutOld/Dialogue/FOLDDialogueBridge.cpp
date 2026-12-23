@@ -10,6 +10,7 @@
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Rules/FOLDRuleScope.h"
 #include "Story/FOLDJournal.h"
+#include "World/FOLDWorldState.h"
 
 bool FFOLDDialogueBridge::Read(AFOLDCharacter* Player, AFOLDCharacter* Target, FFOLDRuleContext& Out)
 {

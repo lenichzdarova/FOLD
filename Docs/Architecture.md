@@ -2,7 +2,7 @@
 
 Однопользовательская изометрическая RPG на Unreal Engine 5.8. Игрок управляет выбранным героем через команды. Перемещение вне боя свободное, в бою используется сетка по поверхности NavMesh.
 
-[Интерфейс](Architecture/UI.md) · [Диалоги и правила](Architecture/Dialogue.md) · [План работ](Roadmap.md) · [Системы кампании](Architecture/Campaign.md) · [Правила разработки](CodingStandards.md) · [Сущности](Architecture/Entities.md) · [Персонаж и предметы](Architecture/Character.md) · [Взаимодействия](Architecture/Interaction.md) · [Навигация](Architecture/Navigation.md)
+[Аудит по Lyra 5.8](Architecture/LyraAudit.md) · [Интерфейс](Architecture/UI.md) · [Диалоги и правила](Architecture/Dialogue.md) · [План работ](Roadmap.md) · [Системы кампании](Architecture/Campaign.md) · [Правила разработки](CodingStandards.md) · [Сущности](Architecture/Entities.md) · [Персонаж и предметы](Architecture/Character.md) · [Взаимодействия](Architecture/Interaction.md) · [Навигация](Architecture/Navigation.md)
 
 ## Кто отвечает за состояние
 

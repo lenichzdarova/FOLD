@@ -8,6 +8,7 @@ class UFOLDCharacterInstance;
 class UFOLDDialogueMemory;
 class UFOLDJournal;
 class UFOLDParty;
+class UFOLDWorldStateSubsystem;
 
 // Stack-only adapter. Read and commit run synchronously on the game thread.
 struct FFOLDDialogueBridge

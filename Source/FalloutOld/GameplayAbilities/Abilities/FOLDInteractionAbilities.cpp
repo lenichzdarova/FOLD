@@ -1,4 +1,4 @@
-#include "Mechanics/Interaction/FOLDInteractionAbilities.h"
+#include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
 
 #include "Character/FOLDHeroComponent.h"
 #include "Dialogue/FOLDDialogueSubsystem.h"

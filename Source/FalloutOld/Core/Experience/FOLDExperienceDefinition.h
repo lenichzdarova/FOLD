@@ -71,4 +71,8 @@ public:
 	TSubclassOf<UFOLDMenuScreen> InitialMenu;
 
 	bool ValidateConfiguration(FString& OutError) const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
 };

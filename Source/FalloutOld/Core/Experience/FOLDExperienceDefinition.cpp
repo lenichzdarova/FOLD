@@ -1,5 +1,9 @@
 #include "Core/Experience/FOLDExperienceDefinition.h"
 
+#if WITH_EDITOR
+#include "Misc/DataValidation.h"
+#endif
+
 #include "Core/FOLDGameplayTags.h"
 #include "Blueprint/UserWidget.h"
 #include "UI/FOLDHUDLayout.h"
@@ -22,8 +26,7 @@ bool UFOLDExperienceDefinition::ValidateConfiguration(FString& OutError) const
 		OutError = TEXT("Invalid initial play mode");
 		return false;
 	}
-	if (bEnablePlayerControls && ControllerConfig &&
-		(!ControllerConfig->InputHandlerClass || !ControllerConfig->CursorContextClass || !ControllerConfig->InputConfig))
+	if (bEnablePlayerControls && ControllerConfig && !ControllerConfig->IsUsable())
 	{
 		OutError = FString::Printf(TEXT("Incomplete controller configuration %s"), *ControllerConfig->GetPathName());
 		return false;
@@ -54,6 +57,21 @@ bool UFOLDExperienceDefinition::ValidateConfiguration(FString& OutError) const
 			OutError = FString::Printf(TEXT("Invalid character ability set at index %d"), Index);
 			return false;
 		}
+		if (!CharacterAbilitySets[Index]->ValidateConfiguration(OutError)) return false;
 	}
 	return true;
 }
+
+#if WITH_EDITOR
+EDataValidationResult UFOLDExperienceDefinition::IsDataValid(FDataValidationContext& Context) const
+{
+	const auto ParentResult = Super::IsDataValid(Context);
+	FString Error;
+	if (!ValidateConfiguration(Error))
+	{
+		Context.AddError(FText::FromString(Error));
+		return EDataValidationResult::Invalid;
+	}
+	return CombineDataValidationResults(ParentResult, EDataValidationResult::Valid);
+}
+#endif

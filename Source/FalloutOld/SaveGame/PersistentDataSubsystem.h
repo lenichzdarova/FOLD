@@ -29,6 +29,7 @@ public:
 	EFOLDSlotResult LoadGame(const FString& Name);
 
 	bool HasPendingLoad() const { return Pending != nullptr; }
+	bool IsBusy() const { return bBusy || HasPendingLoad(); }
 	virtual void Deinitialize() override;
 
 private:

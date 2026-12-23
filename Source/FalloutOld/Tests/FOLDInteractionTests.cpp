@@ -1,9 +1,12 @@
 #include "Mechanics/Interaction/FOLDInteraction.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "AbilitySystemComponent.h"
+#include "Abilities/GameplayAbilityTypes.h"
+#include "Actions/FOLDActionComponent.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
 #include "Core/FOLDGameplayTags.h"
-#include "Mechanics/Interaction/FOLDInteractionAbilities.h"
+#include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
 #include "Misc/AutomationTest.h"
 #include "Rules/FOLDRuleScope.h"
 
@@ -73,6 +76,38 @@ bool FFOLDInteractionRulesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Missing target"), FOLDInteraction::Gather(Missing).IsEmpty());
 	TestFalse(TEXT("Missing target out of reach"), FOLDInteraction::InReach(Missing, 100.f));
 	TestFalse(TEXT("Missing target cannot execute"), FOLDInteraction::Execute(Missing, Option));
+	return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDInteractionCompletionTest, "FOLD.Interaction.Completion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDInteractionCompletionTest::RunTest(const FString& Parameters)
+{
+	auto* Actions = NewObject<UFOLDActionComponent>();
+	auto* Target = NewObject<UAbilitySystemComponent>();
+	const FGameplayAbilitySpec Inspect(UFOLDInspectInteraction::StaticClass(), 1);
+	const FGameplayAbilitySpec Other(UFOLDUseInteraction::StaticClass(), 1);
+	const auto ID = FGuid::NewGuid();
+	Actions->Active.RequestID = ID;
+	Actions->Active.ActionTag = FOLDTags::Inspect;
+	Actions->TrackInteraction(*Target, Inspect.Handle);
+	TestTrue(TEXT("Activation alone is not completion"), Actions->GetActiveID() == ID);
+	FAbilityEndedData End{nullptr, Other.Handle, false, false};
+	Actions->OnAbilityEnded(End);
+	TestTrue(TEXT("Unrelated completion ignored"), Actions->GetActiveID() == ID);
+	End.AbilitySpecHandle = Inspect.Handle;
+	End.bWasCancelled = true;
+	Actions->OnAbilityEnded(End);
+	TestFalse(TEXT("Cancellation closes the command"), Actions->GetActiveID().IsValid());
+	TestFalse(TEXT("Removed listener"), Target->OnAbilityEnded.IsBoundToObject(Actions));
+
+	Actions->Active.RequestID = FGuid::NewGuid();
+	Actions->Active.ActionTag = FOLDTags::Inspect;
+	Actions->TrackInteraction(*Target, Inspect.Handle);
+	End.bWasCancelled = false;
+	Actions->OnAbilityEnded(End);
+	TestFalse(TEXT("Confirmed interaction does not restart approach"), Actions->GetActiveID().IsValid());
+	TestFalse(TEXT("Success also releases listener"), Target->OnAbilityEnded.IsBoundToObject(Actions));
 	return true;
 }
 #endif

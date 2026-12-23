@@ -5,6 +5,7 @@
 #include "FOLDInputComponent.generated.h"
 
 class UEnhancedInputComponent;
+class UEnhancedInputLocalPlayerSubsystem;
 
 UCLASS(Abstract)
 class FALLOUTOLD_API UFOLDInputComponent : public UActorComponent
@@ -13,7 +14,7 @@ class FALLOUTOLD_API UFOLDInputComponent : public UActorComponent
 
 protected:
 	UPROPERTY()
-	UEnhancedInputComponent* InputComponent;
+	TObjectPtr<UEnhancedInputComponent> InputComponent;
 	UPROPERTY()
 	TObjectPtr<UInputConfig> Config;
 
@@ -25,4 +26,9 @@ protected:
 	UInputAction* GetInputActionFromConfig(FGameplayTag KeyTag);
 
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	void ReleaseBindings();
+	TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> BoundSubsystem;
+	TWeakObjectPtr<UInputMappingContext> BoundMapping;
 };

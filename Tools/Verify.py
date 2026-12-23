@@ -26,6 +26,7 @@ EXPECTED_TESTS = {
     "FOLD.Story.Branch",
     "FOLD.Save.RoundTrip",
     "FOLD.Travel.Route",
+    "FOLD.Travel.Arrival",
     "FOLD.Combat.Guards",
     "FOLD.UI.Bootstrap",
     "FOLD.UI.Experience",
@@ -43,6 +44,7 @@ EXPECTED_TESTS = {
     "FOLD.Experience.Defaults",
     "FOLD.Experience.Selection",
     "FOLD.Experience.Startup",
+    "FOLD.Experience.Validation",
     "FOLD.Grid.ShortestPath",
     "FOLD.Grid.Floors",
     "FOLD.Grid.ReachableArea",
@@ -53,6 +55,7 @@ EXPECTED_TESTS = {
     "FOLD.Travel.Snapshot",
     "FOLD.Interaction.Availability",
     "FOLD.Interaction.ChoiceOrder",
+    "FOLD.Interaction.Completion",
 }
 
 

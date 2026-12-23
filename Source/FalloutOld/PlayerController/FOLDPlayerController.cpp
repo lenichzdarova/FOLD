@@ -2,6 +2,7 @@
 
 #include "EnhancedInputComponent.h"
 #include "UI/FOLDPresentation.h"
+#include "Core/FOLDLog.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "PlayerController/FOLDNavigationPreview.h"
@@ -29,7 +30,11 @@ void AFOLDPlayerController::Initialize(UPlayerControllerConfig* InConfig)
 		if (!Experience || !Experience->bEnablePlayerControls) return;
 		if (Experience->ControllerConfig) InConfig = Experience->ControllerConfig.Get();
 	}
-	if (!IsValid(InConfig) || !InConfig->InputHandlerClass || !InConfig->CursorContextClass) return;
+	if (!IsValid(InConfig) || !InConfig->IsUsable())
+	{
+		UE_LOG(LogFOLDWorld, Error, TEXT("Cannot initialize player controls with %s"), *GetNameSafe(InConfig));
+		return;
+	}
 	auto* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
 	if (!EnhancedInput) return;
 

@@ -2,7 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Character/FOLDFeatureComponent.h"
-#include "World/FOLDWorldState.h"
+#include "Rules/FOLDCondition.h"
+#include "Rules/FOLDConsequence.h"
 #include "GameplayAbilitySpec.h"
 #include "Mechanics/Interaction/FOLDInteraction.h"
 #include "FOLDActionComponent.generated.h"
@@ -89,11 +90,17 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	friend class FFOLDInteractionCompletionTest;
 	EFOLDActionResult Prepare(FFOLDActionRequest& Request) const;
 	void ApplyRule(FGameplayTag Action);
 	void HandleModeChanging();
 	void OnAbilityEnded(const FAbilityEndedData& Data);
+	void StartInteraction();
+	void TrackInteraction(UAbilitySystemComponent& Executor, FGameplayAbilitySpecHandle Handle);
 	void Complete(EFOLDActionResult Result);
+
+	UFUNCTION()
+	void OnExecutorEndPlay(AActor* Actor, EEndPlayReason::Type Reason);
 
 	UPROPERTY(Transient)
 	FFOLDActionRequest Active;
@@ -101,6 +108,9 @@ private:
 	TWeakObjectPtr<UAbilitySystemComponent> AbilitySystem;
 	FGameplayAbilitySpecHandle ActiveHandle;
 	FDelegateHandle EndListener;
+	TWeakObjectPtr<UAbilitySystemComponent> InteractionExecutor;
+	TWeakObjectPtr<AActor> ExecutorActor;
+	FDelegateHandle ExecutorListener;
 	FGuid DispatchingID;
 	uint64 SubmissionSerial = 0;
 	bool bPathFailed = false;

@@ -5,7 +5,8 @@
 #include "GameFramework/SaveGame.h"
 #include "SaveGame/FOLDGameplayActorData.h"
 #include "SaveGame/WorldPreset.h"
-#include "Story/FOLDJournal.h"
+#include "Story/FOLDStoryDefinition.h"
+#include "World/FOLDWorldSnapshot.h"
 #include "FOLDSaveGame.generated.h"
 
 USTRUCT()

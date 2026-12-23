@@ -11,7 +11,10 @@ class FALLOUTOLD_API ATravelTriggerBase : public AActor
 {
 	GENERATED_BODY()
 
-	private:
+private:
+	UPROPERTY(EditAnywhere, Category="Travel")
+	bool bTravelEnabled = true;
+
 	UPROPERTY(EditAnywhere, Category="FOLD")
 	FGameplayTag TargetedSpawnZone;
 	UPROPERTY(EditAnywhere, Category="FOLD")
@@ -30,10 +33,9 @@ protected:
 
 public:
 
-	//включает отключает переход
+	UFUNCTION(BlueprintCallable, Category="Travel")
 	void SetActive(bool bActive);
 
-	//геттер и сеттер геймлпей тага точки спавна на целевой карте
 	FGameplayTag GetTravelTarget() const {return TargetedSpawnZone;}
 	void SetTravelTarget(const FGameplayTag NewTravelTarget) {TargetedSpawnZone = NewTravelTarget;}
 };
