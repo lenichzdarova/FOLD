@@ -5,11 +5,26 @@
 #include "Entities/FOLDEntityProvider.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "Rules/FOLDCondition.h"
 #include "FOLDItem.generated.h"
 
 class AFOLDItemActor;
 class UFOLDAbilitySet;
 class UFOLDIdentityComponent;
+class FFOLDRuleScope;
+
+UENUM()
+enum class EFOLDItemOperation : uint8 { PickUp, Equip, Consume, Exchange };
+
+UCLASS(meta=(DisplayName="Item requirements"))
+class FALLOUTOLD_API UFOLDItemRulesFragment : public UFOLDEntityFragment
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditDefaultsOnly, Category="Item")
+	TMap<EFOLDItemOperation, FFOLDCondition> Conditions;
+};
 
 UCLASS(BlueprintType)
 class FALLOUTOLD_API UFOLDItemDefinition : public UFOLDEntityDefinition
@@ -37,6 +52,8 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item")
 	TSubclassOf<AFOLDItemActor> WorldActorClass;
+
+	bool Allows(EFOLDItemOperation Operation, FFOLDRuleScope& Scope) const;
 };
 
 UCLASS(BlueprintType)
@@ -54,7 +71,6 @@ public:
 
 private:
 	friend class AFOLDItemActor;
-class UFOLDAbilitySet;
 	friend class UFOLDInventory;
 	friend class UPersistentDataSubsystem;
 	friend class UFOLDEntitySubsystem;

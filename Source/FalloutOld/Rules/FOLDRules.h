@@ -12,7 +12,7 @@ class UFOLDRuleInputSource;
 class UFOLDItemDefinition;
 class UFOLDStoryDefinition;
 
-UENUM()
+UENUM(BlueprintType)
 enum class EFOLDValue : uint8
 {
 	Intelligence, Strength, Perception, Endurance, Charisma, Agility, Luck, Level, Health,
@@ -20,16 +20,19 @@ enum class EFOLDValue : uint8
 	QuestCompleted, Fact, Memory, Local, Rewarded, Hour, InParty, Parameter, Custom
 };
 
-UENUM()
+UENUM(BlueprintType)
 enum class EFOLDCompare : uint8 { AtLeast, AtMost, Equal, NotEqual, Greater, Less };
 
-UENUM()
+UENUM(BlueprintType)
 enum class EFOLDMatch : uint8 { All, Any };
 
 USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDRuleActor
 {
 	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Character")
+	bool bPresent = true;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Character")
 	FFOLDAttributes Attributes;
@@ -67,6 +70,22 @@ struct FALLOUTOLD_API FFOLDRuleContext
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Participants")
 	FFOLDRuleActor NPC;
+
+	// Standalone preview profiles have all domains by default. Live scopes mark missing data.
+	UPROPERTY(BlueprintReadOnly, Category="Inputs")
+	bool bHasWorld = true;
+
+	UPROPERTY(BlueprintReadOnly, Category="Inputs")
+	bool bHasJournal = true;
+
+	UPROPERTY(BlueprintReadOnly, Category="Inputs")
+	bool bHasParty = true;
+
+	UPROPERTY(BlueprintReadOnly, Category="Inputs")
+	bool bHasMemory = true;
+
+	UPROPERTY(BlueprintReadOnly, Category="Inputs")
+	bool bHasConversation = true;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Participants")
 	TSet<TObjectPtr<UFOLDCharacterDefinition>> Companions;
@@ -130,33 +149,33 @@ public:
 	virtual TMap<FGameplayTag, int64> Gather_Implementation(AActor* Hero, AActor* NPC) const;
 };
 
-USTRUCT()
+USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDValueSource
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, Category="Check")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check")
 	EFOLDValue Source = EFOLDValue::Intelligence;
 
-	UPROPERTY(EditAnywhere, Category="Check")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check")
 	bool bUseNPC = false;
 
-	UPROPERTY(EditAnywhere, Category="Check", meta=(EditCondition="Source == EFOLDValue::Skill || Source == EFOLDValue::Perk || Source == EFOLDValue::Trait || Source == EFOLDValue::Reputation || Source == EFOLDValue::Fact || Source == EFOLDValue::Memory || Source == EFOLDValue::Local || Source == EFOLDValue::Rewarded || Source == EFOLDValue::Parameter || Source == EFOLDValue::Custom", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check", meta=(EditCondition="Source == EFOLDValue::Skill || Source == EFOLDValue::Perk || Source == EFOLDValue::Trait || Source == EFOLDValue::Reputation || Source == EFOLDValue::Fact || Source == EFOLDValue::Memory || Source == EFOLDValue::Local || Source == EFOLDValue::Rewarded || Source == EFOLDValue::Parameter || Source == EFOLDValue::Custom", EditConditionHides))
 	FGameplayTag Tag;
 
-	UPROPERTY(EditAnywhere, Category="Check", meta=(EditCondition="Source == EFOLDValue::Item || Source == EFOLDValue::Equipped", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check", meta=(EditCondition="Source == EFOLDValue::Item || Source == EFOLDValue::Equipped", EditConditionHides))
 	TObjectPtr<UFOLDItemDefinition> Item;
 
-	UPROPERTY(EditAnywhere, Category="Check", meta=(EditCondition="Source == EFOLDValue::Companion", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check", meta=(EditCondition="Source == EFOLDValue::Companion", EditConditionHides))
 	TObjectPtr<UFOLDCharacterDefinition> Companion;
 
-	UPROPERTY(EditAnywhere, Category="Check", meta=(EditCondition="Source == EFOLDValue::QuestStarted || Source == EFOLDValue::QuestStage || Source == EFOLDValue::QuestCompleted", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check", meta=(EditCondition="Source == EFOLDValue::QuestStarted || Source == EFOLDValue::QuestStage || Source == EFOLDValue::QuestCompleted", EditConditionHides))
 	TObjectPtr<UFOLDStoryDefinition> Quest;
 
-	UPROPERTY(EditAnywhere, Category="Check", meta=(EditCondition="Source == EFOLDValue::QuestStage", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check", meta=(EditCondition="Source == EFOLDValue::QuestStage", EditConditionHides))
 	FName Stage;
 
-	UPROPERTY(EditAnywhere, Category="Check", meta=(EditCondition="Source == EFOLDValue::Custom", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check", meta=(EditCondition="Source == EFOLDValue::Custom", EditConditionHides))
 	TObjectPtr<UFOLDRuleQuery> Query;
 
 	bool IsConfigured() const;
@@ -165,44 +184,44 @@ struct FALLOUTOLD_API FFOLDValueSource
 
 enum class EFOLDVerdict : uint8 { Pass, Fail, Unresolved };
 
-USTRUCT()
+USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDPredicate : public FFOLDValueSource
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, Category="Check")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check")
 	EFOLDCompare Comparison = EFOLDCompare::AtLeast;
 
-	UPROPERTY(EditAnywhere, Category="Check")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check")
 	int32 Threshold = 1;
 
 	EFOLDVerdict Test(const FFOLDRuleContext& Context, TArray<FString>* Trace = nullptr) const;
 };
 
-USTRUCT()
+USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDRuleGroup
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, Category="Group")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Group")
 	EFOLDMatch Match = EFOLDMatch::All;
 
-	UPROPERTY(EditAnywhere, Category="Group")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Group")
 	bool bNegate = false;
 
-	UPROPERTY(EditAnywhere, Category="Group", meta=(TitleProperty="Source"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Group", meta=(TitleProperty="Source"))
 	TArray<FFOLDPredicate> Checks;
 };
 
-USTRUCT()
+USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDRules
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, Category="Rules")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Rules")
 	EFOLDMatch Match = EFOLDMatch::All;
 
-	UPROPERTY(EditAnywhere, Category="Rules", meta=(TitleProperty="Match"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Rules", meta=(TitleProperty="Match"))
 	TArray<FFOLDRuleGroup> Groups;
 
 	bool IsConfigured() const;

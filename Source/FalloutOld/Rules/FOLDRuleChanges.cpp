@@ -77,7 +77,9 @@ bool FFOLDRulePlan::ApplyOne(const FFOLDRuleChange& Action)
 		break;
 	}
 	case EFOLDChange::StartQuest:
-		if (State.Quests.Contains(Action.Quest)) return false;
+		// Use the prepared snapshot, including earlier changes in this same transaction.
+		if (!State.bHasJournal || State.Quests.Contains(Action.Quest)
+			|| !Action.Quest->StartCondition.MeetsPrepared(State)) return false;
 		State.Quests.Add(Action.Quest, Action.Quest->Entry);
 		break;
 	case EFOLDChange::SetStage:

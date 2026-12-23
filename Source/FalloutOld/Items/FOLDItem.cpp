@@ -6,6 +6,14 @@
 #include "Engine/GameInstance.h"
 #include "Entities/FOLDEntityExtensionComponent.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
+#include "Rules/FOLDRuleScope.h"
+
+bool UFOLDItemDefinition::Allows(EFOLDItemOperation Operation, FFOLDRuleScope& Scope) const
+{
+	const auto* Rules = Cast<UFOLDItemRulesFragment>(FindFragment(UFOLDItemRulesFragment::StaticClass()));
+	const auto* Condition = Rules ? Rules->Conditions.Find(Operation) : nullptr;
+	return !Condition || Scope.Meets(*Condition);
+}
 
 bool UFOLDItemInstance::SetQuantity(int32 NewQuantity)
 {

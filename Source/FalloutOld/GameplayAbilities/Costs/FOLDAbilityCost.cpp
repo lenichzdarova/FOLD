@@ -39,9 +39,9 @@ bool FFOLDCostPlan::CanAffordItems(const UFOLDCharacterInstance* Character, FGam
 {
 	for (const auto& Entry : Items)
 	{
-		if (!Character || Character->CountItems(Entry.Key) < Entry.Value)
+		if (!IsValid(Character) || !Character->Inventory->CanConsume(Entry.Key, Entry.Value))
 		{
-			if (Failures) Failures->AddTag(Entry.Key->bAmmunition ? FOLDTags::CostAmmo.GetTag() : FOLDTags::CostItem.GetTag());
+			if (Failures) Failures->AddTag(IsValid(Entry.Key) && Entry.Key->bAmmunition ? FOLDTags::CostAmmo.GetTag() : FOLDTags::CostItem.GetTag());
 			return false;
 		}
 	}
@@ -76,7 +76,8 @@ void FFOLDCostPlan::Spend(UAbilitySystemComponent& ASC) const
 		auto* Character = CharacterForCost(ASC);
 		for (const auto& Entry : Items)
 		{
-			verify(Character->ConsumeItems(Entry.Key, Entry.Value));
+			// All item conditions were checked against the inventory before any cost was paid.
+			Character->Inventory->Debit(Entry.Key, Entry.Value);
 		}
 	}
 	if (ActionPoints > 0)

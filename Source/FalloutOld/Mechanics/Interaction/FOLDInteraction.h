@@ -4,9 +4,11 @@
 #include "GameplayTagContainer.h"
 #include "Engine/HitResult.h"
 #include "UObject/Interface.h"
+#include "Rules/FOLDCondition.h"
 #include "FOLDInteraction.generated.h"
 
 class UGameplayAbility;
+class FFOLDRuleScope;
 
 USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDInteractionQuery
@@ -59,8 +61,11 @@ struct FALLOUTOLD_API FFOLDInteractionOption
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Interaction")
 	FGameplayTagContainer BlockedTags;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Interaction")
+	FFOLDCondition Condition;
+
 	bool Matches(const FFOLDInteractionOption& Other) const;
-	bool Allows(const FGameplayTagContainer& Tags) const;
+	bool Allows(const FGameplayTagContainer& Tags, FFOLDRuleScope& Scope) const;
 };
 
 UINTERFACE(BlueprintType)

@@ -157,7 +157,7 @@ bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
 		{
 			auto* Item = Cast<UFOLDItemInstance>(Staged.FindRef(Slot.Value).Get());
 			if (!Item || CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Slot != Slot.Key
-				|| !Character->Inventory->Equip(Item)) return false;
+				|| !Character->Inventory->RestoreEquipment(Item)) return false;
 		}
 	}
 	return true;

@@ -3,7 +3,7 @@
 #include "AbilitySystemComponent.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Items/FOLDItem.h"
-#include "Rules/FOLDRules.h"
+#include "Rules/FOLDRuleScope.h"
 
 bool UFOLDInventory::CanAccept(const UFOLDItemInstance* Item) const
 {
@@ -58,12 +58,28 @@ int64 UFOLDInventory::Count(const UFOLDItemDefinition* ItemType) const
 	return Total;
 }
 
-bool UFOLDInventory::Consume(UFOLDItemDefinition* ItemType, int64 Amount)
+bool UFOLDInventory::CanConsume(const UFOLDItemDefinition* ItemType, int64 Amount) const
 {
-	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
-	if (!Registry || !Registry->Owns(GetTypedOuter<UFOLDCharacterInstance>()) || !IsValid(ItemType)
+	const auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
+	const auto* Owner = GetTypedOuter<UFOLDCharacterInstance>();
+	if (bUpdating || !Registry || !Registry->Owns(Owner) || !IsValid(ItemType)
 		|| Amount <= 0 || Count(ItemType) < Amount) return false;
 
+	FFOLDRuleScope Scope(Owner);
+	return ItemType->Allows(EFOLDItemOperation::Consume, Scope);
+}
+
+bool UFOLDInventory::Consume(UFOLDItemDefinition* ItemType, int64 Amount)
+{
+	if (!CanConsume(ItemType, Amount)) return false;
+	Debit(ItemType, Amount);
+	return true;
+}
+
+// The caller has validated the full batch. No queries or callbacks between debits.
+void UFOLDInventory::Debit(UFOLDItemDefinition* ItemType, int64 Amount)
+{
+	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
 	for (int32 Index = Stacks.Num() - 1; Index >= 0 && Amount > 0; --Index)
 	{
 		auto* Stack = Stacks[Index].Get();
@@ -78,7 +94,7 @@ bool UFOLDInventory::Consume(UFOLDItemDefinition* ItemType, int64 Amount)
 		}
 		else Stack->Quantity -= Used;
 	}
-	return true;
+	check(Amount == 0);
 }
 
 UFOLDItemInstance* UFOLDInventory::Split(UFOLDItemInstance* Stack, int32 Amount)
@@ -93,25 +109,35 @@ UFOLDItemInstance* UFOLDInventory::Split(UFOLDItemInstance* Stack, int32 Amount)
 	return Part;
 }
 
-bool UFOLDInventory::Exchange(UFOLDInventory* Other, const TArray<UFOLDItemInstance*>& Offer,
-	const TArray<UFOLDItemInstance*>& Request)
+bool UFOLDInventory::CanExchange(const UFOLDInventory* Other, const TArray<UFOLDItemInstance*>& Offer,
+	const TArray<UFOLDItemInstance*>& Request) const
 {
 	const auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
-	if (!Registry || !IsValid(Other) || this == Other || (Offer.IsEmpty() && Request.IsEmpty())
+	if (!Registry || !IsValid(Other) || bUpdating || Other->bUpdating || this == Other || (Offer.IsEmpty() && Request.IsEmpty())
 		|| !Registry->Owns(GetTypedOuter<UFOLDCharacterInstance>())
 		|| !Registry->Owns(Other->GetTypedOuter<UFOLDCharacterInstance>())) return false;
 
 	TSet<UFOLDItemInstance*> Seen;
-	auto Validate = [&](const UFOLDInventory& Source, const TArray<UFOLDItemInstance*>& List)
+	auto Validate = [&](const UFOLDInventory& Source, const UFOLDInventory& Recipient,
+		const TArray<UFOLDItemInstance*>& List)
 	{
+		FFOLDRuleScope Scope(Source.GetTypedOuter<UFOLDCharacterInstance>(), Recipient.GetTypedOuter<UFOLDCharacterInstance>());
 		for (auto* Item : List)
 		{
 			if (!Registry->Owns(Item) || !Source.CanRemove(Item) || Seen.Contains(Item)) return false;
+			const auto* Type = CastChecked<UFOLDItemDefinition>(Item->GetDefinition());
+			if (!Type->Allows(EFOLDItemOperation::Exchange, Scope)) return false;
 			Seen.Add(Item);
 		}
 		return true;
 	};
-	if (!Validate(*this, Offer) || !Validate(*Other, Request)) return false;
+	return Validate(*this, *Other, Offer) && Validate(*Other, *this, Request);
+}
+
+bool UFOLDInventory::Exchange(UFOLDInventory* Other, const TArray<UFOLDItemInstance*>& Offer,
+	const TArray<UFOLDItemInstance*>& Request)
+{
+	if (!CanExchange(Other, Offer, Request)) return false;
 
 	// No callbacks or fallible operations between the two transfers.
 	for (auto* Item : Offer)
@@ -127,13 +153,33 @@ bool UFOLDInventory::Exchange(UFOLDInventory* Other, const TArray<UFOLDItemInsta
 	return true;
 }
 
-bool UFOLDInventory::Equip(UFOLDItemInstance* Item)
+bool UFOLDInventory::FitsSlot(const UFOLDItemInstance* Item) const
 {
 	if (bUpdating || !CanRemove(Item) || Item->Quantity != 1) return false;
 	const auto* Definition = CastChecked<UFOLDItemDefinition>(Item->GetDefinition());
-	if (!Definition->Slot.IsValid() || Equipment.Contains(Definition->Slot)) return false;
-	Equipment.Add(Definition->Slot, Item);
+	return Definition->Slot.IsValid() && !Equipment.Contains(Definition->Slot);
+}
+
+bool UFOLDInventory::CanEquip(const UFOLDItemInstance* Item) const
+{
+	if (!FitsSlot(Item)) return false;
+	FFOLDRuleScope Scope(GetTypedOuter<UFOLDCharacterInstance>());
+	return CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Allows(EFOLDItemOperation::Equip, Scope);
+}
+
+bool UFOLDInventory::Equip(UFOLDItemInstance* Item)
+{
+	if (!CanEquip(Item)) return false;
+	Equipment.Add(CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Slot, Item);
 	RefreshGrants();
+	return true;
+}
+
+bool UFOLDInventory::RestoreEquipment(UFOLDItemInstance* Item)
+{
+	// Loading staged objects must not inspect the outgoing campaign or activate GAS.
+	if (AbilitySystem.IsValid() || !FitsSlot(Item)) return false;
+	Equipment.Add(CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Slot, Item);
 	return true;
 }
 
@@ -218,7 +264,7 @@ bool UFOLDInventory::ApplyItems(const FFOLDRuleActor& Before, const FFOLDRuleAct
 	for (const auto& Pair : Before.Items)
 	{
 		const int64 Used = Pair.Value - After.Items.FindRef(Pair.Key);
-		if (Used > 0) verify(Consume(Pair.Key, Used));
+		if (Used > 0) Debit(Pair.Key, Used);
 	}
 	for (auto* Item : Prepared) Attach(*Item);
 	return true;

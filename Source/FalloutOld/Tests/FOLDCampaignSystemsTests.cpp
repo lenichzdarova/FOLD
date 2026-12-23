@@ -110,7 +110,9 @@ bool FFOLDWorldTimeTest::RunTest(const FString& Parameters)
 	FFOLDConsequence Close;
 	Close.Remove = Open.Add;
 	FFOLDCondition Gate;
-	Gate.Required = Open.Add;
+	auto& Check = Gate.Rules.Groups.AddDefaulted_GetRef().Checks.AddDefaulted_GetRef();
+	Check.Source = EFOLDValue::Fact;
+	Check.Tag = FOLDTags::OpenDoor;
 	TestTrue(TEXT("Schedule out of order"), State.Schedule(60, Close).IsValid() && State.Schedule(30, Open).IsValid());
 	TestTrue(TEXT("Pending"), State.Advance(29) && !State.Meets(Gate, nullptr));
 	TestTrue(TEXT("Unloaded location changes"), State.Advance(1) && State.Meets(Gate, nullptr));
@@ -131,7 +133,9 @@ bool FFOLDStoryTest::RunTest(const FString& Parameters)
 	auto* Story = NewObject<UFOLDStoryDefinition>();
 	Story->Entry = TEXT("Start");
 	auto& Choice = Story->Nodes.Add(Story->Entry).Choices.Add(TEXT("Unlock"));
-	Choice.Condition.Required.AddTag(FOLDTags::Use);
+	auto& Check = Choice.Condition.Rules.Groups.AddDefaulted_GetRef().Checks.AddDefaulted_GetRef();
+	Check.Source = EFOLDValue::Fact;
+	Check.Tag = FOLDTags::Use;
 	Choice.Effect.Add.AddTag(FOLDTags::OpenDoor);
 	FFOLDStoryInstance Entry;
 	Entry.Definition = Story;
@@ -139,7 +143,7 @@ bool FFOLDStoryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Complete definition"), Story->IsPlayable());
 	TestFalse(TEXT("Gate closed"), Entry.Choose(Story->Entry, TEXT("Unlock"), nullptr, *WorldState));
 	FFOLDConsequence GiveKey;
-	GiveKey.Add = Choice.Condition.Required;
+	GiveKey.Add.AddTag(FOLDTags::Use);
 	WorldState->Apply(GiveKey);
 	TestTrue(TEXT("Gate open"), Entry.Choose(Story->Entry, TEXT("Unlock"), nullptr, *WorldState));
 	TestFalse(TEXT("Stale response"), Entry.Choose(Story->Entry, TEXT("Unlock"), nullptr, *WorldState));

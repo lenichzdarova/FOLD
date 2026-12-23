@@ -2,6 +2,7 @@
 
 #include "Character/FOLDCharacterInstance.h"
 #include "SaveGame/FOLDSaveGame.h"
+#include "Rules/FOLDRuleScope.h"
 #include "Core/Misc/FOLDParty.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Engine/GameInstance.h"
@@ -43,11 +44,7 @@ bool FFOLDWorldState::IsValid() const
 
 bool FFOLDWorldState::Meets(const FFOLDCondition& Condition, const UFOLDCharacterInstance* Subject) const
 {
-	if (!Facts.HasAllExact(Condition.Required) || Facts.HasAnyExact(Condition.Forbidden)) return false;
-	if (Condition.Perk.IsValid() && (!::IsValid(Subject) || !Subject->Progression.Perks.HasTagExact(Condition.Perk))) return false;
-	if (Condition.Skill.IsValid() && (!::IsValid(Subject) || Condition.Rank <= 0
-		|| Subject->Progression.Skills.FindRef(Condition.Skill) < Condition.Rank)) return false;
-	return !Condition.Faction.IsValid() || Reputation.FindRef(Condition.Faction) >= Condition.MinimumReputation;
+	return FFOLDRuleScope::ForWorld(*this, Subject).Meets(Condition);
 }
 
 bool FFOLDWorldState::Apply(const FFOLDConsequence& Effect)
@@ -93,7 +90,7 @@ bool FFOLDWorldState::Advance(int64 Duration)
 
 bool UFOLDWorldStateSubsystem::Meets(const FFOLDCondition& Condition, const UFOLDCharacterInstance* Subject) const
 {
-	return State.Meets(Condition, Subject);
+	return FFOLDRuleScope::ForWorld(State, Subject, GetGameInstance()).Meets(Condition);
 }
 
 bool UFOLDWorldStateSubsystem::Cancel(FGuid EventID)

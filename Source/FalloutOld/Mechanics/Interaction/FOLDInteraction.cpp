@@ -5,6 +5,8 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Engine/World.h"
+#include "Actions/FOLDActionComponent.h"
+#include "Rules/FOLDRuleScope.h"
 #include "Mechanics/Interaction/Interactable.h"
 #include "Mechanics/Interaction/FOLDInteractionAbilities.h"
 #include "Core/FOLDGameplayTags.h"
@@ -30,12 +32,12 @@ bool FFOLDInteractionOption::Matches(const FFOLDInteractionOption& Other) const
 	return Action == Other.Action && Ability == Other.Ability && Executor == Other.Executor;
 }
 
-bool FFOLDInteractionOption::Allows(const FGameplayTagContainer& Tags) const
+bool FFOLDInteractionOption::Allows(const FGameplayTagContainer& Tags, FFOLDRuleScope& Scope) const
 {
 	return Action.IsValid() && !Label.IsEmpty() && Range > 0.f && FMath::IsFinite(Range)
 		&& Ability && !Ability->HasAnyClassFlags(CLASS_Abstract)
 		&& !Ability->IsChildOf(UFOLDGameplayAbilityInteract::StaticClass())
-		&& Tags.HasAll(RequiredTags) && !Tags.HasAny(BlockedTags);
+		&& Tags.HasAll(RequiredTags) && !Tags.HasAny(BlockedTags) && Scope.Meets(Condition);
 }
 
 void FOLDInteraction::SortAndDeduplicate(TArray<FFOLDInteractionOption>& Options)
@@ -62,7 +64,7 @@ TArray<FFOLDInteractionOption> FOLDInteraction::Gather(const FFOLDInteractionQue
 	TArray<FFOLDInteractionOption> Options;
 	AActor* Target = Query.Hit.GetActor();
 	AActor* Source = Query.Interactor.Get();
-	if (!IsValid(Source) || !IsValid(Target) || Source == Target || !Query.Hit.bBlockingHit) return Options;
+	if (!IsValid(Source) || !IsValid(Target) || Source == Target || Source->GetWorld() != Target->GetWorld() || !Query.Hit.bBlockingHit) return Options;
 	auto* SourceASC = GetASC(Source);
 	if (!SourceASC) return Options;
 
@@ -82,9 +84,12 @@ TArray<FFOLDInteractionOption> FOLDInteraction::Gather(const FFOLDInteractionQue
 	FGameplayTagContainer Tags;
 	SourceASC->GetOwnedGameplayTags(Tags);
 	auto* TargetASC = GetASC(Target);
+	const auto* Actions = Source->FindComponentByClass<UFOLDActionComponent>();
+	auto Scope = FFOLDRuleScope::ForActors(Source, Target);
 	Options.RemoveAll([&](const FFOLDInteractionOption& Option)
 	{
-		if (!Option.Allows(Tags)) return true;
+		if (!Option.Allows(Tags, Scope)) return true;
+		if (Actions && !Actions->MeetsRule(Option.Action, Scope)) return true;
 		const bool bOnTarget = Option.Executor == EFOLDInteractionExecutor::Target;
 		auto* ASC = bOnTarget ? TargetASC : SourceASC;
 		if (!ASC) return true;

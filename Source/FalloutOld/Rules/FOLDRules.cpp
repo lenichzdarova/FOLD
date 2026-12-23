@@ -75,7 +75,40 @@ bool FFOLDValueSource::IsConfigured() const
 TOptional<int64> FFOLDValueSource::Read(const FFOLDRuleContext& Context) const
 {
 	if (!IsConfigured()) return {};
+	// A missing domain must not become zero and pass a Less, Equal or negated check.
+	auto Available = [](bool bPresent, int64 Value) -> TOptional<int64>
+	{
+		if (!bPresent) return {};
+		return Value;
+	};
+	switch (Source)
+	{
+	case EFOLDValue::Reputation: return Available(Context.bHasWorld, Context.Reputation.FindRef(Tag));
+	case EFOLDValue::Fact: return Available(Context.bHasWorld, Context.Facts.HasTagExact(Tag));
+	case EFOLDValue::Hour: return Available(Context.bHasWorld, Context.Minutes / 60 % 24);
+	case EFOLDValue::Companion: return Available(Context.bHasParty, Context.Companions.Contains(Companion));
+	case EFOLDValue::InParty: return Available(Context.bHasParty && Context.NPC.bPresent, Context.bNPCInParty);
+	case EFOLDValue::QuestStarted: return Available(Context.bHasJournal, Context.Quests.Contains(Quest));
+	case EFOLDValue::QuestStage: return Available(Context.bHasJournal, Context.Quests.FindRef(Quest) == Stage);
+	case EFOLDValue::QuestCompleted:
+		return Available(Context.bHasJournal, Context.Quests.Contains(Quest) && Context.Quests.FindRef(Quest).IsNone());
+	case EFOLDValue::Memory: return Available(Context.bHasMemory && Context.NPC.bPresent, Context.Memory.HasTagExact(Tag));
+	case EFOLDValue::Local: return Available(Context.bHasConversation, Context.Local.HasTagExact(Tag));
+	case EFOLDValue::Rewarded: return Available(Context.bHasMemory, Context.Rewards.HasTagExact(Tag));
+	case EFOLDValue::Parameter:
+		if (const int64* Value = Context.Parameters.Find(Tag)) return *Value;
+		return {};
+	case EFOLDValue::Custom:
+	{
+		int64 Value = 0;
+		if (Query->TryRead(Context, Tag, Value)) return Value;
+		return {};
+	}
+	default: break;
+	}
+
 	const auto& Actor = bUseNPC ? Context.NPC : Context.Hero;
+	if (!Actor.bPresent) return {};
 	const auto& Stats = Actor.Attributes;
 	switch (Source)
 	{
@@ -93,28 +126,8 @@ TOptional<int64> FFOLDValueSource::Read(const FFOLDRuleContext& Context) const
 	case EFOLDValue::Trait: return Actor.Traits.HasTagExact(Tag);
 	case EFOLDValue::Item: return Actor.Items.FindRef(Item);
 	case EFOLDValue::Equipped: return Actor.Equipped.Contains(Item);
-	case EFOLDValue::Reputation: return Context.Reputation.FindRef(Tag);
-	case EFOLDValue::Companion: return Context.Companions.Contains(Companion);
-	case EFOLDValue::QuestStarted: return Context.Quests.Contains(Quest);
-	case EFOLDValue::QuestStage: return Context.Quests.FindRef(Quest) == Stage;
-	case EFOLDValue::QuestCompleted: return Context.Quests.Contains(Quest) && Context.Quests.FindRef(Quest).IsNone();
-	case EFOLDValue::Fact: return Context.Facts.HasTagExact(Tag);
-	case EFOLDValue::Memory: return Context.Memory.HasTagExact(Tag);
-	case EFOLDValue::Local: return Context.Local.HasTagExact(Tag);
-	case EFOLDValue::Rewarded: return Context.Rewards.HasTagExact(Tag);
-	case EFOLDValue::Hour: return Context.Minutes / 60 % 24;
-	case EFOLDValue::InParty: return Context.bNPCInParty;
-	case EFOLDValue::Parameter:
-		if (const int64* Value = Context.Parameters.Find(Tag)) return *Value;
-		return {};
-	case EFOLDValue::Custom:
-	{
-		int64 Value = 0;
-		if (Query->TryRead(Context, Tag, Value)) return Value;
-		return {};
+	default: return {};
 	}
-	}
-	return {};
 }
 
 EFOLDVerdict FFOLDPredicate::Test(const FFOLDRuleContext& Context, TArray<FString>* Trace) const

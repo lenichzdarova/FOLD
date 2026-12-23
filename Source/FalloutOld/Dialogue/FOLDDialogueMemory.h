@@ -20,6 +20,7 @@ public:
 
 private:
 	friend struct FFOLDDialogueBridge;
+	friend class FFOLDRuleScope;
 
 	UPROPERTY()
 	TMap<FGuid, FGameplayTagContainer> Encounters;

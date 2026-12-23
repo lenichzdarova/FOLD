@@ -8,6 +8,7 @@
 #include "FOLDActionComponent.generated.h"
 
 class UAbilitySystemComponent;
+class FFOLDRuleScope;
 struct FAbilityEndedData;
 
 UENUM(BlueprintType)
@@ -82,13 +83,13 @@ public:
 
 	FGuid GetActiveID() const { return Active.RequestID.IsValid() ? Active.RequestID : DispatchingID; }
 	void MarkPathFailure(FGameplayAbilitySpecHandle Handle);
+	bool MeetsRule(FGameplayTag Action, FFOLDRuleScope& Scope) const;
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	EFOLDActionResult Prepare(FFOLDActionRequest& Request) const;
-	bool MeetsRule(FGameplayTag Action) const;
 	void ApplyRule(FGameplayTag Action);
 	void HandleModeChanging();
 	void OnAbilityEnded(const FAbilityEndedData& Data);

@@ -12,6 +12,10 @@ PROJECT = Path(__file__).resolve().parents[1] / "FalloutOld.uproject"
 
 EXPECTED_TESTS = {
     "FOLD.Rules.Inputs",
+    "FOLD.Rules.LegacyConditions",
+    "FOLD.Rules.QuestStart",
+    "FOLD.Rules.ItemOperations",
+    "FOLD.Rules.ActionAndTarget",
     "FOLD.Rules.Transaction",
     "FOLD.Dialogue.Session",
     "FOLD.Dialogue.Graph",

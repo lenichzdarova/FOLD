@@ -5,6 +5,7 @@
 #include "Core/FOLDGameplayTags.h"
 #include "Mechanics/Interaction/FOLDInteractionAbilities.h"
 #include "Misc/AutomationTest.h"
+#include "Rules/FOLDRuleScope.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDInteractionOrderTest, "FOLD.Interaction.ChoiceOrder",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -50,18 +51,24 @@ bool FFOLDInteractionRulesTest::RunTest(const FString& Parameters)
 	Option.Ability = UFOLDUseInteraction::StaticClass();
 	Option.RequiredTags.AddTag(FOLDTags::Player);
 	Option.BlockedTags.AddTag(FOLDTags::Interact);
+	FFOLDRuleScope Scope(nullptr);
 	FGameplayTagContainer Tags;
-	TestFalse(TEXT("Requires player"), Option.Allows(Tags));
+	TestFalse(TEXT("Requires player"), Option.Allows(Tags, Scope));
 	Tags.AddTag(FOLDTags::Player);
-	TestTrue(TEXT("Valid option"), Option.Allows(Tags));
+	TestTrue(TEXT("Valid option"), Option.Allows(Tags, Scope));
+	auto& Check = Option.Condition.Rules.Groups.AddDefaulted_GetRef().Checks.AddDefaulted_GetRef();
+	Check.Source = EFOLDValue::Fact;
+	Check.Tag = FOLDTags::Use;
+	TestFalse(TEXT("GAS tags alone cannot bypass a condition"), Option.Allows(Tags, Scope));
+	Option.Condition = {};
 	Tags.AddTag(FOLDTags::Interact);
-	TestFalse(TEXT("Blocked tag wins"), Option.Allows(Tags));
+	TestFalse(TEXT("Blocked tag wins"), Option.Allows(Tags, Scope));
 	Tags.RemoveTag(FOLDTags::Interact);
 	Option.Ability = UFOLDGameplayAbilityInteract::StaticClass();
-	TestFalse(TEXT("No recursive command"), Option.Allows(Tags));
+	TestFalse(TEXT("No recursive command"), Option.Allows(Tags, Scope));
 	Option.Ability = UFOLDUseInteraction::StaticClass();
 	Option.Range = 0.f;
-	TestFalse(TEXT("Range must be positive"), Option.Allows(Tags));
+	TestFalse(TEXT("Range must be positive"), Option.Allows(Tags, Scope));
 	const FFOLDInteractionQuery Missing;
 	TestTrue(TEXT("Missing target"), FOLDInteraction::Gather(Missing).IsEmpty());
 	TestFalse(TEXT("Missing target out of reach"), FOLDInteraction::InReach(Missing, 100.f));

@@ -5,6 +5,7 @@
 #include "Entities/FOLDEntityExtensionComponent.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "Items/FOLDItem.h"
+#include "Rules/FOLDRuleScope.h"
 
 namespace
 {
@@ -74,12 +75,21 @@ AFOLDItemActor* UFOLDEntitySpawnSubsystem::SpawnItem(UFOLDItemInstance* Item, co
 	return nullptr;
 }
 
-bool UFOLDEntitySpawnSubsystem::PickUpItem(AFOLDItemActor* Source, UFOLDCharacterInstance* Recipient)
+bool UFOLDEntitySpawnSubsystem::CanPickUpItem(AFOLDItemActor* Source, UFOLDCharacterInstance* Recipient) const
 {
 	if (!IsValid(Source) || Source->GetWorld() != GetWorld() || Source->IsActorBeingDestroyed()
 		|| Source->IsActorBeginningPlay() || !IsValid(Recipient)) return false;
 	auto* Item = Source->GetItem();
 	if (!Recipient->Inventory->CanAccept(Item) || Item->GetRepresentation() != Source) return false;
+	const auto* Definition = CastChecked<UFOLDItemDefinition>(Item->GetDefinition());
+	auto Scope = FFOLDRuleScope::ForTarget(Recipient, Source);
+	return Definition->Allows(EFOLDItemOperation::PickUp, Scope);
+}
+
+bool UFOLDEntitySpawnSubsystem::PickUpItem(AFOLDItemActor* Source, UFOLDCharacterInstance* Recipient)
+{
+	if (!CanPickUpItem(Source, Recipient)) return false;
+	auto* Item = Source->GetItem();
 
 	TGuardValue<bool> Guard(Item->bTransferring, true);
 	if (!Source->Destroy()) return false;

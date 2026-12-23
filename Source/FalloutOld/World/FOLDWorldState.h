@@ -2,38 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "SaveGame/FOLDSaveParticipant.h"
+#include "Rules/FOLDCondition.h"
 #include "GameplayTagContainer.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "FOLDWorldState.generated.h"
 
 class UFOLDCharacterInstance;
-
-USTRUCT(BlueprintType)
-struct FALLOUTOLD_API FFOLDCondition
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conditions")
-	FGameplayTagContainer Required;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conditions")
-	FGameplayTagContainer Forbidden;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conditions")
-	FGameplayTag Perk;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conditions")
-	FGameplayTag Skill;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conditions", meta=(ClampMin="1"))
-	int32 Rank = 1;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conditions")
-	FGameplayTag Faction;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conditions")
-	int32 MinimumReputation = 0;
-};
 
 USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDConsequence
@@ -154,6 +128,7 @@ public:
 
 private:
 	friend struct FFOLDDialogueBridge;
+	friend class FFOLDRuleScope;
 
 	UPROPERTY()
 	FFOLDWorldState State;

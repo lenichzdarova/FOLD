@@ -47,6 +47,10 @@ public:
 	UPROPERTY()
 	bool bDialogue = false;
 
+	// Direct starts gather Sources here. Dialogue starts use the conversation's prepared parameters.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Story")
+	FFOLDCondition StartCondition;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Story")
 	FName Entry;
 
@@ -67,6 +71,8 @@ struct FALLOUTOLD_API FFOLDStoryInstance
 	UPROPERTY(BlueprintReadOnly, Category="Story")
 	FName Current;
 
+	const FFOLDStoryChoice* Resolve(FName ExpectedNode, FName Choice, const UFOLDCharacterInstance* Speaker,
+		const UFOLDWorldStateSubsystem& State) const;
 	bool Choose(FName ExpectedNode, FName Choice, const UFOLDCharacterInstance* Speaker,
 		UFOLDWorldStateSubsystem& State);
 };
@@ -82,7 +88,13 @@ public:
 	virtual void RestoreSave(const UFOLDSaveGame& Source) override;
 
 	UFUNCTION(BlueprintCallable, Category="Story")
-	bool Start(UFOLDStoryDefinition* Story);
+	bool Start(UFOLDStoryDefinition* Story, UFOLDCharacterInstance* Speaker = nullptr);
+
+	UFUNCTION(BlueprintPure, Category="Story")
+	bool CanStart(UFOLDStoryDefinition* Story, UFOLDCharacterInstance* Speaker = nullptr) const;
+
+	UFUNCTION(BlueprintPure, Category="Story")
+	bool CanChoose(UFOLDStoryDefinition* Story, FName ExpectedNode, FName Choice, UFOLDCharacterInstance* Speaker) const;
 
 	UFUNCTION(BlueprintCallable, Category="Story")
 	bool Choose(UFOLDStoryDefinition* Story, FName ExpectedNode, FName Choice, UFOLDCharacterInstance* Speaker);

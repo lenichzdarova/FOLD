@@ -27,4 +27,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Entity")
 	bool PickUpItem(AFOLDItemActor* Source, UFOLDCharacterInstance* Recipient);
+
+	UFUNCTION(BlueprintPure, Category="Entity")
+	bool CanPickUpItem(AFOLDItemActor* Source, UFOLDCharacterInstance* Recipient) const;
 };

@@ -17,6 +17,7 @@
 #include "AbilitySystemGlobals.h"
 #include "Character/FOLDCharacterExtensionComponent.h"
 #include "Components/GameFrameworkComponentManager.h"
+#include "Rules/FOLDRuleScope.h"
 #include "Core/FOLDLog.h"
 #include "Core/FOLDGameplayTags.h"
 
@@ -44,13 +45,10 @@ void UFOLDActionComponent::HandleChangeInitState(UGameFrameworkComponentManager*
 	}
 }
 
-bool UFOLDActionComponent::MeetsRule(FGameplayTag Action) const
+bool UFOLDActionComponent::MeetsRule(FGameplayTag Action, FFOLDRuleScope& Scope) const
 {
 	const auto* Rule = Rules.Find(Action);
-	if (!Rule) return true;
-	const auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
-	const auto* Subject = Cast<UFOLDCharacterInstance>(IFOLDEntityProvider::Find(GetOwner()));
-	return State && Rule->Effect.IsValid() && State->Meets(Rule->Condition, Subject);
+	return !Rule || (Rule->Effect.IsValid() && Scope.Meets(Rule->Condition));
 }
 
 void UFOLDActionComponent::ApplyRule(FGameplayTag Action)
@@ -74,14 +72,20 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
 	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
 	if (!Modes || Modes->IsApplyingMode() || !Encounter || !Encounter->CanAct(GetOwner())) return EFOLDActionResult::NotReady;
-	if (!Request.ActionTag.IsValid() || ASC->HasMatchingGameplayTag(FOLDTags::Dead) || !MeetsRule(Request.ActionTag))
+	if (!Request.ActionTag.IsValid() || ASC->HasMatchingGameplayTag(FOLDTags::Dead))
 		return EFOLDActionResult::RequirementsNotMet;
 
 	auto* Target = Request.Hit.GetActor();
-	if (Request.ActionTag == FOLDTags::Attack.GetTag())
-		return Encounter->EvaluateAttack(Cast<AFOLDCharacter>(GetOwner()), Cast<AFOLDCharacter>(Target));
-
 	const bool bMove = Request.ActionTag == FOLDTags::MoveToLocation.GetTag();
+	const bool bAttack = Request.ActionTag == FOLDTags::Attack.GetTag();
+	// Interaction options and action rules share a snapshot inside Gather.
+	if (bMove || bAttack)
+	{
+		auto Scope = FFOLDRuleScope::ForActors(GetOwner(), bAttack ? Target : nullptr);
+		if (!MeetsRule(Request.ActionTag, Scope)) return EFOLDActionResult::RequirementsNotMet;
+	}
+	if (bAttack) return Encounter->EvaluateAttack(Cast<AFOLDCharacter>(GetOwner()), Cast<AFOLDCharacter>(Target));
+
 	bool bNeedsPath = bMove;
 	if (bMove)
 	{
@@ -209,9 +213,12 @@ void UFOLDActionComponent::Complete(EFOLDActionResult Result)
 	Active = {};
 	ActiveHandle = FGameplayAbilitySpecHandle();
 	bPathFailed = false;
-	if (Result == EFOLDActionResult::Success && !MeetsRule(Finished.ActionTag))
-		Result = EFOLDActionResult::RequirementsNotMet;
-	if (Result == EFOLDActionResult::Success && Finished.ActionTag != FOLDTags::MoveToLocation.GetTag())
+	if (Result == EFOLDActionResult::Success && Finished.ActionTag == FOLDTags::MoveToLocation.GetTag())
+	{
+		auto Scope = FFOLDRuleScope::ForActors(GetOwner(), nullptr);
+		if (!MeetsRule(Finished.ActionTag, Scope)) Result = EFOLDActionResult::RequirementsNotMet;
+	}
+	else if (Result == EFOLDActionResult::Success)
 	{
 		FFOLDInteractionQuery Query;
 		Query.Interactor = GetOwner();

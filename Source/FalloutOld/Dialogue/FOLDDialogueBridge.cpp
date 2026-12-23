@@ -6,27 +6,10 @@
 #include "Dialogue/FOLDDialogueMemory.h"
 #include "Dialogue/FOLDDialogueDefinition.h"
 #include "Engine/GameInstance.h"
-#include "GameplayAbilities/Attributes/FOLDHealthSet.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
-#include "AbilitySystemComponent.h"
+#include "Rules/FOLDRuleScope.h"
 #include "Story/FOLDJournal.h"
-
-namespace
-{
-	void ReadActor(AFOLDCharacter& Actor, const UFOLDCharacterInstance& Instance, FFOLDRuleActor& Out)
-	{
-		Out.Attributes = Instance.Progression.Attributes;
-		Out.Level = Instance.Progression.Level();
-		Out.Perks = Instance.Progression.Perks;
-		Out.Skills = Instance.Progression.Skills;
-		Out.Health = FMath::FloorToInt(Actor.GetAbilitySystemComponent()->GetNumericAttribute(
-			UFOLDHealthSet::GetCurrentHealthAttribute()));
-		if (const auto* Definition = Cast<UFOLDCharacterDefinition>(Instance.GetDefinition()))
-			Out.Traits = Definition->Traits;
-		Instance.Inventory->ReadItems(Out);
-	}
-}
 
 bool FFOLDDialogueBridge::Read(AFOLDCharacter* Player, AFOLDCharacter* Target, FFOLDRuleContext& Out)
 {
@@ -49,30 +32,10 @@ bool FFOLDDialogueBridge::Read(AFOLDCharacter* Player, AFOLDCharacter* Target, F
 		Definition->FindFragment(UFOLDDialogueFragment::StaticClass())) : nullptr;
 	if (!Fragment) return false;
 
-	Out = {};
-	if (!Out.Collect(Fragment->Sources, Player, Target)) return false;
-
-	ReadActor(*Player, *Hero, Out.Hero);
-	ReadActor(*Target, *NPC, Out.NPC);
-	Out.Experience = Hero->Progression.Experience;
-	Out.bNPCInParty = Party->ContainsMember(NPC->GetInstanceID());
-	Out.Facts = Simulation->State.Facts;
-	Out.Minutes = Simulation->State.Minutes;
-	Out.Reputation = Simulation->State.Reputation;
-	Out.Memory = Memory->Recall(NPC->GetInstanceID());
-	Out.Rewards = Memory->Rewards;
-	for (FGuid ID : Party->GetMembers())
-	{
-		auto* Member = Registry->FindCharacter(ID);
-		if (!Member || Member == Hero) continue;
-		if (auto* Type = Cast<UFOLDCharacterDefinition>(Member->GetDefinition())) Out.Companions.Add(Type);
-	}
-	for (const auto& Pair : Journal->Entries)
-	{
-		if (Pair.Value.Definition && !Pair.Value.Definition->bDialogue)
-			Out.Quests.Add(Pair.Value.Definition, Pair.Value.Current);
-	}
-	return true;
+	auto Scope = FFOLDRuleScope::ForActors(Player, Target);
+	Out = Scope.Snapshot();
+	Out.bHasConversation = true;
+	return Out.Hero.bPresent && Out.NPC.bPresent && Out.Collect(Fragment->Sources, Player, Target);
 }
 
 bool FFOLDDialogueBridge::Commit(const FFOLDRuleContext& Before, const FFOLDRulePlan& Plan)
