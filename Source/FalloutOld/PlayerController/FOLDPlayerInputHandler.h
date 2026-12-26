@@ -23,6 +23,7 @@ private:
 	UPROPERTY()
 	UInputAction* CameraRotate;
 
+	bool IsGameplayBlocked() const;
 	void OnToggleCombat();
 	void OnCursorAction(const FInputActionValue& InputValue);
 	void OnCursorContext(const FInputActionValue& InputValue);

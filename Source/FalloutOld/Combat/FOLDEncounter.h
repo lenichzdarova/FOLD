@@ -9,6 +9,11 @@
 class AFOLDCharacter;
 class UFOLDTactics;
 
+enum class EFOLDEncounterStart : uint8
+{
+	Started, Busy, InvalidAllies, InvalidOpponents, NoPlacement, Rejected, Interrupted
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFOLDTurnChanged, AFOLDCharacter*, ActiveCharacter);
 
 UCLASS(Config=Game)
@@ -19,6 +24,14 @@ class FALLOUTOLD_API UFOLDEncounter : public UWorldSubsystem
 public:
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	bool Start(const TArray<AFOLDCharacter*>& Allies, const TArray<AFOLDCharacter*>& Opponents);
+
+	// Run the caller's final prerequisite once, after validating both teams and
+	// before publishing the new mode. A refusal leaves the current mode untouched.
+	EFOLDEncounterStart TryStart(const TArray<AFOLDCharacter*>& Allies, const TArray<AFOLDCharacter*>& Opponents,
+		TFunctionRef<bool()> Prepare);
+
+	UFUNCTION(BlueprintPure, Category="Combat")
+	bool HasEncounter() const { return !Order.IsEmpty(); }
 
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	bool EndTurn(AFOLDCharacter* Character);

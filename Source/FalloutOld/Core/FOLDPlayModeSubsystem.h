@@ -5,6 +5,9 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "FOLDPlayModeSubsystem.generated.h"
 
+class APawn;
+struct FFOLDCombatPlacement;
+
 UENUM(BlueprintType)
 enum class EFOLDPlayMode : uint8
 {
@@ -37,6 +40,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="FOLD|Play Mode")
 	bool ToggleCombatMode();
 
+	// An encounter supplies all participants, including when already in manual grid mode.
+	bool EnterCombat(const FFOLDCombatPlacement& Placement);
+
 	// Published once existing commands have stopped and character tags are up to date.
 	UPROPERTY(BlueprintAssignable, Category="FOLD|Play Mode")
 	FFOLDPlayModeChanged OnModeChanged;
@@ -47,9 +53,13 @@ public:
 	DECLARE_EVENT_OneParam(UFOLDPlayModeSubsystem, FApplyModeTag, FGameplayTag);
 	FApplyModeTag& ApplyModeTag() { return ApplyTag; }
 
+	bool IsChangingMode() const { return Phase != EPhase::Idle; }
 	bool IsApplyingMode() const { return Phase == EPhase::Applying; }
 
 private:
+	bool ChangeMode(EFOLDPlayMode NewMode, const FFOLDCombatPlacement* Placement,
+		TWeakObjectPtr<APawn> ManualHero = nullptr);
+
 	enum class EPhase : uint8 { Idle, Applying, Notifying };
 	EPhase Phase = EPhase::Idle;
 	EFOLDPlayMode Mode = EFOLDPlayMode::Exploration;

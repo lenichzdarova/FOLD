@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
 #include "EnhancedInputComponent.h"
+#include "UI/FOLDPrimaryGameLayout.h"
 #include "GameFramework/PlayerController.h"
 #include "Core/Misc/PlayerView.h"
 
@@ -31,8 +32,14 @@ void UFOLDPlayerInputHandler::BindInputEvents()
 	if (CameraRotate) InputComponent->BindAction(CameraRotate, ETriggerEvent::Triggered, this, &UFOLDPlayerInputHandler::OnCameraRotate);
 }
 
+bool UFOLDPlayerInputHandler::IsGameplayBlocked() const
+{
+	return UFOLDPrimaryGameLayout::BlocksGameplay(Cast<APlayerController>(GetOwner()));
+}
+
 void UFOLDPlayerInputHandler::OnToggleCombat()
 {
+	if (IsGameplayBlocked()) return;
 	auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
 	if (Encounter && Encounter->GetActive())
 	{
@@ -40,26 +47,35 @@ void UFOLDPlayerInputHandler::OnToggleCombat()
 		if (Selection && Selection->GetSelected() == Encounter->GetActive()) Encounter->EndTurn(Encounter->GetActive());
 		return;
 	}
-	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()) Modes->ToggleCombatMode();
+	auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	if (Modes && !Modes->ToggleCombatMode() && !Modes->IsChangingMode() && !Modes->IsInCombat())
+	{
+		if (auto* Presenter = GetOwner()->FindComponentByClass<UFOLDInteractionPresenter>())
+			Presenter->ShowNotice(NSLOCTEXT("FOLD", "CombatNoPlacement", "Нет свободного места для начала боя."));
+	}
 }
 
 void UFOLDPlayerInputHandler::OnCursorAction(const FInputActionValue& InputValue)
 {
+	if (IsGameplayBlocked()) return;
 	if (auto* Cursor = GetOwner()->FindComponentByClass<UFOLDInteractionPresenter>()) Cursor->PrimaryAction();
 }
 
 void UFOLDPlayerInputHandler::OnCursorContext(const FInputActionValue& InputValue)
 {
+	if (IsGameplayBlocked()) return;
 	if (auto* Cursor = GetOwner()->FindComponentByClass<UFOLDInteractionPresenter>()) Cursor->OpenMenu();
 }
 
 void UFOLDPlayerInputHandler::OnCancel(const FInputActionValue& InputValue)
 {
+	if (IsGameplayBlocked()) return;
 	if (auto* Cursor = GetOwner()->FindComponentByClass<UFOLDInteractionPresenter>()) Cursor->Cancel();
 }
 
 void UFOLDPlayerInputHandler::OnCameraMove(const FInputActionValue& InputValue)
 {
+	if (IsGameplayBlocked()) return;
 	if (InputValue.GetValueType() == EInputActionValueType::Axis2D)
 	{
 		FVector2D Value = InputValue.Get<FVector2D>();
@@ -74,6 +90,7 @@ void UFOLDPlayerInputHandler::OnCameraMove(const FInputActionValue& InputValue)
 
 void UFOLDPlayerInputHandler::OnCameraRotate(const FInputActionValue& InputValue)
 {
+	if (IsGameplayBlocked()) return;
 	if (InputValue.GetValueType() == EInputActionValueType::Axis1D)
 	{
 		float Value = InputValue.Get<float>();

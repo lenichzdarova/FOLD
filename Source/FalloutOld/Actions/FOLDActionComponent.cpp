@@ -18,6 +18,7 @@
 #include "Character/FOLDCharacterExtensionComponent.h"
 #include "Components/GameFrameworkComponentManager.h"
 #include "Rules/FOLDRuleScope.h"
+#include "World/FOLDWorldState.h"
 #include "Core/FOLDLog.h"
 #include "Core/FOLDGameplayTags.h"
 
@@ -55,7 +56,8 @@ void UFOLDActionComponent::ApplyRule(FGameplayTag Action)
 {
 	if (const auto* Rule = Rules.Find(Action))
 	{
-		auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+		auto* Instance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+		auto* State = Instance ? Instance->GetSubsystem<UFOLDWorldStateSubsystem>() : nullptr;
 		if (State) State->Apply(Rule->Effect);
 	}
 }
@@ -127,7 +129,7 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 		FFOLDMovePlan Plan;
 		if (!Controller || !Nav || !Nav->PrepareMove(*Controller, Move, bMove ? 0.f : Request.Choice.Range, Plan))
 			return EFOLDActionResult::PathNotFound;
-		if (Plan.ActionPoints > FFOLDCostPlan::AvailableActionPoints(*ASC)) return EFOLDActionResult::NotEnoughActionPoints;
+		if (!FFOLDCostPlan(Plan.ActionPoints).CanAfford(*ASC)) return EFOLDActionResult::NotEnoughActionPoints;
 	}
 	return EFOLDActionResult::Success;
 }
@@ -204,7 +206,68 @@ void UFOLDActionComponent::OnAbilityEnded(const FAbilityEndedData& Data)
 {
 	if (!ActiveHandle.IsValid() || Data.AbilitySpecHandle != ActiveHandle) return;
 	if (bPathFailed) Complete(EFOLDActionResult::PathNotFound);
-	else Complete(Data.bWasCancelled ? EFOLDActionResult::Cancelled : EFOLDActionResult::Success);
+	else if (Data.bWasCancelled) Complete(EFOLDActionResult::Cancelled);
+	else if (Active.ActionTag == FOLDTags::MoveToLocation || !InteractionExecutor.IsExplicitlyNull())
+		Complete(EFOLDActionResult::Success);
+	else StartInteraction();
+}
+
+void UFOLDActionComponent::StartInteraction()
+{
+	const uint64 Serial = SubmissionSerial;
+	const auto Selection = Active.Choice;
+	FFOLDInteractionQuery Query;
+	Query.Interactor = GetOwner();
+	Query.Hit = Active.Hit;
+	if (!IsValid(Query.Hit.GetActor()))
+	{
+		Complete(EFOLDActionResult::InvalidTarget);
+		return;
+	}
+
+	FFOLDInteractionOption Current;
+	const bool bResolved = FOLDInteraction::Resolve(Query, Selection, Current);
+	if (Serial != SubmissionSerial || !ActiveHandle.IsValid()) return;
+	if (!bResolved)
+	{
+		Complete(EFOLDActionResult::RequirementsNotMet);
+		return;
+	}
+	if (!FOLDInteraction::InReach(Query, Current.Range))
+	{
+		Complete(EFOLDActionResult::OutOfRange);
+		return;
+	}
+
+	// Activation can synchronously complete, cancel, or start a different command.
+	const bool bStarted = FOLDInteraction::ActivateResolved(Query, Current,
+		[this](UAbilitySystemComponent& Executor, FGameplayAbilitySpecHandle Handle)
+		{
+			TrackInteraction(Executor, Handle);
+		});
+	if (!bStarted && Serial == SubmissionSerial && ActiveHandle.IsValid()) Complete(EFOLDActionResult::Failed);
+}
+
+void UFOLDActionComponent::TrackInteraction(UAbilitySystemComponent& Executor, FGameplayAbilitySpecHandle Handle)
+{
+	ActiveHandle = Handle;
+	InteractionExecutor = &Executor;
+	if (&Executor == AbilitySystem.Get()) return;
+
+	ExecutorListener = Executor.OnAbilityEnded.AddUObject(this, &ThisClass::OnAbilityEnded);
+	ExecutorActor = Executor.GetOwner();
+	if (ExecutorActor.IsValid())
+	{
+		ExecutorActor->OnEndPlay.AddUniqueDynamic(this, &ThisClass::OnExecutorEndPlay);
+	}
+}
+
+void UFOLDActionComponent::OnExecutorEndPlay(AActor* Actor, EEndPlayReason::Type Reason)
+{
+	if (ActiveHandle.IsValid() && ExecutorActor.HasSameIndexAndSerialNumber(TWeakObjectPtr<AActor>(Actor)))
+	{
+		Complete(EFOLDActionResult::InvalidTarget);
+	}
 }
 
 void UFOLDActionComponent::Complete(EFOLDActionResult Result)
@@ -213,22 +276,19 @@ void UFOLDActionComponent::Complete(EFOLDActionResult Result)
 	Active = {};
 	ActiveHandle = FGameplayAbilitySpecHandle();
 	bPathFailed = false;
+	if (ExecutorListener.IsValid() && InteractionExecutor.IsValid())
+	{
+		InteractionExecutor->OnAbilityEnded.Remove(ExecutorListener);
+	}
+	if (ExecutorActor.IsValid()) ExecutorActor->OnEndPlay.RemoveDynamic(this, &ThisClass::OnExecutorEndPlay);
+	ExecutorListener.Reset();
+	ExecutorActor.Reset();
+	InteractionExecutor.Reset();
+
 	if (Result == EFOLDActionResult::Success && Finished.ActionTag == FOLDTags::MoveToLocation.GetTag())
 	{
 		auto Scope = FFOLDRuleScope::ForActors(GetOwner(), nullptr);
 		if (!MeetsRule(Finished.ActionTag, Scope)) Result = EFOLDActionResult::RequirementsNotMet;
-	}
-	else if (Result == EFOLDActionResult::Success)
-	{
-		FFOLDInteractionQuery Query;
-		Query.Interactor = GetOwner();
-		Query.Hit = Finished.Hit;
-		TGuardValue<FGuid> Scope(DispatchingID, Finished.RequestID);
-		FFOLDInteractionOption Current;
-		if (!IsValid(Query.Hit.GetActor())) Result = EFOLDActionResult::InvalidTarget;
-		else if (!FOLDInteraction::Resolve(Query, Finished.Choice, Current)) Result = EFOLDActionResult::RequirementsNotMet;
-		else if (!FOLDInteraction::InReach(Query, Current.Range)) Result = EFOLDActionResult::OutOfRange;
-		else if (!FOLDInteraction::Execute(Query, Current)) Result = EFOLDActionResult::Failed;
 	}
 	if (Result == EFOLDActionResult::Success && IsValid(this)) ApplyRule(Finished.ActionTag);
 	UE_LOG(LogFOLDAction, Verbose, TEXT("%s %s result %d"), *Finished.RequestID.ToString(),
@@ -256,7 +316,8 @@ void UFOLDActionComponent::CancelActive()
 	if (!ActiveHandle.IsValid()) return;
 	const auto Handle = ActiveHandle;
 	const uint64 Serial = SubmissionSerial;
-	if (auto* ASC = AbilitySystem.Get()) ASC->CancelAbilityHandle(Handle);
+	auto* Executor = InteractionExecutor.IsExplicitlyNull() ? AbilitySystem.Get() : InteractionExecutor.Get();
+	if (Executor) Executor->CancelAbilityHandle(Handle);
 	if (Serial == SubmissionSerial && ActiveHandle.IsValid()) Complete(EFOLDActionResult::Cancelled);
 }
 

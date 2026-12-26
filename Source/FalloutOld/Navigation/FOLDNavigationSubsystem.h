@@ -12,6 +12,22 @@ class APawn;
 class UNavigationQueryFilter;
 struct FAIMoveRequest;
 
+// Transient, synchronous plan. No commands, transforms or AP change during planning.
+struct FALLOUTOLD_API FFOLDCombatPlacement
+{
+	bool IsEmpty() const { return Entries.IsEmpty(); }
+
+private:
+	friend class UFOLDNavigationSubsystem;
+	struct FEntry
+	{
+		TWeakObjectPtr<APawn> Agent;
+		FVector Start;
+		FOLDGrid::FPlacementClaim Claim;
+	};
+	TArray<FEntry> Entries;
+};
+
 // Optional on FOLDCharacterDefinition. Cell size belongs to the world, not to an agent.
 UCLASS(meta=(DisplayName="Navigation"))
 class FALLOUTOLD_API UFOLDNavigationFragment : public UFOLDEntityFragment
@@ -42,6 +58,28 @@ struct FALLOUTOLD_API FFOLDMovePlan
 
 	UPROPERTY(BlueprintReadOnly, Category="Navigation")
 	int32 ActionPoints = 0;
+
+	// Freeze the price of this route. Aligning with the current cell is free.
+	void SetStepCosts(int32 PointsPerStep, bool bStartsInCurrentCell)
+	{
+		StepCost = PointsPerStep;
+		FirstPaidStep = bStartsInCurrentCell ? 1 : 0;
+		ActionPoints = RemainingCost(0);
+	}
+
+	int32 RemainingCost(int32 CompletedSteps) const
+	{
+		return FMath::Max(0, Steps.Num() - FMath::Max(FirstPaidStep, CompletedSteps)) * StepCost;
+	}
+
+	int32 CostForStep(int32 Index) const
+	{
+		return Steps.IsValidIndex(Index) && Index >= FirstPaidStep ? StepCost : 0;
+	}
+
+private:
+	int32 StepCost = 0;
+	int32 FirstPaidStep = 0;
 };
 
 UCLASS(Config=Game, BlueprintType)
@@ -67,6 +105,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Navigation")
 	bool FindCombatPath(APawn* Agent, FVector Destination, TArray<FVector>& OutPoints) const;
 
+	bool PlanCombatEntry(const TArray<APawn*>& Agents, FFOLDCombatPlacement& Out) const;
+
+	bool ApplyCombatEntry(const FFOLDCombatPlacement& Plan) const;
+
 	bool PrepareMove(AAIController& Controller, FAIMoveRequest& Request, float InteractionRange,
 		FFOLDMovePlan& OutPlan) const;
 	FOLDGrid::EPathStatus AdvanceCombatPath(AAIController& Controller, const FAIMoveRequest& Request,
@@ -91,4 +133,7 @@ private:
 
 	UPROPERTY(Config)
 	int32 MaxExpandedCells = 512;
+
+	UPROPERTY(Config)
+	int32 CombatPlacementRings = 2;
 };

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "Dialogue/FOLDDialogueHistory.h"
 #include "SaveGame/FOLDSaveParticipant.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "FOLDDialogueMemory.generated.h"
@@ -17,6 +18,7 @@ public:
 	virtual void RestoreSave(const UFOLDSaveGame& Source) override;
 
 	FGameplayTagContainer Recall(FGuid NPC) const { return Encounters.FindRef(NPC); }
+	TSet<FGuid> RecallReplies(FGuid NPC, const FPrimaryAssetId& Dialogue) const;
 
 private:
 	friend struct FFOLDDialogueBridge;
@@ -27,4 +29,7 @@ private:
 
 	UPROPERTY()
 	FGameplayTagContainer Rewards;
+
+	UPROPERTY()
+	TMap<FGuid, FFOLDDialogueHistory> History;
 };

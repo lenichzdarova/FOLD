@@ -5,6 +5,7 @@
 #include "Core/FOLDLog.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Core/WorldPresetSubsystem.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -15,12 +16,32 @@
 #include "Travel/FOLDWorldMap.h"
 #include "World/FOLDWorldState.h"
 
+bool FFOLDPendingTravel::Begin(FName Destination, FGameplayTag Spawn, int32 Duration)
+{
+	if (IsPending() || Destination.IsNone() || Duration < 0) return false;
+	Package = Destination;
+	SpawnTag = Spawn;
+	Minutes = Duration;
+	return true;
+}
+
+bool FFOLDPendingTravel::Commit(FName ArrivedAt, UFOLDWorldStateSubsystem* Simulation, FGameplayTag& OutSpawn)
+{
+	OutSpawn = FGameplayTag();
+	const FFOLDPendingTravel Request = *this;
+	Cancel();
+	if (!Request.IsPending() || Request.Package != ArrivedAt) return true;
+	if (Request.Minutes > 0 && (!Simulation || !Simulation->Advance(Request.Minutes))) return false;
+	OutSpawn = Request.SpawnTag;
+	return true;
+}
+
 bool ULevelTransitionSubsystem::Travel(UFOLDWorldMap* Map, FName Route)
 {
 	const auto* Path = IsValid(Map) ? Map->Routes.Find(Route) : nullptr;
 	auto* World = GetWorld();
 	const auto* State = GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
-	if (!World || !Path || !State || Path->Minutes <= 0 || State->GetMinutes() > MAX_int64 - Path->Minutes)
+	if (HasPendingTravel() || !World || !Path || !State || Path->Minutes <= 0 || State->GetMinutes() > MAX_int64 - Path->Minutes)
 		return false;
 	TSoftObjectPtr<UWorld> Destination;
 	FGameplayTag Arrival;
@@ -33,40 +54,51 @@ bool ULevelTransitionSubsystem::RequestTransitionToGameLevel(TSoftObjectPtr<UWor
 	const FGameplayTag& InPlayerSpawnTag, bool bAbsolute, FString Options, int32 Duration)
 {
 	UWorld* World = GetWorld();
-	if (!World || UFOLDDialogueSubsystem::IsTalking(World) || TargetLevelAsset.IsNull() || Duration < 0
+	if (!World || !GEngine || HasPendingTravel() || UFOLDDialogueSubsystem::IsTalking(World) || TargetLevelAsset.IsNull() || Duration < 0
 		|| !FPackageName::DoesPackageExist(TargetLevelAsset.ToSoftObjectPath().GetLongPackageName())) return false;
 	const auto* Saves = GetGameInstance()->GetSubsystem<UPersistentDataSubsystem>();
 	const auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>();
-	if ((Saves && Saves->HasPendingLoad()) || (Modes && Modes->IsInCombat())) return false;
+	if ((Saves && Saves->IsBusy()) || (Modes && (Modes->IsInCombat() || Modes->IsApplyingMode()))) return false;
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(World);
 	if (Manager && !Manager->IsReady()) return false;
+	// Snapshot hooks can trigger another travel or save. Reserve the request first.
+	const FName Destination(*UWorld::RemovePIEPrefix(TargetLevelAsset.ToSoftObjectPath().GetLongPackageName(), nullptr));
+	if (!Pending.Begin(Destination, InPlayerSpawnTag, Duration)) return false;
 	if (!Manager || Manager->GetExperience()->bUseCampaign)
 	{
 		auto* Presets = GetGameInstance()->GetSubsystem<UWorldPresetSubsystem>();
 		if (!Presets || !Presets->MakePresetFromWorld(World))
 		{
+			CancelPending();
 			UE_LOG(LogFOLDWorld, Error, TEXT("Cannot leave %s because the snapshot failed"), *World->GetName());
 			return false;
 		}
 	}
-	DestinationPackage = FName(*UWorld::RemovePIEPrefix(TargetLevelAsset.ToSoftObjectPath().GetLongPackageName(), nullptr));
-	PlayerSpawnTag = InPlayerSpawnTag;
-	PendingMinutes = Duration;
+	GEngine->OnTravelFailure().AddUObject(this, &ThisClass::TravelFailed);
 	UGameplayStatics::OpenLevelBySoftObjectPtr(World, TargetLevelAsset, bAbsolute, Options);
-	return true;
+	return HasPendingTravel();
 }
 
-FGameplayTag ULevelTransitionSubsystem::ConsumeSpawnTag(const UWorld& World)
+bool ULevelTransitionSubsystem::CommitArrival(const UWorld& World, FGameplayTag& OutSpawn)
 {
-	const auto* Saves = GetGameInstance()->GetSubsystem<UPersistentDataSubsystem>();
-	const bool bArrived = DestinationPackage == UFOLDStatics::GetMapPackage(World) && !(Saves && Saves->HasPendingLoad());
-	const FGameplayTag Result = bArrived ? PlayerSpawnTag : FGameplayTag();
-	if (bArrived && PendingMinutes > 0)
-	{
-		if (auto* State = GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>()) State->Advance(PendingMinutes);
-	}
-	PendingMinutes = 0;
-	DestinationPackage = NAME_None;
-	PlayerSpawnTag = FGameplayTag();
-	return Result;
+	if (GEngine) GEngine->OnTravelFailure().RemoveAll(this);
+	return Pending.Commit(UFOLDStatics::GetMapPackage(World),
+		GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>(), OutSpawn);
+}
+
+void ULevelTransitionSubsystem::CancelPending()
+{
+	if (GEngine) GEngine->OnTravelFailure().RemoveAll(this);
+	Pending.Cancel();
+}
+
+void ULevelTransitionSubsystem::TravelFailed(UWorld* World, ETravelFailure::Type Failure, const FString& Reason)
+{
+	if (!World || World->GetGameInstance() == GetGameInstance()) CancelPending();
+}
+
+void ULevelTransitionSubsystem::Deinitialize()
+{
+	CancelPending();
+	Super::Deinitialize();
 }

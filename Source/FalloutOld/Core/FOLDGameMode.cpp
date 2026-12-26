@@ -11,40 +11,67 @@
 #include "Core/WorldPresetSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "LoadingScreenManager.h"
 #include "Travel/LevelTransitionSubsystem.h"
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "Travel/PlayerSpawnZone.h"
+#include "UI/FOLDHUD.h"
 
 AFOLDGameMode::AFOLDGameMode()
 {
 	bUseSeamlessTravel = true;
 	GameStateClass = AFOLDGameState::StaticClass();
+	HUDClass = AFOLDHUD::StaticClass();
 }
 
 void AFOLDGameMode::InitGameState()
 {
+	// The prototype GameMode Blueprint still points at BP_HUD, which creates a second viewport UI.
+	if (!HUDClass || !HUDClass->IsChildOf(AFOLDHUD::StaticClass()))
+	{
+		HUDClass = AFOLDHUD::StaticClass();
+	}
 	Super::InitGameState();
 	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	const auto* Assets = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());
-	if (!Manager || !Assets)
-	{
-		UE_LOG(LogFOLDWorld, Error, TEXT("FOLD requires AFOLDGameState and UFOLDAssetManager"));
-		return;
-	}
-	// InitGameState is also called on level reset. Never restore an active world twice.
-	if (Manager->GetState() != EFOLDExperienceState::Unloaded) return;
-	const FName MapPackage = UFOLDStatics::GetMapPackage(*GetWorld());
-	if (!Manager->Prepare(*Assets, MapPackage, OptionsString,
-		[this](const UFOLDExperienceDefinition& Definition, FString& Error)
+	if (!Manager || !Assets) return RejectStartup(TEXT("FOLD requires AFOLDGameState and UFOLDAssetManager"));
+	Manager->StartLoading(Assets->GetGameDataAsset(), UFOLDStatics::GetMapPackage(*GetWorld()), OptionsString,
+		FSimpleDelegate::CreateUObject(this, &ThisClass::OnExperienceLoaded),
+		FSimpleDelegate::CreateUObject(this, &ThisClass::CancelPendingRequests));
+}
+
+void AFOLDGameMode::OnExperienceLoaded()
+{
+	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	if (!Manager || Manager->GetState() == EFOLDExperienceState::Stopped) return;
+	if (!Manager->PrepareWorld([this](const UFOLDExperienceDefinition& Definition, FString& Error)
 		{
 			return ConfigureWorld(Definition, Error);
 		}))
 	{
-		auto* Instance = GetGameInstance();
-		auto* Saves = Instance ? Instance->GetSubsystem<UPersistentDataSubsystem>() : nullptr;
-		if (Saves && Saves->HasPendingLoad()) Saves->ClearPending();
-		UE_LOG(LogFOLDWorld, Error, TEXT("Cannot prepare %s: %s"), *MapPackage.ToString(), *Manager->GetFailureReason());
+		if (Manager->GetState() == EFOLDExperienceState::Failed) RejectStartup(Manager->GetFailureReason());
+		return;
 	}
+	TryStartPlay();
+}
+
+void AFOLDGameMode::RejectStartup(const FString& Reason)
+{
+	StartupFailure = Reason;
+	UE_LOG(LogFOLDWorld, Error, TEXT("Cannot prepare %s: %s"), *GetNameSafe(GetWorld()), *Reason);
+	CancelPendingRequests();
+	if (auto* Instance = GetGameInstance())
+	{
+		if (auto* Screen = Instance->GetSubsystem<ULoadingScreenManager>()) Screen->AllowRecoveryInput(GetWorld());
+	}
+}
+
+void AFOLDGameMode::CancelPendingRequests()
+{
+	auto* Instance = GetGameInstance();
+	if (!Instance || Instance->GetWorld() != GetWorld()) return;
+	if (auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>()) Travel->CancelPending();
+	if (auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>()) Saves->ClearPending();
 }
 
 bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, FString& OutError)
@@ -57,25 +84,19 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 		OutError = TEXT("Missing game instance or play mode subsystem");
 		return false;
 	}
-	if (Modes->GetMode() != Experience.InitialMode && !Modes->SetMode(Experience.InitialMode))
-	{
-		OutError = TEXT("Cannot set the initial play mode");
-		return false;
-	}
 
 	auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>();
-	const FGameplayTag SpawnTag = Travel ? Travel->ConsumeSpawnTag(*World) : FGameplayTag();
 	auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>();
 	if (Saves && Saves->HasPendingLoad())
 	{
-		if (!Saves->CommitLoad(*World, OptionsString))
-		{
-			OutError = TEXT("Could not install the requested campaign");
-			return false;
-		}
+		if (Travel) Travel->CancelPending();
+		return Saves->CommitLoad(*World, OptionsString, OutError);
+	}
+	if (!Experience.bUseCampaign)
+	{
+		if (Travel) Travel->CancelPending();
 		return true;
 	}
-	if (!Experience.bUseCampaign) return true;
 
 	auto* Campaign = Instance->GetSubsystem<UFOLDCampaignSubsystem>();
 	auto* Presets = Instance->GetSubsystem<UWorldPresetSubsystem>();
@@ -85,9 +106,12 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 		return false;
 	}
 	Campaign->EnsureStarted();
-	if (!Presets->InitializeWorld(World))
+	if (!Presets->InitializeWorld(*World, OutError)) return false;
+	// Only a successfully restored campaign can consume elapsed time and scheduled events.
+	FGameplayTag SpawnTag;
+	if (Travel && !Travel->CommitArrival(*World, SpawnTag))
 	{
-		OutError = TEXT("Could not restore the world snapshot");
+		OutError = TEXT("Cannot advance campaign time for the requested journey");
 		return false;
 	}
 	if (SpawnTag.IsValid())
@@ -103,15 +127,30 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 
 void AFOLDGameMode::StartPlay()
 {
-	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
-	if (bStartingPlay || !Manager || Manager->GetState() != EFOLDExperienceState::Prepared) return;
+	bStartRequested = true;
+	TryStartPlay();
+}
 
-	TGuardValue<bool> Guard(bStartingPlay, true);
+void AFOLDGameMode::TryStartPlay()
+{
+	// Unreal and the loader can arrive in either order. Never let a callback enter StartPlay twice.
+	if (!bStartRequested || bStarted || !StartupFailure.IsEmpty()) return;
+	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	if (!Manager || Manager->GetState() != EFOLDExperienceState::Prepared) return;
+	bStarted = true;
 	Super::StartPlay();
 	// BeginPlay can initiate travel. Only announce the same, still active world.
 	if (IsValid(Manager) && GetWorld() && GetWorld()->HasBegunPlay()
 		&& Manager == UFOLDExperienceManagerComponent::Find(GetWorld()))
 	{
-		Manager->CompleteStartup();
+		// Controllers and restored positions are available only after BeginPlay.
+		auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+		const auto* Experience = Manager->GetExperience();
+		if (Experience && Experience->InitialMode == EFOLDPlayMode::Combat && Modes
+			&& !Modes->IsInCombat() && !Modes->SetMode(EFOLDPlayMode::Combat))
+		{
+			UE_LOG(LogFOLDWorld, Warning, TEXT("Cannot place player on combat grid, continuing in exploration"));
+		}
+		if (IsValid(Manager)) Manager->CompleteStartup();
 	}
 }

@@ -1,14 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "CommonActivatableWidget.h"
+#include "UI/FOLDMenuScreen.h"
 #include "Dialogue/FOLDDialogueSession.h"
 #include "FOLDDialogueScreen.generated.h"
 
 class SBox;
 
 UCLASS()
-class FALLOUTOLD_API UFOLDDialogueScreen : public UCommonActivatableWidget
+class FALLOUTOLD_API UFOLDDialogueScreen : public UFOLDMenuScreen
 {
 	GENERATED_BODY()
 

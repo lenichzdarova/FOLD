@@ -13,11 +13,19 @@ class FALLOUTOLD_API UFOLDGameplayAbility : public UGameplayAbility
 public:
 	UFOLDGameplayAbility();
 
+	bool ValidateCosts(FString& OutError) const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
+
 protected:
 	UPROPERTY(EditDefaultsOnly, Instanced, Category="Costs")
 	TArray<TObjectPtr<UFOLDAbilityCost>> AdditionalCosts;
 
-	bool BuildCostPlan(FFOLDCostPlan& Plan) const;
+	// Movement tasks pay on arrival at each cell, never at activation.
+	virtual bool PaysPerStep() const { return false; }
+
 	virtual bool DoesAbilitySatisfyTagRequirements(const UAbilitySystemComponent& ASC,
 		const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags,
 		FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
@@ -33,4 +41,11 @@ protected:
 	virtual void ExecuteAbility();
 	void FinishExecution(bool bSuccess);
 	static const FHitResult* GetTargetHit(const FGameplayEventData* Event);
+
+private:
+	friend class FFOLDCostConfigurationTest;
+	bool BuildCostPlan(FFOLDCostPlan& Plan, const UAbilitySystemComponent* ASC, FString* Error = nullptr) const;
+
+	// GAS ApplyCost returns void. Track a late refusal only for the current activation.
+	mutable bool bCostFailed = false;
 };

@@ -1,5 +1,6 @@
 #include "Travel/TravelTriggerBase.h"
-#include "Core/FOLDActorRefSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "Travel/LevelTransitionSubsystem.h"
 #include "Core/Misc/FOLDStatics.h"
@@ -16,12 +17,11 @@ void ATravelTriggerBase::NotifyActorBeginOverlap(AActor* OtherActor)
 	Super::NotifyActorBeginOverlap(OtherActor);
 
 	UWorld* World = GetWorld();
-	if (OtherActor == UFOLDStatics::GetPlayerCharacter(GetWorld()))
+	if (!bTravelEnabled || !World || !IsValid(OtherActor) || OtherActor != UFOLDStatics::GetPlayerCharacter(World)) return;
+	auto* Instance = World->GetGameInstance();
+	if (auto* Travel = Instance ? Instance->GetSubsystem<ULevelTransitionSubsystem>() : nullptr)
 	{
-		FString Options = CreateLevelOpenOptions();
-		UGameInstance* GameInstance = World->GetGameInstance();
-		ULevelTransitionSubsystem* TransitionSubsystem = GameInstance->GetSubsystem<ULevelTransitionSubsystem>();
-		TransitionSubsystem->RequestTransitionToGameLevel(MapToLoad, TargetedSpawnZone, true, Options);
+		Travel->RequestTransitionToGameLevel(MapToLoad, TargetedSpawnZone, true, CreateLevelOpenOptions());
 	}
 }
 
@@ -32,5 +32,5 @@ FString ATravelTriggerBase::CreateLevelOpenOptions()
 
 void ATravelTriggerBase::SetActive(bool bActive)
 {
-
+	bTravelEnabled = bActive;
 }

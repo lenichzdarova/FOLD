@@ -1,6 +1,7 @@
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
 #include "GameFramework/Actor.h"
 #include "GameplayAbilities/Attributes/FOLDHealthSet.h"
+#include "GameplayAbilities/Attributes/FOLDSpecialSet.h"
 #include "AbilitySystemGlobals.h"
 #include "Actions/FOLDActionComponent.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
@@ -12,6 +13,7 @@
 void UFOLDAbilitySystemComponent::InitializeCharacter(AActor& Character)
 {
 	InitAbilityActorInfo(&Character, &Character);
+	if (!GetSet<UFOLDSpecialSet>()) AddAttributeSetSubobject(NewObject<UFOLDSpecialSet>(&Character));
 	if (!GetSet<UFOLDHealthSet>()) AddAttributeSetSubobject(NewObject<UFOLDHealthSet>(&Character));
 	if (!GetSet<UFOLDActionPointSet>()) AddAttributeSetSubobject(NewObject<UFOLDActionPointSet>(&Character));
 }

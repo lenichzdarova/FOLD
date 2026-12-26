@@ -11,7 +11,10 @@
 #include "Core/FOLDGameState.h"
 #include "Core/Misc/FOLDParty.h"
 #include "Engine/GameInstance.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbility.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
+#include "PlayerController/FOLDPlayerInputHandler.h"
+#include "PlayerController/PlayerControllerConfig.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityMove.h"
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "Core/FOLDActorsDataStorage.h"
@@ -28,9 +31,14 @@ bool FFOLDExperienceDefaultsTest::RunTest(const FString& Parameters)
 	const auto* Assets = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());
 	if (!TestNotNull(TEXT("Configured asset manager"), Assets)) return false;
 	FString Error;
-	const auto* Project = Assets->LoadGameData(Error);
+	// The automation fixture may load project data synchronously. Runtime loading is tested separately.
+	const auto& Reference = Assets->GetGameDataAsset();
+	const auto* Project = Reference.IsNull() ? GetDefault<UFOLDGameData>() : Reference.LoadSynchronous();
 	if (!TestNotNull(TEXT("Configured game data"), Project)) return false;
-	const auto* Startup = Assets->LoadExperience(*Project, FName(TEXT("/Game/Maps/TestLocation")), FString(), Error);
+	TSoftObjectPtr<UFOLDExperienceDefinition> Selected;
+	if (!TestTrue(TEXT("Select startup"), Assets->SelectExperience(*Project, TEXT("/Game/Maps/TestLocation"),
+		FString(), Selected, Error))) return false;
+	const auto* Startup = Selected.IsNull() ? GetDefault<UFOLDExperienceDefinition>() : Selected.LoadSynchronous();
 	if (!TestNotNull(TEXT("Startup map has an experience"), Startup)) return false;
 	TestTrue(TEXT("Startup configuration is valid"), Startup->ValidateConfiguration(Error));
 
@@ -57,22 +65,63 @@ bool FFOLDExperienceSelectionTest::RunTest(const FString& Parameters)
 	auto* Data = NewObject<UFOLDGameData>();
 	const FName Map(TEXT("/Game/Maps/Override"));
 	FString Error;
+	TSoftObjectPtr<UFOLDExperienceDefinition> Selected;
 	TestTrue(TEXT("Native scenario when unconfigured"),
-		Assets->LoadExperience(*Data, Map, FString(), Error) == GetDefault<UFOLDExperienceDefinition>());
+		Assets->SelectExperience(*Data, Map, FString(), Selected, Error) && Selected.IsNull());
 	auto* Default = NewObject<UFOLDExperienceDefinition>();
 	auto* Override = NewObject<UFOLDExperienceDefinition>();
 	Data->DefaultExperience = Default;
 	Data->MapExperiences.Add(Map, TSoftObjectPtr<UFOLDExperienceDefinition>(Override));
-	TestTrue(TEXT("Map beats project default"), Assets->LoadExperience(*Data, Map, TEXT("?Other=42"), Error) == Override);
+	TestTrue(TEXT("Map beats project default"),
+		Assets->SelectExperience(*Data, Map, TEXT("?Other=42"), Selected, Error) && Selected.Get() == Override);
 	TestTrue(TEXT("Other package uses project default"),
-		Assets->LoadExperience(*Data, FName(TEXT("/Game/Other/Override")), FString(), Error) == Default);
-	TestNull(TEXT("Invalid URL override never falls back"), Assets->LoadExperience(*Data, Map,
-		TEXT("?Experience=Missing_FOLD_Automation_Experience"), Error));
-	TestFalse(TEXT("Report unknown scenario"), Error.IsEmpty());
+		Assets->SelectExperience(*Data, FName(TEXT("/Game/Other/Override")), FString(), Selected, Error) && Selected.Get() == Default);
+	TestFalse(TEXT("Invalid URL override never falls back"), Assets->SelectExperience(*Data, Map,
+		TEXT("?Experience=Missing_FOLD_Automation_Experience"), Selected, Error));
+	TestTrue(TEXT("Report unknown scenario without stale selection"), !Error.IsEmpty() && Selected.IsNull());
 	Data->MapExperiences.FindChecked(Map).Reset();
-	TestNull(TEXT("Empty map override rejected"), Assets->LoadExperience(*Data, Map, FString(), Error));
+	TestFalse(TEXT("Empty map override rejected"), Assets->SelectExperience(*Data, Map, FString(), Selected, Error));
 	Override->CharacterAbilitySets.Add(nullptr);
 	TestFalse(TEXT("Null grant rejected"), Override->ValidateConfiguration(Error));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDExperienceValidationTest, "FOLD.Experience.Validation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDExperienceValidationTest::RunTest(const FString& Parameters)
+{
+	auto* Scenario = NewObject<UFOLDExperienceDefinition>();
+	auto* Set = NewObject<UFOLDAbilitySet>();
+	Scenario->CharacterAbilitySets.Add(Set);
+	FString Error;
+	Scenario->GameFeaturesToEnable = { TEXT("FrontEnd"), TEXT("frontend") };
+	TestFalse(TEXT("Duplicate Game Feature"), Scenario->ValidateConfiguration(Error));
+	Scenario->GameFeaturesToEnable = { TEXT("file:NotAPluginName") };
+	TestFalse(TEXT("Plugin URLs are not scenario names"), Scenario->ValidateConfiguration(Error));
+	Scenario->GameFeaturesToEnable.Reset();
+	Scenario->RequiredAssets.AddDefaulted();
+	TestFalse(TEXT("Empty dependency"), Scenario->ValidateConfiguration(Error));
+	Scenario->RequiredAssets.Reset();
+	Set->Abilities.Add(nullptr);
+	TestFalse(TEXT("Nested empty ability"), Scenario->ValidateConfiguration(Error));
+	Set->Abilities[0] = UFOLDGameplayAbility::StaticClass();
+	TestFalse(TEXT("Abstract grant"), Scenario->ValidateConfiguration(Error));
+	Set->Abilities[0] = UFOLDGameplayAbilityMove::StaticClass();
+	TestTrue(TEXT("Concrete grant"), Scenario->ValidateConfiguration(Error) && Error.IsEmpty());
+
+	auto* Controls = NewObject<UPlayerControllerConfig>();
+	Scenario->ControllerConfig = Controls;
+	Controls->CursorContextClass = UFOLDCursorComponent::StaticClass();
+	Controls->InputHandlerClass = UFOLDPlayerInputHandler::StaticClass();
+	Controls->InputConfig = NewObject<UInputConfig>();
+	TestFalse(TEXT("Missing mapping"), Scenario->ValidateConfiguration(Error));
+	Controls->InputConfig->InputMappingContext = NewObject<UInputMappingContext>();
+	TestTrue(TEXT("Usable input"), Scenario->ValidateConfiguration(Error));
+	Controls->InputHandlerClass = UFOLDInputComponent::StaticClass();
+	TestFalse(TEXT("Abstract handler"), Scenario->ValidateConfiguration(Error));
+	Scenario->bEnablePlayerControls = false;
+	TestTrue(TEXT("Front-end ignores controls"), Scenario->ValidateConfiguration(Error));
 	return true;
 }
 
@@ -105,10 +154,19 @@ bool FFOLDExperienceStartupTest::RunTest(const FString& Parameters)
 		return true;
 	};
 	TestFalse(TEXT("Cannot skip preparation"), Manager->CompleteStartup());
-	TestTrue(TEXT("Prepare map once"), Manager->Prepare(*Assets, Map, FString(), Prepare));
-	TestFalse(TEXT("No double restoration"), Manager->Prepare(*Assets, Map, FString(), Prepare));
+	TestFalse(TEXT("No restore before loading"), Manager->PrepareWorld(Prepare));
+	int32 Loaded = 0;
+	auto Completion = FSimpleDelegate::CreateLambda([&Loaded]() { ++Loaded; });
+	Manager->StartLoading({}, Map, FString(), Completion);
+	Manager->StartLoading({}, Map, FString(), Completion);
+	TestEqual(TEXT("One load completion"), Loaded, 1);
+	FString Reason;
+	TestTrue(TEXT("Keep the screen through restoration"), Manager->ShouldShowLoadingScreen(Reason) && !Reason.IsEmpty());
+	TestTrue(TEXT("Prepare map once"), Manager->PrepareWorld(Prepare));
+	TestFalse(TEXT("No double restoration"), Manager->PrepareWorld(Prepare));
 	TestTrue(TEXT("Prepared before BeginPlay"), Manager->GetState() == EFOLDExperienceState::Prepared && Notices == 0);
 	TestTrue(TEXT("Complete startup"), Manager->CompleteStartup());
+	TestFalse(TEXT("Release screen on Ready"), Manager->ShouldShowLoadingScreen(Reason));
 	TestEqual(TEXT("One live listener"), Notices, 1);
 	Manager->CallOrRegisterOnReady(Listener);
 	TestEqual(TEXT("Late listener called immediately"), Notices, 2);
@@ -117,7 +175,8 @@ bool FFOLDExperienceStartupTest::RunTest(const FString& Parameters)
 
 	auto* Failed = NewObject<FManager>();
 	Failed->CallOrRegisterOnReady(Listener);
-	TestFalse(TEXT("Configuration failure"), Failed->Prepare(*Assets, Map, FString(),
+	Failed->StartLoading({}, Map, FString(), {});
+	TestFalse(TEXT("Configuration failure"), Failed->PrepareWorld(
 		[](const UFOLDExperienceDefinition&, FString& Error)
 		{
 			Error = TEXT("Test failure");
@@ -127,6 +186,9 @@ bool FFOLDExperienceStartupTest::RunTest(const FString& Parameters)
 		Failed->GetFailureReason() == TEXT("Test failure") && !Failed->CompleteStartup());
 	TestNull(TEXT("No stale definition"), Failed->GetExperience());
 	TestEqual(TEXT("No notice on failure"), Notices, 2);
+	TestFalse(TEXT("No unfinished work on failure"), Failed->ShouldShowLoadingScreen(Reason));
+	Manager->Stop();
+	TestTrue(TEXT("Stopped"), Manager->GetState() == EFOLDExperienceState::Stopped && !Manager->GetExperience());
 	return true;
 }
 

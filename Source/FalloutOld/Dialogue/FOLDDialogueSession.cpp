@@ -1,5 +1,22 @@
 #include "Dialogue/FOLDDialogueSession.h"
 
+namespace
+{
+	enum class EReplyState : uint8 { Hidden, Locked, Repeated, Enabled };
+
+	// Rendering and token validation must agree, including after a saved game is restored.
+	EReplyState EvaluateReply(const FFOLDReply& Reply, const FFOLDRuleContext& Context, TArray<FString>* Trace)
+	{
+		if (!Reply.Visible.Meets(Context, Trace)) return EReplyState::Hidden;
+		if (Context.ChosenReplies.Contains(Reply.ID))
+		{
+			if (Reply.Repeat == EFOLDReplyRepeat::Hide) return EReplyState::Hidden;
+			if (Reply.Repeat == EFOLDReplyRepeat::Disable) return EReplyState::Repeated;
+		}
+		return Reply.Available.Meets(Context, Trace) ? EReplyState::Enabled : EReplyState::Locked;
+	}
+}
+
 bool FFOLDDialogueSession::Start(const UFOLDDialogueDefinition& Definition, FFOLDRulePlan& Plan,
 	int32 ForcedRoll, FGuid StartAt)
 {
@@ -21,7 +38,7 @@ bool FFOLDDialogueSession::Advance(const UFOLDDialogueDefinition& Definition, FF
 {
 	// Bound traversal even for malformed cooked content and recursive subdialogues.
 	TransitionTrace.Reset();
-	for (int32 Hop = 0; Hop < 128; ++Hop)
+	for (int32 Hop = 0; Hop < FOLDDialogue::MaxTransitionNodes; ++Hop)
 	{
 		const auto* Node = Definition.Nodes.Find(Current);
 		if (!Node) return false;
@@ -43,23 +60,27 @@ bool FFOLDDialogueSession::Advance(const UFOLDDialogueDefinition& Definition, FF
 			const auto Source = Node->Chance.Read(Plan.State);
 			if (!Source.IsSet())
 			{
-				if (ForcedRoll > 0) TransitionTrace.Add(TEXT("Нет данных   ") + Node->Chance.Tag.ToString());
+				if (ForcedRoll > 0) TransitionTrace.Add(TEXT("Нет данных   ") + Node->Chance.DescribeSource());
 				return false;
 			}
 			const int64 Value = FMath::Clamp<int64>(Source.GetValue(), -1000, 1000);
 			const int64 Chance = FMath::Clamp<int64>(Value - Node->Difficulty, 0, 100);
 			const int32 Roll = ForcedRoll > 0 ? ForcedRoll : FMath::RandRange(1, 100);
 			if (ForcedRoll > 0) TransitionTrace.Add(FString::Printf(TEXT("%s   d100 = %d   /   %d%%"),
-				*Node->Chance.Tag.ToString(), Roll, int32(Chance)));
+				*Node->Chance.DescribeSource(), Roll, int32(Chance)));
 			Current = Roll <= Chance ? Node->Next : Node->Alternate;
 			break;
 		}
 		case EFOLDDialogueKind::Effect:
-			if (!Plan.Apply(Node->Effects)) return false;
+			if (!Plan.Apply(Node->Effects))
+			{
+				if (ForcedRoll > 0) TransitionTrace.Add(TEXT("Не удалось применить последствия узла ") + Current.ToString().Left(8));
+				return false;
+			}
 			Current = Node->Next;
 			break;
 		case EFOLDDialogueKind::Call:
-			if (Returns.Num() >= 16) return false;
+			if (Returns.Num() >= FOLDDialogue::MaxCallDepth) return false;
 			Returns.Add(Node->Alternate);
 			Current = Node->Next;
 			break;
@@ -86,14 +107,20 @@ bool FFOLDDialogueSession::Choose(const UFOLDDialogueDefinition& Definition, con
 	{
 		return Reply.ID == Token.Reply;
 	});
-	if (!Selected || !Selected->Visible.Meets(Plan.State) || !Selected->Available.Meets(Plan.State)) return false;
+	if (!Selected || !Selected->ID.IsValid() || EvaluateReply(*Selected, Plan.State, nullptr) != EReplyState::Enabled)
+		return false;
 
 	auto Candidate = *this;
 	auto Pending = Plan;
 	Candidate.Current = Selected->Next;
 	++Candidate.Step;
 	TransitionTrace.Reset();
-	if (!Pending.Apply(Selected->Effects)) return false;
+	if (!Pending.Apply(Selected->Effects))
+	{
+		if (ForcedRoll > 0) TransitionTrace.Add(TEXT("Не удалось применить последствия ответа ") + Token.Reply.ToString().Left(8));
+		return false;
+	}
+	Pending.State.ChosenReplies.Add(Selected->ID);
 	if (!Candidate.Advance(Definition, Pending, ForcedRoll))
 	{
 		TransitionTrace = MoveTemp(Candidate.TransitionTrace);
@@ -115,17 +142,32 @@ FFOLDConversationView FFOLDDialogueSession::Describe(const UFOLDDialogueDefiniti
 	for (const auto& Reply : Node->Replies)
 	{
 		auto* Trace = bDebug ? &View.Diagnostics : nullptr;
-		if (Trace) Trace->Add(Reply.Text.ToString());
-		if (!Reply.Visible.Meets(Context, Trace))
+		const bool bChosen = Context.ChosenReplies.Contains(Reply.ID);
+		if (Trace) Trace->Add(Reply.ID.ToString().Left(8) + TEXT("  ") + Reply.Text.ToString());
+		const auto State = EvaluateReply(Reply, Context, Trace);
+		if (State == EReplyState::Hidden)
 		{
-			if (Trace) Trace->Add(TEXT("Скрыто"));
+			if (Trace) Trace->Add(bChosen && Reply.Repeat == EFOLDReplyRepeat::Hide
+				? TEXT("Скрыто после выбора") : TEXT("Скрыто по условию"));
 			continue;
 		}
 		auto& Row = View.Responses.AddDefaulted_GetRef();
 		Row.Token = { ID, Step, Reply.ID };
 		Row.Text = Reply.Text;
-		Row.bEnabled = Reply.Available.Meets(Context, Trace);
-		if (!Row.bEnabled) Row.Reason = Reply.LockedReason;
+		Row.bPreviouslyChosen = bChosen;
+		Row.bEnabled = State == EReplyState::Enabled;
+		if (!Row.bEnabled)
+		{
+			Row.Reason = State == EReplyState::Repeated
+				? NSLOCTEXT("FOLD", "DialogueRepeated", "Уже обсуждали.") : Reply.LockedReason;
+			if (Trace) Trace->Add(TEXT("Недоступно  ") + Row.Reason.ToString());
+		}
+	}
+	if (!View.HasEnabledResponse())
+	{
+		View.Notice = NSLOCTEXT("FOLD", "DialogueNoReplies", "Нет доступных ответов. Можно завершить разговор.");
+		if (bDebug) View.Diagnostics.Insert(Current.ToString().Left(8)
+			+ TEXT("  Нет доступных ответов для текущего профиля. Проверьте условия и добавьте выход."), 0);
 	}
 	return View;
 }

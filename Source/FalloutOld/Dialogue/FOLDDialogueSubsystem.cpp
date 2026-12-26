@@ -2,6 +2,7 @@
 
 #include "Character/FOLDCharacterInstance.h"
 #include "Combat/FOLDEncounter.h"
+#include "Combat/FOLDEncounterRoster.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Dialogue/FOLDDialogueBridge.h"
 #include "Dialogue/FOLDDialogueScreen.h"
@@ -9,7 +10,8 @@
 #include "GameFramework/PlayerController.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
-#include "UI/FOLDPresentation.h"
+#include "UI/FOLDPrimaryGameLayout.h"
+#include "Core/FOLDGameplayTags.h"
 
 bool UFOLDDialogueSubsystem::IsTalking(const UWorld* World)
 {
@@ -22,7 +24,7 @@ const UFOLDDialogueFragment* UFOLDDialogueSubsystem::FindOfferSource(AFOLDCharac
 	if (Definition || bBusy || !IsValid(Player) || !IsValid(Target) || Player == Target
 		|| Player->GetWorld() != GetWorld() || Target->GetWorld() != GetWorld()) return nullptr;
 	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
-	if (!Modes || Modes->IsInCombat() || Modes->IsApplyingMode()) return nullptr;
+	if (!Modes || Modes->IsInCombat() || Modes->IsChangingMode()) return nullptr;
 	const auto* Instance = Target->CharacterExtension->GetCharacterInstance();
 	const auto* Type = Instance ? Instance->GetDefinition() : nullptr;
 	return Type ? Cast<UFOLDDialogueFragment>(Type->FindFragment(UFOLDDialogueFragment::StaticClass())) : nullptr;
@@ -50,8 +52,8 @@ bool UFOLDDialogueSubsystem::Start(AFOLDCharacter* Player, AFOLDCharacter* Targe
 {
 	const auto* Fragment = FindOfferSource(Player, Target);
 	auto* PC = GetWorld()->GetFirstPlayerController();
-	auto* UI = PC ? PC->FindComponentByClass<UFOLDPresentation>() : nullptr;
-	if (!Fragment || !UI || UI->BlocksGameplay()) return false;
+	auto* Layout = UPrimaryGameLayout::GetPrimaryGameLayout(PC);
+	if (!Fragment || !Layout || UFOLDPrimaryGameLayout::BlocksGameplay(PC)) return false;
 	TGuardValue<bool> Guard(bBusy, true);
 	FFOLDDialogueBridge Bridge;
 	FFOLDRuleContext Before;
@@ -59,10 +61,12 @@ bool UFOLDDialogueSubsystem::Start(AFOLDCharacter* Player, AFOLDCharacter* Targe
 	auto* Selected = Select(*Fragment, Before);
 	TArray<FString> Errors, Warnings;
 	if (!Selected || !Selected->Validate(Errors, Warnings)) return false;
+	if (!Bridge.ReadHistory(Selected->GetPrimaryAssetId(), Before)) return false;
 
 	FFOLDRulePlan Plan;
 	Plan.State = Before;
-	if (!Session.Start(*Selected, Plan)) return false;
+	FFOLDDialogueSession Candidate;
+	if (!Candidate.Start(*Selected, Plan)) return false;
 	Definition = Selected;
 	Hero = Player;
 	NPC = Target;
@@ -72,17 +76,19 @@ bool UFOLDDialogueSubsystem::Start(AFOLDCharacter* Player, AFOLDCharacter* Targe
 		Member->OnEndPlay.AddUniqueDynamic(this, &UFOLDDialogueSubsystem::OnParticipantEnd);
 	}
 	GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->BeforeModeChange().AddUObject(this, &UFOLDDialogueSubsystem::Close);
-	Screen = Cast<UFOLDDialogueScreen>(UI->Push(EFOLDLayer::Modal, UFOLDDialogueScreen::StaticClass()));
-	if (!Screen || !Definition || !Bridge.Commit(Before, Plan))
+	if (!Candidate.bFinished)
 	{
-		Close();
-		return false;
+		Screen = Layout->PushWidgetToLayerStack<UFOLDDialogueScreen>(
+			FOLDTags::LayerDialogue, UFOLDDialogueScreen::StaticClass());
+		if (!Screen || !Screen->IsActivated() || !Definition)
+		{
+			Close();
+			return false;
+		}
 	}
-	if (!Definition) return false;
-	Local = Plan.State.Local;
-	if (Session.bFinished) Finish();
-	else Show(Plan.State, false);
-	return true;
+	if (ApplyTransition(MoveTemp(Candidate), Bridge, Before, Plan)) return true;
+	Close();
+	return false;
 }
 
 void UFOLDDialogueSubsystem::Choose(FFOLDChoiceToken Token)
@@ -96,23 +102,56 @@ void UFOLDDialogueSubsystem::Choose(FFOLDChoiceToken Token)
 		Close();
 		return;
 	}
+	if (!Definition || !Bridge.ReadHistory(Definition->GetPrimaryAssetId(), Before))
+	{
+		Close();
+		return;
+	}
 	Before.Local = Local;
 	FFOLDRulePlan Plan;
 	Plan.State = Before;
 	auto Candidate = Session;
-	if (!Candidate.Choose(*Definition, Token, Plan) || !Bridge.Commit(Before, Plan))
+	if (!Candidate.Choose(*Definition, Token, Plan))
 	{
-		Show(Before, true);
+		Show(Before, NSLOCTEXT("FOLD", "DialogueRetry", "Условия изменились. Выберите другой ответ."));
 		return;
 	}
-	if (!Definition) return;
-	Session = MoveTemp(Candidate);
-	Local = Plan.State.Local;
-	if (Session.bFinished) Finish();
-	else Show(Plan.State, false);
+	ApplyTransition(MoveTemp(Candidate), Bridge, Before, Plan);
 }
 
-void UFOLDDialogueSubsystem::Show(const FFOLDRuleContext& Context, bool bFailed)
+bool UFOLDDialogueSubsystem::ApplyTransition(FFOLDDialogueSession&& Candidate, FFOLDDialogueBridge& Bridge,
+	const FFOLDRuleContext& Before, const FFOLDRulePlan& Plan)
+{
+	if (!Definition || !Hero.IsValid() || !NPC.IsValid())
+	{
+		Close();
+		return false;
+	}
+	if (Candidate.bFinished && Candidate.Exit == EFOLDDialogueExit::Combat)
+		return StartCombat(Definition->Nodes.FindChecked(Candidate.Current), Bridge, Before, Plan);
+
+	if (!Bridge.Commit(Before, Plan))
+	{
+		Show(Before, NSLOCTEXT("FOLD", "DialogueCommitFailed", "Не удалось выполнить действие. Выберите другой ответ."));
+		return false;
+	}
+	if (!Definition) return false;
+	if (Candidate.bFinished)
+	{
+		auto* Player = Hero.Get();
+		auto* Target = NPC.Get();
+		Close();
+		if (Candidate.Exit == EFOLDDialogueExit::Trade && IsValid(Player) && IsValid(Target))
+			OnTradeRequested.Broadcast(Player, Target);
+		return true;
+	}
+	Session = MoveTemp(Candidate);
+	Local = Plan.State.Local;
+	Show(Plan.State);
+	return true;
+}
+
+void UFOLDDialogueSubsystem::Show(const FFOLDRuleContext& Context, const FText& Notice)
 {
 	if (!Screen || !Definition || !NPC.IsValid()) return;
 	auto View = Session.Describe(*Definition, Context);
@@ -124,22 +163,77 @@ void UFOLDDialogueSubsystem::Show(const FFOLDRuleContext& Context, bool bFailed)
 		if (!Portrait) Portrait = Type->Portrait.LoadSynchronous();
 		if (View.Speaker.IsEmpty()) View.Speaker = Type->Name;
 	}
-	if (bFailed) View.Notice = NSLOCTEXT("FOLD", "DialogueRetry", "Условия изменились. Выберите другой ответ.");
+	if (!Notice.IsEmpty() && View.HasEnabledResponse()) View.Notice = Notice;
 	if (Screen) Screen->Present(View, Portrait);
 }
 
-void UFOLDDialogueSubsystem::Finish()
+bool UFOLDDialogueSubsystem::StartCombat(const FFOLDDialogueNode& ExitNode, FFOLDDialogueBridge& Bridge,
+	const FFOLDRuleContext& Before, const FFOLDRulePlan& Plan)
 {
-	const auto Outcome = Session.Exit;
-	auto* Player = Hero.Get();
-	auto* Target = NPC.Get();
-	Close();
-	if (!IsValid(Player) || !IsValid(Target)) return;
-	if (Outcome == EFOLDDialogueExit::Combat)
+	const auto Player = Hero;
+	const auto* Roster = ExitNode.Roster ? ExitNode.Roster.Get() : GetDefault<UFOLDEncounterRoster>();
+	TArray<AFOLDCharacter*> Allies, Opponents;
+	if (!IsValid(Roster) || !Roster->ResolveTeams(Player.Get(), NPC.Get(), Allies, Opponents))
 	{
-		if (auto* Fight = GetWorld()->GetSubsystem<UFOLDEncounter>()) Fight->Start({ Player }, { Target });
+		const auto Reason = NSLOCTEXT("FOLD", "DialogueRosterUnavailable", "Не удалось собрать участников боя.");
+		if (Screen) Show(Before, Reason);
+		else if (Player.IsValid() && Player->Hero) Player->Hero->OnNotice.Broadcast(Reason);
+		return false;
 	}
-	else if (Outcome == EFOLDDialogueExit::Trade) OnTradeRequested.Broadcast(Player, Target);
+	if (!Definition || !Player.IsValid() || !NPC.IsValid()) return false;
+
+	auto* Fight = GetWorld()->GetSubsystem<UFOLDEncounter>();
+	bool bCommitted = false;
+	auto Prepare = [&]()
+	{
+		if (!Definition || !Hero.IsValid() || !NPC.IsValid()) return false;
+		bCommitted = Bridge.Commit(Before, Plan);
+		return bCommitted && Definition && Hero.IsValid() && NPC.IsValid();
+	};
+	auto Result = Fight ? Fight->TryStart(Allies, Opponents, Prepare) : EFOLDEncounterStart::Busy;
+	// Commit can close the dialogue via party callbacks. Its effects are already final.
+	if (bCommitted && Result == EFOLDEncounterStart::Rejected) Result = EFOLDEncounterStart::Interrupted;
+	if (Result == EFOLDEncounterStart::Started)
+	{
+		// BeforeModeChange normally removed the screen already.
+		if (Definition) Close();
+		return true;
+	}
+
+	FText Reason;
+	switch (Result)
+	{
+	case EFOLDEncounterStart::InvalidAllies:
+		Reason = NSLOCTEXT("FOLD", "DialogueNoAlly", "Персонаж не готов к бою.");
+		break;
+	case EFOLDEncounterStart::InvalidOpponents:
+		Reason = NSLOCTEXT("FOLD", "DialogueNoOpponent", "Противник недоступен.");
+		break;
+	case EFOLDEncounterStart::NoPlacement:
+		Reason = NSLOCTEXT("FOLD", "DialogueNoPlacement", "Нет свободного места для начала боя.");
+		break;
+	case EFOLDEncounterStart::Rejected:
+		Reason = NSLOCTEXT("FOLD", "DialogueFightRejected", "Не удалось выполнить условия для начала боя.");
+		break;
+	case EFOLDEncounterStart::Interrupted:
+		Reason = NSLOCTEXT("FOLD", "DialogueFightInterrupted", "Начало боя прервано.");
+		break;
+	default:
+		Reason = NSLOCTEXT("FOLD", "DialogueCombatBusy", "Сейчас нельзя начать бой.");
+		break;
+	}
+
+	// Only a refusal before publication can be retried with the old token.
+	const bool bRetry = Result == EFOLDEncounterStart::Rejected || Result == EFOLDEncounterStart::Busy
+		|| Result == EFOLDEncounterStart::NoPlacement;
+	if (Definition && Screen && bRetry)
+		Show(Before, Reason);
+	else
+	{
+		Close();
+		if (Player.IsValid() && Player->Hero) Player->Hero->OnNotice.Broadcast(Reason);
+	}
+	return false;
 }
 
 void UFOLDDialogueSubsystem::OnDeath(bool bDead)
@@ -150,6 +244,11 @@ void UFOLDDialogueSubsystem::OnDeath(bool bDead)
 void UFOLDDialogueSubsystem::OnParticipantEnd(AActor* Actor, EEndPlayReason::Type Reason)
 {
 	Close();
+}
+
+void UFOLDDialogueSubsystem::OnScreenDeactivated(const UFOLDDialogueScreen* Deactivated)
+{
+	if (Screen == Deactivated) Close();
 }
 
 void UFOLDDialogueSubsystem::Close()

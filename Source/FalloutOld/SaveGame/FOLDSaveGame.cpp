@@ -51,6 +51,23 @@ bool UFOLDSaveGame::Migrate()
 		DialogueRewards.Reset();
 		Version = 3;
 	}
+	if (Version == 3)
+	{
+		// Earlier versions stored explicit memory tags, without reply identities.
+		DialogueHistory.Reset();
+		Version = 4;
+	}
+	if (Version == 4)
+	{
+		TMap<FGuid, FFOLDProgression> Converted;
+		for (const auto& Pair : Characters)
+		{
+			auto& Sheet = Converted.Add(Pair.Key, Pair.Value.Progression);
+			if (!Sheet.MigrateLegacy()) return false;
+		}
+		for (auto& Pair : Converted) Characters.FindChecked(Pair.Key).Progression = MoveTemp(Pair.Value);
+		Version = 5;
+	}
 	return Version == CurrentVersion;
 }
 

@@ -6,7 +6,35 @@
 #include "FOLDExperienceDefinition.generated.h"
 
 class UFOLDAbilitySet;
+class UFOLDHUDLayout;
+class UFOLDMenuScreen;
 class UPlayerControllerConfig;
+class UUserWidget;
+
+UENUM(BlueprintType)
+enum class EFOLDHUDContext : uint8
+{
+	Always,
+	Exploration,
+	Combat
+};
+
+USTRUCT(BlueprintType)
+struct FALLOUTOLD_API FFOLDHUDWidget
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category="UI", meta=(Categories="UI.Extension.HUD"))
+	FGameplayTag Point;
+
+	UPROPERTY(EditAnywhere, Category="UI")
+	TSubclassOf<UUserWidget> Widget;
+
+	UPROPERTY(EditAnywhere, Category="UI")
+	EFOLDHUDContext Context = EFOLDHUDContext::Always;
+
+	bool Matches(EFOLDPlayMode Mode) const;
+};
 
 // One scenario per world. Instances of this asset are shared and read-only at runtime.
 UCLASS(BlueprintType)
@@ -15,6 +43,14 @@ class FALLOUTOLD_API UFOLDExperienceDefinition : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	// Registered Game Features plugin names in activation order. No URLs or file paths.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Game Features")
+	TArray<FString> GameFeaturesToEnable;
+
+	// Loaded after feature activation, retained while this experience is active.
+	UPROPERTY(EditDefaultsOnly, Category="Loading", meta=(AssetBundles="FOLD"))
+	TArray<TSoftObjectPtr<UObject>> RequiredAssets;
+
 	// Disable in front-end worlds which must leave the campaign untouched.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="World")
 	bool bUseCampaign = true;
@@ -32,5 +68,19 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Characters")
 	TArray<TObjectPtr<UFOLDAbilitySet>> CharacterAbilitySets;
 
+	// Empty selects the built-in point-and-click layout.
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	TSubclassOf<UFOLDHUDLayout> HUDLayout;
+
+	UPROPERTY(EditDefaultsOnly, Category="UI", meta=(TitleProperty="Point"))
+	TArray<FFOLDHUDWidget> HUDWidgets;
+
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	TSubclassOf<UFOLDMenuScreen> InitialMenu;
+
 	bool ValidateConfiguration(FString& OutError) const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
 };

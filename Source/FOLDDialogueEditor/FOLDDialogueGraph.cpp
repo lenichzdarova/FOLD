@@ -144,7 +144,10 @@ FFOLDDialogueNode UFOLDDialogueGraphNode::ExportNode() const
 		Out.Difficulty = Data.Difficulty;
 		break;
 	case EKind::Effect: Out.Effects = Data.Effects; break;
-	case EKind::End: Out.Exit = Data.Exit; break;
+	case EKind::End:
+		Out.Exit = Data.Exit;
+		if (Data.Exit == EFOLDDialogueExit::Combat) Out.Roster = Data.Roster;
+		break;
 	default: break;
 	}
 	return Out;

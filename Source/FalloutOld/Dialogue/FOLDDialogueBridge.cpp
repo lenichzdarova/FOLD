@@ -10,6 +10,7 @@
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Rules/FOLDRuleScope.h"
 #include "Story/FOLDJournal.h"
+#include "World/FOLDWorldState.h"
 
 bool FFOLDDialogueBridge::Read(AFOLDCharacter* Player, AFOLDCharacter* Target, FFOLDRuleContext& Out)
 {
@@ -38,8 +39,17 @@ bool FFOLDDialogueBridge::Read(AFOLDCharacter* Player, AFOLDCharacter* Target, F
 	return Out.Hero.bPresent && Out.NPC.bPresent && Out.Collect(Fragment->Sources, Player, Target);
 }
 
+bool FFOLDDialogueBridge::ReadHistory(const FPrimaryAssetId& Dialogue, FFOLDRuleContext& Out)
+{
+	if (!Dialogue.IsValid() || !Memory || !NPC) return false;
+	Conversation = Dialogue;
+	Out.ChosenReplies = Memory->RecallReplies(NPC->GetInstanceID(), Dialogue);
+	return true;
+}
+
 bool FFOLDDialogueBridge::Commit(const FFOLDRuleContext& Before, const FFOLDRulePlan& Plan)
 {
+	if (!Conversation.IsValid()) return false;
 	const auto& After = Plan.State;
 	const FGuid TargetID = NPC->GetInstanceID();
 	const auto Members = Party->GetMembers();
@@ -70,12 +80,17 @@ bool FFOLDDialogueBridge::Commit(const FFOLDRuleContext& Before, const FFOLDRule
 
 	if (!Hero->Inventory->ApplyItems(Before.Hero, After.Hero)) return false;
 	// Everything after the inventory transaction is infallible. Party delegates run last.
-	Hero->Progression = MoveTemp(Progression);
 	Simulation->State = MoveTemp(PendingWorld);
 	Journal->Entries = MoveTemp(Entries);
 	Memory->Rewards = After.Rewards;
+	if (After.ChosenReplies.Num() != Before.ChosenReplies.Num())
+	{
+		auto& History = Memory->History.FindOrAdd(TargetID);
+		History.Conversations.FindOrAdd(Conversation).Chosen = After.ChosenReplies;
+	}
 	if (After.Memory.IsEmpty()) Memory->Encounters.Remove(TargetID);
 	else Memory->Encounters.Add(TargetID, After.Memory);
+	if (Earned) Hero->CommitExperience(MoveTemp(Progression));
 	if (Before.bNPCInParty != After.bNPCInParty)
 	{
 		if (After.bNPCInParty) Party->AddMember(TargetID);

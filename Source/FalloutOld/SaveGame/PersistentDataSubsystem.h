@@ -29,11 +29,12 @@ public:
 	EFOLDSlotResult LoadGame(const FString& Name);
 
 	bool HasPendingLoad() const { return Pending != nullptr; }
+	bool IsBusy() const { return bBusy || HasPendingLoad(); }
 	virtual void Deinitialize() override;
 
 private:
 	friend class AFOLDGameMode;
-	bool CommitLoad(UWorld& World, const FString& Options);
+	bool CommitLoad(UWorld& World, const FString& Options, FString& OutError);
 	TArray<IFOLDSaveParticipant*> Participants() const;
 	bool Capture(UFOLDSaveGame& Save);
 	bool StageEntities(const UFOLDSaveGame& Save);

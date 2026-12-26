@@ -48,6 +48,9 @@ bool FFOLDPlayModeTransitions::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Initial exploration"), Modes->GetModeTag() == FOLDTags::ModeExploration);
 	TestFalse(TEXT("No-op"), Modes->SetMode(EFOLDPlayMode::Exploration));
 	TestFalse(TEXT("Reject invalid enum"), Modes->SetMode(static_cast<EFOLDPlayMode>(255)));
+	FFOLDCombatPlacement Placement;
+	TestFalse(TEXT("Reject a stale or empty encounter plan"), Modes->EnterCombat(Placement));
+	TestEqual(TEXT("Rejected placement keeps exploration commands"), CancelCount, 0);
 	TestTrue(TEXT("Enter without an opponent"), Modes->ToggleCombatMode());
 	TestTrue(TEXT("Combat tag"), Modes->GetModeTag() == FOLDTags::ModeCombat);
 	TestTrue(TEXT("Combat route"), Navigation->ReserveRoute(*Owner, Route));

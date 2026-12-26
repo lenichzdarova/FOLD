@@ -20,4 +20,6 @@ struct FALLOUTOLD_API FFOLDGameplayActorData
 	TArray<uint8> SerializedData;
 	UPROPERTY(SaveGame)
 	TArray<FFOLDGameplayComponentData> Components;
+
+	bool IsRestorable() const;
 };

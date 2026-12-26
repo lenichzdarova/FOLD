@@ -2,6 +2,7 @@
 #include "GameFramework/Actor.h"
 
 #include "AbilitySystemComponent.h"
+#include "GameplayEffect.h"
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
 #include "Entities/FOLDEntityProvider.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -18,15 +19,17 @@ namespace
 
 bool UFOLDAbilityCostActionPoints::Accumulate(FFOLDCostPlan& Plan) const
 {
-	if (Amount <= 0) return false;
+	if (Amount <= 0 || Plan.ActionPoints < 0 || Plan.ActionPoints > MAX_int32 - Amount) return false;
 	Plan.ActionPoints += Amount;
 	return true;
 }
 
 bool UFOLDAbilityCostInventoryItem::Accumulate(FFOLDCostPlan& Plan) const
 {
-	if (!Item || Amount <= 0) return false;
-	Plan.Items.FindOrAdd(Item.Get()) += Amount;
+	if (!IsValid(Item.Get()) || Amount <= 0) return false;
+	int64& Total = Plan.Items.FindOrAdd(Item.Get());
+	if (Total < 0 || Total > MAX_int64 - Amount) return false;
+	Total += Amount;
 	return true;
 }
 
@@ -48,6 +51,16 @@ bool FFOLDCostPlan::CanAffordItems(const UFOLDCharacterInstance* Character, FGam
 	return true;
 }
 
+bool FFOLDCostPlan::SupportsCostEffect(const UGameplayEffect* Effect)
+{
+	if (!Effect) return true;
+	for (const auto& Modifier : Effect->Modifiers)
+	{
+		if (Modifier.Attribute == UFOLDActionPointSet::GetCurrentPointsAttribute()) return false;
+	}
+	return true;
+}
+
 int32 FFOLDCostPlan::AvailableActionPoints(const UAbilitySystemComponent& ASC)
 {
 	const auto* Set = ASC.GetSet<UFOLDActionPointSet>();
@@ -60,7 +73,7 @@ int32 FFOLDCostPlan::AvailableActionPoints(const UAbilitySystemComponent& ASC)
 
 bool FFOLDCostPlan::CanAfford(const UAbilitySystemComponent& ASC, FGameplayTagContainer* Failures) const
 {
-	if (ActionPoints > 0 && ActionPoints > AvailableActionPoints(ASC))
+	if (ActionPoints < 0 || (ActionPoints > 0 && ActionPoints > AvailableActionPoints(ASC)))
 	{
 		if (Failures) Failures->AddTag(FOLDTags::CostAP);
 		return false;
@@ -68,9 +81,9 @@ bool FFOLDCostPlan::CanAfford(const UAbilitySystemComponent& ASC, FGameplayTagCo
 	return Items.IsEmpty() || CanAffordItems(CharacterForCost(ASC), Failures);
 }
 
-void FFOLDCostPlan::Spend(UAbilitySystemComponent& ASC) const
+bool FFOLDCostPlan::TrySpend(UAbilitySystemComponent& ASC) const
 {
-	if (!ensure(CanAfford(ASC, nullptr))) return;
+	if (!CanAfford(ASC)) return false;
 	if (!Items.IsEmpty())
 	{
 		auto* Character = CharacterForCost(ASC);
@@ -85,4 +98,17 @@ void FFOLDCostPlan::Spend(UAbilitySystemComponent& ASC) const
 		ASC.ApplyModToAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute(),
 			EGameplayModOp::Additive, -static_cast<float>(ActionPoints));
 	}
+	return true;
+}
+
+bool FFOLDCostPlan::TrySpendForAction(UAbilitySystemComponent& ASC, int32 Points, TFunctionRef<bool()> Apply)
+{
+	if (Points <= 0 || !FFOLDCostPlan(Points).TrySpend(ASC)) return false;
+	if (IsValid(&ASC) && Apply()) return true;
+	if (IsValid(&ASC))
+	{
+		ASC.ApplyModToAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute(),
+			EGameplayModOp::Additive, static_cast<float>(Points));
+	}
+	return false;
 }

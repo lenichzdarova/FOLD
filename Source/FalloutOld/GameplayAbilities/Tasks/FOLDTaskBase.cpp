@@ -28,13 +28,11 @@ void UFOLDTaskBase::Activate()
 		auto* ASC = Ability->GetAbilitySystemComponentFromActorInfo();
 		const auto* Encounter = Pawn->GetWorld()->GetSubsystem<UFOLDEncounter>();
 		if (!ASC || !Encounter || !Encounter->CanAct(Pawn)
-			|| Plan.ActionPoints > FFOLDCostPlan::AvailableActionPoints(*ASC))
+			|| !FFOLDCostPlan(Plan.ActionPoints).CanAfford(*ASC))
 		{
 			Finish(false);
 			return;
 		}
-		StepCost = Navigation->GetStepCost(*Pawn);
-		RemainingCost = Plan.ActionPoints;
 		bReserved = Navigation->ReserveRoute(*this, Plan);
 		if (!bReserved)
 		{
@@ -69,9 +67,9 @@ void UFOLDTaskBase::StartNextMove()
 				Finish(true);
 				return;
 			}
-			const FVector Goal = Plan.Steps[NextStep++];
+			const FVector Goal = Plan.Steps[NextStep];
 			auto* ASC = Ability->GetAbilitySystemComponentFromActorInfo();
-			if (!ASC || RemainingCost > FFOLDCostPlan::AvailableActionPoints(*ASC)
+			if (!ASC || !FFOLDCostPlan(Plan.RemainingCost(NextStep)).CanAfford(*ASC)
 				|| !Navigation->CanTakeStep(*Controller, Goal, *this))
 			{
 				Finish(false);
@@ -112,15 +110,11 @@ void UFOLDTaskBase::StartNextMove()
 
 bool UFOLDTaskBase::PayForStep()
 {
-	// A route may include the starting cell, which is free if the pawn was already centered.
-	if (RemainingCost <= (Plan.Steps.Num() - NextStep) * StepCost) return true;
+	if (bFinished || !Plan.Steps.IsValidIndex(NextStep)) return false;
+	const int32 Points = Plan.CostForStep(NextStep++);
+	if (Points == 0) return true;
 	auto* ASC = Ability ? Ability->GetAbilitySystemComponentFromActorInfo() : nullptr;
-	if (!ASC || FFOLDCostPlan::AvailableActionPoints(*ASC) < StepCost) return false;
-	RemainingCost -= StepCost;
-	FFOLDCostPlan Cost;
-	Cost.ActionPoints = StepCost;
-	Cost.Spend(*ASC);
-	return !bFinished;
+	return ASC && FFOLDCostPlan(Points).TrySpend(*ASC) && !bFinished;
 }
 
 void UFOLDTaskBase::OnMoveComplete(FAIRequestID Request, const FPathFollowingResult& Result)

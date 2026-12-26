@@ -3,7 +3,6 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
-#include "GameplayActors/FOLDCharacter.h"
 #include "WidgetCharacterSheet.generated.h"
 
 UCLASS(Blueprintable,BlueprintType, Abstract)

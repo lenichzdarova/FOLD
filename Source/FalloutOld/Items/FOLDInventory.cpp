@@ -1,6 +1,7 @@
 #include "Items/FOLDInventory.h"
 
-#include "AbilitySystemComponent.h"
+#include "GameplayAbilities/FOLDAbilitySystemComponent.h"
+#include "GameplayAbilities/FOLDAbilitySet.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Items/FOLDItem.h"
 #include "Rules/FOLDRuleScope.h"
@@ -171,7 +172,8 @@ bool UFOLDInventory::Equip(UFOLDItemInstance* Item)
 {
 	if (!CanEquip(Item)) return false;
 	Equipment.Add(CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Slot, Item);
-	RefreshGrants();
+	TGuardValue<bool> Guard(bUpdating, true);
+	GrantEquipment(*Item);
 	return true;
 }
 
@@ -185,30 +187,46 @@ bool UFOLDInventory::RestoreEquipment(UFOLDItemInstance* Item)
 
 bool UFOLDInventory::Unequip(FGameplayTag Slot)
 {
-	if (bUpdating || !Equipment.Remove(Slot)) return false;
-	RefreshGrants();
+	TObjectPtr<UFOLDItemInstance> Removed;
+	if (bUpdating || !Equipment.RemoveAndCopyValue(Slot, Removed)) return false;
+
+	TGuardValue<bool> Guard(bUpdating, true);
+	if (auto* ASC = AbilitySystem.Get()) ASC->RevokeAbilities(Removed->GetInstanceID());
 	return true;
 }
 
-void UFOLDInventory::BindAbilities(UAbilitySystemComponent* Component)
+void UFOLDInventory::BindAbilities(UFOLDAbilitySystemComponent* Component)
 {
 	if (AbilitySystem.Get() == Component) return;
-	if (auto* Previous = AbilitySystem.Get()) Grants.Revoke(*Previous);
-	AbilitySystem = Component;
-	RefreshGrants();
-}
-
-void UFOLDInventory::RefreshGrants()
-{
-	auto* ASC = AbilitySystem.Get();
-	if (!ASC || bUpdating) return;
 	TGuardValue<bool> Guard(bUpdating, true);
-	// Reconcile the entire equipment source so overlapping grants survive removal of one item.
-	Grants.Revoke(*ASC);
+	const auto Previous = AbilitySystem;
+	AbilitySystem = Component;
 	for (const auto& Pair : Equipment)
 	{
-		const auto* Definition = CastChecked<UFOLDItemDefinition>(Pair.Value->GetDefinition());
-		if (Definition->Abilities && AbilitySystem.IsValid()) Definition->Abilities->Grant(*ASC, Grants);
+		if (Previous.IsValid()) Previous->RevokeAbilities(Pair.Value->GetInstanceID());
+	}
+
+	if (!Component) return;
+	// Restore in a stable order even if the serialized map's iteration order changed.
+	TArray<FGameplayTag> Slots;
+	Equipment.GetKeys(Slots);
+	Slots.Sort([](const FGameplayTag& A, const FGameplayTag& B)
+	{
+		return A.GetTagName().LexicalLess(B.GetTagName());
+	});
+	for (const auto& Slot : Slots)
+	{
+		if (!AbilitySystem.IsValid() || AbilitySystem.Get() != Component) break;
+		GrantEquipment(*Equipment.FindChecked(Slot));
+	}
+}
+
+void UFOLDInventory::GrantEquipment(UFOLDItemInstance& Item)
+{
+	const auto* Definition = CastChecked<UFOLDItemDefinition>(Item.GetDefinition());
+	if (Definition->Abilities && AbilitySystem.IsValid())
+	{
+		AbilitySystem->GrantAbilities(Item.GetInstanceID(), Item, Definition->Abilities->Abilities);
 	}
 }
 

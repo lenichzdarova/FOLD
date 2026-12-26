@@ -16,11 +16,17 @@ namespace
 
 void UFOLDInputComponent::Initialize(UEnhancedInputComponent* InInputComponent, UInputConfig* InConfig)
 {
+	auto* Subsystem = GetInputSubsystem(GetOwner());
+	if (!IsValid(InInputComponent) || !IsValid(InConfig) || !InConfig->InputMappingContext || !Subsystem) return;
+	if (InputComponent == InInputComponent && Config == InConfig && BoundSubsystem.Get() == Subsystem
+		&& BoundMapping.Get() == InConfig->InputMappingContext.Get()) return;
+
+	ReleaseBindings();
 	InputComponent = InInputComponent;
 	Config = InConfig;
-	auto* Subsystem = GetInputSubsystem(GetOwner());
-	if (!InputComponent || !Config || !Config->InputMappingContext || !Subsystem) return;
-	Subsystem->AddMappingContext(Config->InputMappingContext.Get(), 1);
+	BoundSubsystem = Subsystem;
+	BoundMapping = Config->InputMappingContext.Get();
+	Subsystem->AddMappingContext(BoundMapping.Get(), 1);
 	BindInputEvents();
 }
 
@@ -29,12 +35,22 @@ UInputAction* UFOLDInputComponent::GetInputActionFromConfig(FGameplayTag KeyTag)
 	return Config ? Config->InputActions.FindRef(KeyTag).Get() : nullptr;
 }
 
+void UFOLDInputComponent::ReleaseBindings()
+{
+	if (IsValid(InputComponent.Get())) InputComponent->ClearBindingsForObject(this);
+	// The controller may already have lost its local player during teardown.
+	if (BoundSubsystem.IsValid() && BoundMapping.IsValid())
+	{
+		BoundSubsystem->RemoveMappingContext(BoundMapping.Get());
+	}
+	BoundMapping.Reset();
+	BoundSubsystem.Reset();
+	InputComponent = nullptr;
+	Config = nullptr;
+}
+
 void UFOLDInputComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (IsValid(InputComponent)) InputComponent->ClearBindingsForObject(this);
-	if (auto* Subsystem = GetInputSubsystem(GetOwner()); Subsystem && Config && Config->InputMappingContext)
-	{
-		Subsystem->RemoveMappingContext(Config->InputMappingContext.Get());
-	}
+	ReleaseBindings();
 	Super::EndPlay(EndPlayReason);
 }

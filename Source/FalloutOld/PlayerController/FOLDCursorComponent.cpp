@@ -32,6 +32,10 @@ void UFOLDCursorComponent::Refresh()
 	if (!Hero || (View && View->BlocksGameplay()))
 	{
 		if (View) View->Highlight(nullptr);
+		if (auto* Cursor = PC->FindComponentByClass<UCursorController>())
+		{
+			Cursor->SetCursorContextGameplayTag(FGameplayTag());
+		}
 		return;
 	}
 	Focus.Interactor = Hero->GetOwner();

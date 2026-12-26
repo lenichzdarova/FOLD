@@ -17,6 +17,7 @@ struct FALLOUTOLD_API FFOLDResponse
 	FText Text;
 	FText Reason;
 	bool bEnabled = false;
+	bool bPreviouslyChosen = false;
 };
 
 struct FALLOUTOLD_API FFOLDConversationView
@@ -26,6 +27,10 @@ struct FALLOUTOLD_API FFOLDConversationView
 	FText Notice;
 	TArray<FFOLDResponse> Responses;
 	TArray<FString> Diagnostics;
+	bool HasEnabledResponse() const
+	{
+		return Responses.ContainsByPredicate([](const FFOLDResponse& Row) { return Row.bEnabled; });
+	}
 };
 
 struct FALLOUTOLD_API FFOLDDialogueSession

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Character/FOLDProgression.h"
+#include "Character/FOLDProgressionSettings.h"
 #include "Items/FOLDInventory.h"
 #include "Entities/FOLDEntity.h"
 #include "FOLDCharacterInstance.generated.h"
@@ -23,10 +23,10 @@ struct FALLOUTOLD_API FFOLDCharacterState
 	float MaxHealth = 30.f;
 
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
-	float ActionPoints = 8.f;
+	float ActionPoints = 7.f;
 
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
-	float MaxActionPoints = 8.f;
+	float MaxActionPoints = 7.f;
 };
 
 UCLASS(BlueprintType)
@@ -56,11 +56,29 @@ public:
 	FFOLDProgression Progression;
 
 	UFUNCTION(BlueprintCallable, Category="Progression")
-	bool GainExperience(int32 Amount) { return Progression.GainExperience(Amount); }
+	bool GainExperience(int32 Amount);
+
+	UFUNCTION(BlueprintPure, Category="Progression")
+	FFOLDCharacterStats ReadStats() const;
+
+	UFUNCTION(BlueprintPure, Category="Progression")
+	int32 TrainingPrice(FGameplayTag Skill) const { return Progression.TrainingPrice(Skill); }
+
+	UFUNCTION(BlueprintPure, Category="Progression")
+	int32 AvailablePerks() const { return Progression.AvailablePerks(); }
+
+	UFUNCTION(BlueprintPure, Category="Progression")
+	bool CanLearnPerk(FGameplayTag Perk) const;
 
 	UFUNCTION(BlueprintCallable, Category="Progression")
 	bool Train(FGameplayTag Skill) { return Progression.Train(Skill); }
 
 	UFUNCTION(BlueprintCallable, Category="Progression")
-	bool LearnPerk(FGameplayTag Perk) { return Progression.LearnPerk(Perk); }
+	bool LearnPerk(FGameplayTag Perk);
+
+private:
+	friend struct FFOLDDialogueBridge;
+	void CommitExperience(FFOLDProgression&& Updated);
+	FFOLDCharacterStats EvaluateStats(const UAbilitySystemComponent* ASC) const;
+	UAbilitySystemComponent* FindLiveASC() const;
 };

@@ -1,0 +1,124 @@
+#include "CoreMinimal.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "CommonLocalPlayer.h"
+#include "Core/Experience/FOLDExperienceDefinition.h"
+#include "Core/FOLDGameInstance.h"
+#include "Core/FOLDGameMode.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Dialogue/FOLDDialogueScreen.h"
+#include "Engine/World.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/ConfigCacheIni.h"
+#include "PlayerController/FOLDPlayerController.h"
+#include "UI/FOLDGameUIPolicy.h"
+#include "UI/FOLDHUDLayout.h"
+#include "UI/FOLDInteractionPopup.h"
+#include "UI/FOLDMenuScreen.h"
+#include "UI/FOLDNoticeWidget.h"
+#include "UIExtensionSystem.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDUIBootstrapTest, "FOLD.UI.Bootstrap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDUIBootstrapTest::RunTest(const FString& Parameters)
+{
+	FString Path;
+	GConfig->GetString(TEXT("/Script/Engine.Engine"), TEXT("LocalPlayerClassName"), Path, GEngineIni);
+	TestEqual(TEXT("CommonGame player"), Path, UCommonLocalPlayer::StaticClass()->GetPathName());
+	GConfig->GetString(TEXT("/Script/EngineSettings.GameMapsSettings"), TEXT("GameInstanceClass"), Path, GEngineIni);
+	TestEqual(TEXT("Game instance"), Path, UFOLDGameInstance::StaticClass()->GetPathName());
+	GConfig->GetString(TEXT("/Script/FalloutOld.FOLDUIManagerSubsystem"), TEXT("DefaultUIPolicyClass"), Path, GGameIni);
+	TestEqual(TEXT("Native UI policy"), Path, UFOLDGameUIPolicy::StaticClass()->GetPathName());
+
+	auto* Mode = LoadClass<AFOLDGameMode>(nullptr, TEXT("/Game/Blueprints/BP_FOLD_GameMode.BP_FOLD_GameMode_C"));
+	if (!TestNotNull(TEXT("Project GameMode"), Mode)) return false;
+	const auto& Controller = Mode->GetDefaultObject<AFOLDGameMode>()->PlayerControllerClass;
+	TestTrue(TEXT("Controller notifies CommonGame"), Controller && Controller->IsChildOf(AFOLDPlayerController::StaticClass()));
+
+	const auto HUDInput = GetDefault<UFOLDHUDLayout>()->GetDesiredInputConfig();
+	const auto DialogueInput = GetDefault<UFOLDDialogueScreen>()->GetDesiredInputConfig();
+	const auto ActionInput = GetDefault<UFOLDInteractionPopup>()->GetDesiredInputConfig();
+	TestTrue(TEXT("HUD keeps point-and-click input"), HUDInput.IsSet()
+		&& HUDInput->GetInputMode() == ECommonInputMode::All
+		&& HUDInput->GetMouseCaptureMode() == EMouseCaptureMode::NoCapture);
+	TestTrue(TEXT("Dialogue owns input"), DialogueInput.IsSet() && DialogueInput->GetInputMode() == ECommonInputMode::Menu);
+	TestTrue(TEXT("Context menu owns input"), ActionInput.IsSet() && ActionInput->GetInputMode() == ECommonInputMode::Menu);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDHUDSettingsTest, "FOLD.UI.Experience",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDHUDSettingsTest::RunTest(const FString& Parameters)
+{
+	auto* Experience = NewObject<UFOLDExperienceDefinition>();
+	FString Error;
+	TestTrue(TEXT("No authored UI required"), Experience->ValidateConfiguration(Error));
+	auto& Entry = Experience->HUDWidgets.AddDefaulted_GetRef();
+	Entry.Point = FOLDTags::HUDStatus;
+	TestFalse(TEXT("Reject empty widget"), Experience->ValidateConfiguration(Error));
+	Entry.Widget = UFOLDMenuScreen::StaticClass();
+	TestFalse(TEXT("Reject abstract class"), Experience->ValidateConfiguration(Error));
+	Entry.Widget = UFOLDNoticeWidget::StaticClass();
+	Entry.Point = FOLDTags::LayerGame;
+	TestFalse(TEXT("Reject layer as extension point"), Experience->ValidateConfiguration(Error));
+	Entry.Point = FOLDTags::HUDStatus;
+	TestTrue(TEXT("Valid widget"), Experience->ValidateConfiguration(Error));
+	TestTrue(TEXT("Persistent HUD"), Entry.Matches(EFOLDPlayMode::Combat) && Entry.Matches(EFOLDPlayMode::Exploration));
+	Entry.Context = EFOLDHUDContext::Combat;
+	TestTrue(TEXT("Combat only"), Entry.Matches(EFOLDPlayMode::Combat) && !Entry.Matches(EFOLDPlayMode::Exploration));
+	Entry.Context = EFOLDHUDContext::Exploration;
+	TestTrue(TEXT("Exploration only"), !Entry.Matches(EFOLDPlayMode::Combat) && Entry.Matches(EFOLDPlayMode::Exploration));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDUIExtensionTest, "FOLD.UI.ExtensionLifetime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDUIExtensionTest::RunTest(const FString& Parameters)
+{
+	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("World"), World)) return false;
+	if (auto* Extensions = World->GetSubsystem<UUIExtensionSubsystem>())
+	{
+		auto* Owner = NewObject<UObject>();
+		auto* Other = NewObject<UObject>();
+		int32 Added = 0;
+		int32 Removed = 0;
+		auto Register = [Extensions](UObject* Context)
+		{
+			return Extensions->RegisterExtensionAsWidgetForContext(
+				FOLDTags::HUDNotices, Context, UFOLDNoticeWidget::StaticClass(), -1);
+		};
+		auto Widget = Register(Owner);
+		auto Point = Extensions->RegisterExtensionPointForContext(
+			FOLDTags::HUDNotices, Owner, EUIExtensionPointMatch::ExactMatch, { UUserWidget::StaticClass() },
+			FExtendExtensionPointDelegate::CreateLambda(
+				[&Added, &Removed](EUIExtensionAction Action, const FUIExtensionRequest&)
+				{
+					if (Action == EUIExtensionAction::Added) ++Added;
+					else ++Removed;
+				}));
+		TestEqual(TEXT("Late point sees existing widget"), Added, 1);
+		auto Foreign = Register(Other);
+		Foreign.Unregister();
+		TestEqual(TEXT("Other context ignored"), Added, 1);
+		TestEqual(TEXT("Other context cannot remove our widget"), Removed, 0);
+		Widget.Unregister();
+		TestEqual(TEXT("Owned widget removed once"), Removed, 1);
+		Point.Unregister();
+		auto Next = Register(Owner);
+		Next.Unregister();
+		TestEqual(TEXT("Released point stays silent"), Added, 1);
+	}
+	else
+	{
+		AddError(TEXT("Missing UIExtension subsystem"));
+	}
+	World->DestroyWorld(false);
+	return true;
+}
+
+#endif

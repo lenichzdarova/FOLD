@@ -16,6 +16,62 @@ bool FOLDGrid::AcceptProjection(const FVector& Desired, const FVector& Projected
 		&& FMath::Abs(Desired.Z - Projected.Z) <= Height;
 }
 
+bool FOLDGrid::FPlacementClaim::Blocks(const FVector& Start, const FPlacementClaim& Destination) const
+{
+	const FVector& End = Destination.Location;
+	const double Height = HalfHeight + Destination.HalfHeight;
+	if (Location.Z - FMath::Max(Start.Z, End.Z) >= Height
+		|| FMath::Min(Start.Z, End.Z) - Location.Z >= Height) return false;
+
+	const FVector2D Closest = FMath::ClosestPointOnSegment2D(FVector2D(Location), FVector2D(Start), FVector2D(End));
+	return (Closest - FVector2D(Location)).SizeSquared() < FMath::Square(Radius + Destination.Radius);
+}
+
+bool FOLDGrid::FindNearestCenter(const FVector& Feet, double Size, int32 Rings, FStep Probe, FVector& Out)
+{
+	constexpr int32 MaxPlacementRings = 32;
+	if (Feet.ContainsNaN() || !FMath::IsFinite(Size) || Size <= 0. || Rings < 0 || Rings > MaxPlacementRings) return false;
+	const FVector Origin = Center(Feet, Size);
+	FVector Result;
+	auto TryCenter = [&](const FVector& Desired)
+	{
+		if (!Probe(Feet, Desired, Result) || Result.ContainsNaN()) return false;
+		Out = Result;
+		return true;
+	};
+	if (TryCenter(Origin)) return true;
+
+	// Rings overlap in actual distance from the pawn. Order all remaining centers
+	// by XY distance and break exact ties by coordinates, independent of container order.
+	struct FCandidate
+	{
+		FVector Point;
+		double DistanceSquared;
+		bool operator<(const FCandidate& Other) const
+		{
+			if (DistanceSquared != Other.DistanceSquared) return DistanceSquared < Other.DistanceSquared;
+			return Point.X == Other.Point.X ? Point.Y < Other.Point.Y : Point.X < Other.Point.X;
+		}
+	};
+	TArray<FCandidate> Candidates;
+	for (int32 X = -Rings; X <= Rings; ++X)
+	{
+		for (int32 Y = -Rings; Y <= Rings; ++Y)
+		{
+			if (X == 0 && Y == 0) continue;
+			const FVector Point(Origin.X + X * Size, Origin.Y + Y * Size, Feet.Z);
+			Candidates.HeapPush(FCandidate{Point, FVector::DistSquared2D(Feet, Point)});
+		}
+	}
+	while (!Candidates.IsEmpty())
+	{
+		FCandidate Next;
+		Candidates.HeapPop(Next);
+		if (TryCenter(Next.Point)) return true;
+	}
+	return false;
+}
+
 double FOLDGrid::MinimumSteps(const FVector& From, const FVector& To, double Size)
 {
 	return FMath::Max(FMath::Abs(To.X - From.X), FMath::Abs(To.Y - From.Y)) / Size;

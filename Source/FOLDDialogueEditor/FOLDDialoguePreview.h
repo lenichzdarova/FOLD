@@ -41,8 +41,11 @@ private:
 	FFOLDRulePlan Plan;
 	FFOLDDialogueSession Session;
 	TArray<FString> Diagnostics;
+	FGuid StartNode;
 
 	FReply ResetPreview();
+	FReply RepeatPreview();
+	void BeginPreview(FGuid From, FFOLDRuleContext Inputs);
 	void Respond(FFOLDChoiceToken Token);
 	void Display();
 	void Stop(const FString& Reason);

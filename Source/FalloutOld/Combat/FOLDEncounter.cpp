@@ -7,6 +7,7 @@
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
 #include "GameplayAbilities/Costs/FOLDAbilityCost.h"
 #include "GameplayActors/FOLDCharacter.h"
+#include "Navigation/FOLDNavigationSubsystem.h"
 #include "TimerManager.h"
 
 namespace
@@ -20,9 +21,15 @@ namespace
 
 bool UFOLDEncounter::Start(const TArray<AFOLDCharacter*>& Allies, const TArray<AFOLDCharacter*>& Opponents)
 {
+	return TryStart(Allies, Opponents, []() { return true; }) == EFOLDEncounterStart::Started;
+}
+
+EFOLDEncounterStart UFOLDEncounter::TryStart(const TArray<AFOLDCharacter*>& Allies,
+	const TArray<AFOLDCharacter*>& Opponents, TFunctionRef<bool()> Prepare)
+{
 	auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
-	if (bChanging || bAttacking || !Order.IsEmpty() || !Modes || Modes->IsApplyingMode()
-		|| Allies.IsEmpty() || Opponents.IsEmpty()) return false;
+	if (bChanging || bAttacking || HasEncounter() || !Modes || Modes->IsChangingMode())
+		return EFOLDEncounterStart::Busy;
 	TGuardValue<bool> Guard(bChanging, true);
 	TArray<FParticipant> Participants;
 	TSet<AFOLDCharacter*> Seen;
@@ -34,24 +41,54 @@ bool UFOLDEncounter::Start(const TArray<AFOLDCharacter*>& Allies, const TArray<A
 			const auto* Instance = Member->CharacterExtension->GetCharacterInstance();
 			if (!Instance) return false;
 			Seen.Add(Member);
-			Participants.Add(FParticipant{ Member, Instance->Progression.Attributes.Initiative(), bNPC });
+			Participants.Add(FParticipant{ Member, Instance->ReadStats().Sequence, bNPC });
 		}
 		return true;
 	};
-	if (!AddTeam(Allies, false) || !AddTeam(Opponents, true)) return false;
+	if (Allies.IsEmpty() || !AddTeam(Allies, false)) return EFOLDEncounterStart::InvalidAllies;
+	if (Opponents.IsEmpty() || !AddTeam(Opponents, true)) return EFOLDEncounterStart::InvalidOpponents;
 	Participants.StableSort([](const FParticipant& A, const FParticipant& B) { return A.Initiative > B.Initiative; });
 
-	if (!Modes->IsInCombat() && !Modes->SetMode(EFOLDPlayMode::Combat)) return false;
+	// Preflight before committing dialogue effects or cancelling exploration commands.
+	auto* Navigation = GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>();
+	TArray<APawn*> Agents;
+	for (const auto& Entry : Participants) Agents.Add(Entry.Character.Get());
+	FFOLDCombatPlacement Placement;
+	if (!Navigation || !Navigation->PlanCombatEntry(Agents, Placement)) return EFOLDEncounterStart::NoPlacement;
+
+	// Party, mode and command delegates can remove an actor synchronously.
+	auto Ready = [&Participants]()
+	{
+		return !Participants.ContainsByPredicate([](const FParticipant& Entry)
+		{
+			return !IsCombatant(Entry.Character.Get());
+		});
+	};
+	if (!Prepare()) return EFOLDEncounterStart::Rejected;
+	if (!Ready()) return EFOLDEncounterStart::Interrupted;
+
+	const bool bEnterCombat = !Modes->IsInCombat();
+	// A real mode change already stops commands through BeforeModeChange.
+	if (!bEnterCombat)
+	{
+		for (const auto& Entry : Participants)
+		{
+			if (auto* Member = Entry.Character.Get()) Member->Actions->CancelActive();
+		}
+		if (!Modes->IsInCombat() || !Ready()) return EFOLDEncounterStart::Interrupted;
+	}
+	if (!Modes->EnterCombat(Placement) || !Modes->IsInCombat() || !Ready())
+	{
+		if (bEnterCombat && Modes->IsInCombat()) Modes->SetMode(EFOLDPlayMode::Exploration);
+		return EFOLDEncounterStart::Interrupted;
+	}
+
 	Order = MoveTemp(Participants);
 	Modes->OnModeChanged.AddUniqueDynamic(this, &UFOLDEncounter::OnModeChanged);
 	Tactics = NewObject<UFOLDTactics>(this);
 	GetWorld()->GetTimerManager().SetTimer(Timer, this, &UFOLDEncounter::UpdateTurn, 0.25f, true);
-	for (auto* Member : Seen)
-	{
-		if (IsValid(Member)) Member->Actions->CancelActive();
-	}
-	if (!Order.IsEmpty()) NextTurn();
-	return !Order.IsEmpty();
+	NextTurn();
+	return HasEncounter() ? EFOLDEncounterStart::Started : EFOLDEncounterStart::Interrupted;
 }
 
 AFOLDCharacter* UFOLDEncounter::GetActive() const
@@ -106,9 +143,7 @@ void UFOLDEncounter::NextTurn()
 	bNPCActed = false;
 	TurnStarted = GetWorld()->GetTimeSeconds();
 	auto* Active = GetActive();
-	auto* ASC = Active->GetAbilitySystemComponent();
-	ASC->SetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute(),
-		ASC->GetNumericAttributeBase(UFOLDActionPointSet::GetMaxPointsAttribute()));
+	UFOLDActionPointSet::Refill(*Active->GetAbilitySystemComponent());
 	if (GetActive() == Active) OnTurnChanged.Broadcast(Active);
 }
 
@@ -147,11 +182,11 @@ void UFOLDEncounter::UpdateTurn()
 
 EFOLDActionResult UFOLDEncounter::EvaluateAttack(AFOLDCharacter* Source, AFOLDCharacter* Target) const
 {
-	if (!CanAct(Source) || !IsCombatant(Source)) return EFOLDActionResult::NotReady;
+	if (!HasEncounter() || !CanAct(Source) || !IsCombatant(Source)) return EFOLDActionResult::NotReady;
 	if (!IsCombatant(Target) || !IsHostile(Source, Target)) return EFOLDActionResult::InvalidTarget;
 	if (AttackCost <= 0 || !FMath::IsFinite(Damage) || Damage <= 0.f
 		|| !FMath::IsFinite(AttackRange) || AttackRange <= 0.f) return EFOLDActionResult::RequirementsNotMet;
-	if (FFOLDCostPlan::AvailableActionPoints(*Source->GetAbilitySystemComponent()) < AttackCost)
+	if (!FFOLDCostPlan(AttackCost).CanAfford(*Source->GetAbilitySystemComponent()))
 		return EFOLDActionResult::NotEnoughActionPoints;
 	if (Source->GetDistanceTo(Target) > AttackRange) return EFOLDActionResult::OutOfRange;
 	FCollisionQueryParams Query;
@@ -168,15 +203,13 @@ EFOLDActionResult UFOLDEncounter::Attack(AFOLDCharacter* Source, AFOLDCharacter*
 	if (Result != EFOLDActionResult::Success) return Result;
 	TGuardValue<bool> Guard(bAttacking, true);
 	auto* ASC = CastChecked<UFOLDAbilitySystemComponent>(Source->GetAbilitySystemComponent());
-	const auto Points = UFOLDActionPointSet::GetCurrentPointsAttribute();
-	const float Before = ASC->GetNumericAttributeBase(Points);
-	ASC->SetNumericAttributeBase(Points, Before - AttackCost);
-	if (!IsValid(ASC) || GetActive() != Source || !IsCombatant(Target) || !ASC->ApplyHealthDelta(Target, -Damage))
+	const bool bApplied = FFOLDCostPlan::TrySpendForAction(*ASC, AttackCost, [this, ASC, Source, Target]()
 	{
-		if (IsValid(ASC)) ASC->SetNumericAttributeBase(Points, Before);
-		return EFOLDActionResult::Failed;
-	}
-	return EFOLDActionResult::Success;
+		// Attribute listeners can end combat or remove a participant during the debit.
+		return GetActive() == Source && IsCombatant(Source) && IsCombatant(Target)
+			&& ASC->ApplyHealthDelta(Target, -Damage);
+	});
+	return bApplied ? EFOLDActionResult::Success : EFOLDActionResult::Failed;
 }
 
 void UFOLDEncounter::OnModeChanged(EFOLDPlayMode PreviousMode, EFOLDPlayMode NewMode)

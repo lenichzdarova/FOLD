@@ -2,6 +2,17 @@
 
 namespace FOLDTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(LayerGame, "UI.Layer.Game");
+	UE_DEFINE_GAMEPLAY_TAG(LayerGameMenu, "UI.Layer.GameMenu");
+	UE_DEFINE_GAMEPLAY_TAG(LayerDialogue, "UI.Layer.Dialogue");
+	UE_DEFINE_GAMEPLAY_TAG(LayerMenu, "UI.Layer.Menu");
+	UE_DEFINE_GAMEPLAY_TAG(LayerModal, "UI.Layer.Modal");
+	UE_DEFINE_GAMEPLAY_TAG(HUDRoot, "UI.Extension.HUD");
+	UE_DEFINE_GAMEPLAY_TAG(HUDParty, "UI.Extension.HUD.Party");
+	UE_DEFINE_GAMEPLAY_TAG(HUDStatus, "UI.Extension.HUD.Status");
+	UE_DEFINE_GAMEPLAY_TAG(HUDActions, "UI.Extension.HUD.Actions");
+	UE_DEFINE_GAMEPLAY_TAG(HUDNotices, "UI.Extension.HUD.Notices");
+
 	UE_DEFINE_GAMEPLAY_TAG(Talk, "Interaction.Type.Talk");
 	UE_DEFINE_GAMEPLAY_TAG(Attack, "GameplayAbilities.Ability.Attack");
 	UE_DEFINE_GAMEPLAY_TAG(MoveToLocation, "GameplayAbilities.Ability.MoveToLocation");

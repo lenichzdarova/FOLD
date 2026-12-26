@@ -27,6 +27,8 @@ public:
 	FGuid GetActorGuid(FGameplayTag ActorTag) const;
 
 private:
+	// Startup publishes the complete, validated role table before any PostLoadInit callback.
+	friend class FFOLDWorldRestore;
 	const UFOLDIdentityComponent* FindIdentity(FGameplayTag ActorTag) const;
 	TMap<FGameplayTag, TWeakObjectPtr<UFOLDIdentityComponent>> ActorRefs;
 };

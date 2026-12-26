@@ -6,6 +6,7 @@
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "FOLDCharacterDefinition.generated.h"
 
+class UFOLDPerkCatalog;
 class UAttributeListConfig;
 class USkillListConfig;
 
@@ -41,7 +42,7 @@ public:
 	int32 InitialHealth = 30;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character", meta=(ClampMin="0"))
-	int32 InitialActionPoints = 8;
+	int32 InitialActionPoints = 7;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	TArray<TObjectPtr<UFOLDAbilitySet>> AbilitySets;
@@ -50,7 +51,17 @@ public:
 	FFOLDAttributes Attributes;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
-	bool bDeriveResources = false;
+	bool bDeriveResources = true;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character", meta=(Categories="Character.Skills"))
+	FGameplayTagContainer TaggedSkills;
+
+	// Final starting ranks for exceptional NPCs, including any tagged skill bonus.
+	UPROPERTY(EditDefaultsOnly, Category="Character", meta=(Categories="Character.Skills"))
+	TMap<FGameplayTag, int32> StartingRanks;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	TObjectPtr<UFOLDPerkCatalog> PerkCatalog;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	FGameplayTag Faction;
@@ -59,4 +70,8 @@ public:
 	FGameplayTagContainer Traits;
 
 	bool BuildProgression(FFOLDProgression& OutProgression) const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
 };

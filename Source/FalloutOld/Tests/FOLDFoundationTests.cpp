@@ -20,6 +20,7 @@ bool FFOLDRegistryTest::RunTest(const FString& Parameters)
 	auto* GI = NewObject<UGameInstance>();
 	auto* Registry = NewObject<UFOLDEntitySubsystem>(GI);
 	auto* Definition = NewObject<UFOLDCharacterDefinition>();
+	Definition->bDeriveResources = false;
 	Definition->InitialHealth = 47;
 	Definition->InitialActionPoints = 6;
 	const FGuid ID = FGuid::NewGuid();

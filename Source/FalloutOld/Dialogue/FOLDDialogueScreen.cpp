@@ -5,6 +5,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "InputCoreTypes.h"
+#include "Widgets/SNullWidget.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
@@ -12,7 +13,6 @@
 
 TSharedRef<SWidget> UFOLDDialogueScreen::RebuildWidget()
 {
-	SetIsFocusable(true);
 	return SNew(SBorder)
 		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 		.BorderBackgroundColor(FLinearColor(0.004f, 0.006f, 0.004f, 0.72f))
@@ -32,7 +32,7 @@ void UFOLDDialogueScreen::Present(const FFOLDConversationView& View, UTexture2D*
 	ContentBox->SetContent(FOLDDialoguePanel::Build(View, Texture,
 		[Weak](FFOLDChoiceToken Token) { if (Weak.IsValid()) Weak->SelectReply(Token); },
 		[Weak]() { if (Weak.IsValid()) Weak->DeactivateWidget(); }));
-	SetKeyboardFocus();
+	if (IsActivated()) RequestRefreshFocus();
 }
 
 void UFOLDDialogueScreen::SelectReply(FFOLDChoiceToken Token)
@@ -43,11 +43,6 @@ void UFOLDDialogueScreen::SelectReply(FFOLDChoiceToken Token)
 
 FReply UFOLDDialogueScreen::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
-	if (Event.GetKey() == EKeys::Escape)
-	{
-		DeactivateWidget();
-		return FReply::Handled();
-	}
 	static const TArray<FKey> Keys{ EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five,
 		EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
 	const int32 Index = Keys.IndexOfByKey(Event.GetKey());
@@ -61,7 +56,13 @@ FReply UFOLDDialogueScreen::NativeOnKeyDown(const FGeometry& Geometry, const FKe
 
 void UFOLDDialogueScreen::NativeOnDeactivated()
 {
-	if (auto* System = GetWorld() ? GetWorld()->GetSubsystem<UFOLDDialogueSubsystem>() : nullptr) System->Close();
+	Choices.Reset();
+	Portrait = nullptr;
+	if (ContentBox) ContentBox->SetContent(SNullWidget::NullWidget);
+	if (auto* System = GetWorld() ? GetWorld()->GetSubsystem<UFOLDDialogueSubsystem>() : nullptr)
+	{
+		System->OnScreenDeactivated(this);
+	}
 	Super::NativeOnDeactivated();
 }
 
