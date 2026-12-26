@@ -12,6 +12,22 @@ class APawn;
 class UNavigationQueryFilter;
 struct FAIMoveRequest;
 
+// Transient, synchronous plan. No commands, transforms or AP change during planning.
+struct FALLOUTOLD_API FFOLDCombatPlacement
+{
+	bool IsEmpty() const { return Entries.IsEmpty(); }
+
+private:
+	friend class UFOLDNavigationSubsystem;
+	struct FEntry
+	{
+		TWeakObjectPtr<APawn> Agent;
+		FVector Start;
+		FOLDGrid::FPlacementClaim Claim;
+	};
+	TArray<FEntry> Entries;
+};
+
 // Optional on FOLDCharacterDefinition. Cell size belongs to the world, not to an agent.
 UCLASS(meta=(DisplayName="Navigation"))
 class FALLOUTOLD_API UFOLDNavigationFragment : public UFOLDEntityFragment
@@ -89,6 +105,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Navigation")
 	bool FindCombatPath(APawn* Agent, FVector Destination, TArray<FVector>& OutPoints) const;
 
+	bool PlanCombatEntry(const TArray<APawn*>& Agents, FFOLDCombatPlacement& Out) const;
+
+	bool ApplyCombatEntry(const FFOLDCombatPlacement& Plan) const;
+
 	bool PrepareMove(AAIController& Controller, FAIMoveRequest& Request, float InteractionRange,
 		FFOLDMovePlan& OutPlan) const;
 	FOLDGrid::EPathStatus AdvanceCombatPath(AAIController& Controller, const FAIMoveRequest& Request,
@@ -113,4 +133,7 @@ private:
 
 	UPROPERTY(Config)
 	int32 MaxExpandedCells = 512;
+
+	UPROPERTY(Config)
+	int32 CombatPlacementRings = 2;
 };

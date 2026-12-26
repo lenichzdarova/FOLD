@@ -47,7 +47,12 @@ void UFOLDPlayerInputHandler::OnToggleCombat()
 		if (Selection && Selection->GetSelected() == Encounter->GetActive()) Encounter->EndTurn(Encounter->GetActive());
 		return;
 	}
-	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()) Modes->ToggleCombatMode();
+	auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	if (Modes && !Modes->ToggleCombatMode() && !Modes->IsChangingMode() && !Modes->IsInCombat())
+	{
+		if (auto* Presenter = GetOwner()->FindComponentByClass<UFOLDInteractionPresenter>())
+			Presenter->ShowNotice(NSLOCTEXT("FOLD", "CombatNoPlacement", "Нет свободного места для начала боя."));
+	}
 }
 
 void UFOLDPlayerInputHandler::OnCursorAction(const FInputActionValue& InputValue)

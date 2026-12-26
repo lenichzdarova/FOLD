@@ -7,6 +7,7 @@
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
 #include "GameplayAbilities/Costs/FOLDAbilityCost.h"
 #include "GameplayActors/FOLDCharacter.h"
+#include "Navigation/FOLDNavigationSubsystem.h"
 #include "TimerManager.h"
 
 namespace
@@ -48,6 +49,13 @@ EFOLDEncounterStart UFOLDEncounter::TryStart(const TArray<AFOLDCharacter*>& Alli
 	if (Opponents.IsEmpty() || !AddTeam(Opponents, true)) return EFOLDEncounterStart::InvalidOpponents;
 	Participants.StableSort([](const FParticipant& A, const FParticipant& B) { return A.Initiative > B.Initiative; });
 
+	// Preflight before committing dialogue effects or cancelling exploration commands.
+	auto* Navigation = GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>();
+	TArray<APawn*> Agents;
+	for (const auto& Entry : Participants) Agents.Add(Entry.Character.Get());
+	FFOLDCombatPlacement Placement;
+	if (!Navigation || !Navigation->PlanCombatEntry(Agents, Placement)) return EFOLDEncounterStart::NoPlacement;
+
 	// Party, mode and command delegates can remove an actor synchronously.
 	auto Ready = [&Participants]()
 	{
@@ -60,12 +68,16 @@ EFOLDEncounterStart UFOLDEncounter::TryStart(const TArray<AFOLDCharacter*>& Alli
 	if (!Ready()) return EFOLDEncounterStart::Interrupted;
 
 	const bool bEnterCombat = !Modes->IsInCombat();
-	if (bEnterCombat && !Modes->SetMode(EFOLDPlayMode::Combat)) return EFOLDEncounterStart::Interrupted;
-	for (const auto& Entry : Participants)
+	// A real mode change already stops commands through BeforeModeChange.
+	if (!bEnterCombat)
 	{
-		if (auto* Member = Entry.Character.Get()) Member->Actions->CancelActive();
+		for (const auto& Entry : Participants)
+		{
+			if (auto* Member = Entry.Character.Get()) Member->Actions->CancelActive();
+		}
+		if (!Modes->IsInCombat() || !Ready()) return EFOLDEncounterStart::Interrupted;
 	}
-	if (!Modes->IsInCombat() || !Ready())
+	if (!Modes->EnterCombat(Placement) || !Modes->IsInCombat() || !Ready())
 	{
 		if (bEnterCombat && Modes->IsInCombat()) Modes->SetMode(EFOLDPlayMode::Exploration);
 		return EFOLDEncounterStart::Interrupted;

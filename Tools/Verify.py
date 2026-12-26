@@ -60,6 +60,7 @@ EXPECTED_TESTS = {
     "FOLD.Experience.Validation",
     "FOLD.Grid.ShortestPath",
     "FOLD.Grid.Floors",
+    "FOLD.Grid.CombatPlacement",
     "FOLD.Grid.ReachableArea",
     "FOLD.Grid.Reservations",
     "FOLD.Navigation.BlueprintParents",

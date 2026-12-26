@@ -102,6 +102,32 @@ namespace
 			return !Reservations.IsBlocked(Out, Owner) && ClearSegment(From, Out);
 		}
 
+		bool PlacementTarget(const FVector& Desired, FVector& Target) const
+		{
+			FVector Surface;
+			if (!Step(Feet, Desired, Surface)) return false;
+			const auto* Body = Cast<UPrimitiveComponent>(Agent.GetRootComponent());
+			auto* Movement = Cast<UCharacterMovementComponent>(Agent.GetMovementComponent());
+			if (!Body || !Movement) return false;
+
+			// Recast heights are quantized. Place the capsule at walking clearance
+			// over the actual floor, preserving the offset from feet to actor origin.
+			Target = Agent.GetActorLocation() + (Surface - Feet);
+			const float Clearance = (UCharacterMovementComponent::MIN_FLOOR_DIST
+				+ UCharacterMovementComponent::MAX_FLOOR_DIST) * 0.5f;
+			Target.Z += Clearance;
+			FFindFloorResult Floor;
+			Movement->FindFloor(Target, Floor, false);
+			if (!Floor.IsWalkableFloor()) return false;
+			Target.Z += Clearance - Floor.GetDistanceToFloor();
+			if (FMath::Abs(Target.Z - Agent.GetActorLocation().Z) > Settings.MaxProjectionHeight) return false;
+
+			const FCollisionQueryParams Params(SCENE_QUERY_STAT(FOLDGridPlacement), false, &Agent);
+			return !Agent.GetWorld()->OverlapBlockingTestByChannel(Target, FQuat::Identity,
+				Body->GetCollisionObjectType(), FCollisionShape::MakeCapsule(Radius, HalfHeight), Params,
+				FCollisionResponseParams(Body->GetCollisionResponseToChannels()));
+		}
+
 		int32 InitialSteps(double CellSize, const FVector& Start) const
 		{
 			// Alignment within the current cell is free. Escaping to a neighbor costs a step.
@@ -111,7 +137,7 @@ namespace
 		bool FindStart(double CellSize, FVector& Start) const
 		{
 			if (Feet.ContainsNaN()) return false;
-			// A free-roaming pawn can enter combat next to a wall with its cell center off mesh.
+			// Recover a displaced pawn during a paid move. Entry placement runs only once.
 			const FVector Center = FOLDGrid::Center(Feet, CellSize);
 			if (Step(Feet, Center, Start)) return true;
 			const FVector Directions[] = {FVector(1, 0, 0), FVector(0, 1, 0), FVector(-1, 0, 0), FVector(0, -1, 0)};
@@ -173,6 +199,73 @@ bool UFOLDNavigationSubsystem::IsInCombat() const
 bool UFOLDNavigationSubsystem::HasValidGrid() const
 {
 	return FMath::IsFinite(CellSize) && CellSize >= 10.f && MaxExpandedCells > 0;
+}
+
+bool UFOLDNavigationSubsystem::PlanCombatEntry(const TArray<APawn*>& Agents, FFOLDCombatPlacement& Out) const
+{
+	Out = {};
+	if (Agents.IsEmpty() || !HasValidGrid()) return false;
+	FFOLDCombatPlacement Plan;
+	for (APawn* Agent : Agents)
+	{
+		auto* Controller = IsValid(Agent) ? Cast<AAIController>(Agent->GetController()) : nullptr;
+		if (!IsValid(Controller) || Controller->GetPawn() != Agent || Agent->GetWorld() != GetWorld()) return false;
+		const FFOLDAgentQuery Query(*Controller, Reservations);
+		if (!Query.Data) return false;
+		const FVector Start = Agent->GetActorLocation();
+		auto Probe = [&](const FVector&, const FVector& Desired, FVector& Target)
+		{
+			if (!Query.PlacementTarget(Desired, Target)) return false;
+			const FOLDGrid::FPlacementClaim Destination{Target, Query.Radius, Query.HalfHeight};
+			return !Plan.Entries.ContainsByPredicate([&](const auto& Entry)
+			{
+				return Entry.Claim.Blocks(Start, Destination);
+			});
+		};
+		FVector Destination;
+		if (!FOLDGrid::FindNearestCenter(Query.Feet, CellSize, CombatPlacementRings, Probe, Destination)) return false;
+		Plan.Entries.Add({Agent, Start, {Destination, Query.Radius, Query.HalfHeight}});
+	}
+	Out = MoveTemp(Plan);
+	return true;
+}
+
+bool UFOLDNavigationSubsystem::ApplyCombatEntry(const FFOLDCombatPlacement& Plan) const
+{
+	if (Plan.IsEmpty()) return false;
+	using FEntry = FFOLDCombatPlacement::FEntry;
+	const auto& Entries = Plan.Entries;
+	// Cancellation and overlap callbacks can invalidate a previously valid placement.
+	int32 Applied = 0;
+	for (const FEntry& Entry : Entries)
+	{
+		APawn* Agent = Entry.Agent.Get();
+		if (!Agent || !Agent->GetActorLocation().Equals(Entry.Start)) break;
+		auto* Controller = Cast<AAIController>(Agent->GetController());
+		if (!IsValid(Controller) || Controller->GetPawn() != Agent || Agent->GetWorld() != GetWorld()) break;
+		const FFOLDAgentQuery Query(*Controller, Reservations);
+		const FVector& Destination = Entry.Claim.Location;
+		FVector Desired = Destination;
+		Desired.Z = Query.Feet.Z;
+		FVector Target;
+		if (!Query.PlacementTarget(Desired, Target) || !Target.Equals(Destination)) break;
+		Agent->GetMovementComponent()->StopMovementImmediately();
+		if (!Entry.Start.Equals(Destination)
+			&& !Agent->SetActorLocation(Destination, false, nullptr, ETeleportType::TeleportPhysics)) break;
+		++Applied;
+	}
+	if (Applied == Entries.Num() && !Entries.ContainsByPredicate([](const FEntry& Entry)
+	{
+		return !Entry.Agent.IsValid() || !Entry.Agent->GetActorLocation().Equals(Entry.Claim.Location);
+	})) return true;
+
+	while (Applied > 0)
+	{
+		const auto& Entry = Entries[--Applied];
+		if (auto* Agent = Entry.Agent.Get())
+			Agent->SetActorLocation(Entry.Start, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	return false;
 }
 
 int32 UFOLDNavigationSubsystem::GetStepCost(const APawn& Agent) const

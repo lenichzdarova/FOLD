@@ -39,6 +39,55 @@ bool FFOLDGridPathTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDGridPlacementTest, "FOLD.Grid.CombatPlacement",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDGridPlacementTest::RunTest(const FString& Parameters)
+{
+	const FVector Feet(98, 97, 8);
+	TSet<FVector> Blocked;
+	int32 Probes = 0;
+	auto Probe = [&](const FVector& From, const FVector& Desired, FVector& Result)
+	{
+		++Probes;
+		if (Blocked.Contains(Desired)) return false;
+		Result = FVector(Desired.X, Desired.Y, From.Z + 3.);
+		return true;
+	};
+	FVector Point;
+	TestTrue(TEXT("Free center uses projected floor"), FOLDGrid::FindNearestCenter(Feet, 100., 2, Probe, Point)
+		&& Point == FVector(50, 50, 11));
+	TestEqual(TEXT("One probe for a free center"), Probes, 1);
+	Blocked.Add(FVector(50, 50, 8));
+	Blocked.Add(FVector(150, 50, 8));
+	Blocked.Add(FVector(50, 150, 8));
+	TestTrue(TEXT("Near diagonal wins over a farther cardinal"), FOLDGrid::FindNearestCenter(Feet, 100., 2, Probe, Point)
+		&& Point == FVector(150, 150, 11));
+	TestTrue(TEXT("Prefer own cell at a boundary"), FOLDGrid::FindNearestCenter(FVector(0, -100, 8), 100., 1, Probe, Point)
+		&& Point == FVector(50, -50, 11));
+
+	auto Sparse = [](const FVector&, const FVector& Desired, FVector& Result)
+	{
+		Result = Desired;
+		return Desired.X == 250. || (Desired.X == -50. && Desired.Y == -50.);
+	};
+	TestTrue(TEXT("Second ring can be closer than first"), FOLDGrid::FindNearestCenter(Feet, 100., 2, Sparse, Point)
+		&& Point == FVector(250, 50, 8));
+	TestTrue(TEXT("Respect ring limit"), FOLDGrid::FindNearestCenter(Feet, 100., 1, Sparse, Point)
+		&& Point == FVector(-50, -50, 8));
+	TestFalse(TEXT("No valid placement"), FOLDGrid::FindNearestCenter(Feet, 100., 0, Sparse, Point));
+	TestTrue(TEXT("Failed probes do not publish a destination"), Point == FVector(-50, -50, 8));
+	TestFalse(TEXT("Reject invalid grid"), FOLDGrid::FindNearestCenter(Feet, 0., 2, Probe, Point));
+
+	const FOLDGrid::FPlacementClaim Claim{FVector(50, 50, 90), 40.f, 90.f};
+	const FVector Start(-50, 50, 90);
+	TestTrue(TEXT("Cannot share a destination"), Claim.Blocks(Start, Claim));
+	TestTrue(TEXT("Cannot cross a claimed center"), Claim.Blocks(Start, {FVector(150, 50, 90), 40.f, 90.f}));
+	TestFalse(TEXT("Adjacent cells are free"), Claim.Blocks(Start, {Start, 40.f, 90.f}));
+	TestFalse(TEXT("Separate floors"), Claim.Blocks(FVector(50, 50, 390), {FVector(50, 50, 390), 40.f, 90.f}));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDGridFloorsTest, "FOLD.Grid.Floors",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

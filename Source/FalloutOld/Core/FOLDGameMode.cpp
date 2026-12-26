@@ -84,11 +84,6 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 		OutError = TEXT("Missing game instance or play mode subsystem");
 		return false;
 	}
-	if (Modes->GetMode() != Experience.InitialMode && !Modes->SetMode(Experience.InitialMode))
-	{
-		OutError = TEXT("Cannot set the initial play mode");
-		return false;
-	}
 
 	auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>();
 	auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>();
@@ -148,6 +143,14 @@ void AFOLDGameMode::TryStartPlay()
 	if (IsValid(Manager) && GetWorld() && GetWorld()->HasBegunPlay()
 		&& Manager == UFOLDExperienceManagerComponent::Find(GetWorld()))
 	{
-		Manager->CompleteStartup();
+		// Controllers and restored positions are available only after BeginPlay.
+		auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+		const auto* Experience = Manager->GetExperience();
+		if (Experience && Experience->InitialMode == EFOLDPlayMode::Combat && Modes
+			&& !Modes->IsInCombat() && !Modes->SetMode(EFOLDPlayMode::Combat))
+		{
+			UE_LOG(LogFOLDWorld, Warning, TEXT("Cannot place player on combat grid, continuing in exploration"));
+		}
+		if (IsValid(Manager)) Manager->CompleteStartup();
 	}
 }

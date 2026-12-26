@@ -209,6 +209,9 @@ bool UFOLDDialogueSubsystem::StartCombat(const FFOLDDialogueNode& ExitNode, FFOL
 	case EFOLDEncounterStart::InvalidOpponents:
 		Reason = NSLOCTEXT("FOLD", "DialogueNoOpponent", "Противник недоступен.");
 		break;
+	case EFOLDEncounterStart::NoPlacement:
+		Reason = NSLOCTEXT("FOLD", "DialogueNoPlacement", "Нет свободного места для начала боя.");
+		break;
 	case EFOLDEncounterStart::Rejected:
 		Reason = NSLOCTEXT("FOLD", "DialogueFightRejected", "Не удалось выполнить условия для начала боя.");
 		break;
@@ -221,7 +224,9 @@ bool UFOLDDialogueSubsystem::StartCombat(const FFOLDDialogueNode& ExitNode, FFOL
 	}
 
 	// Only a refusal before publication can be retried with the old token.
-	if (Definition && Screen && (Result == EFOLDEncounterStart::Rejected || Result == EFOLDEncounterStart::Busy))
+	const bool bRetry = Result == EFOLDEncounterStart::Rejected || Result == EFOLDEncounterStart::Busy
+		|| Result == EFOLDEncounterStart::NoPlacement;
+	if (Definition && Screen && bRetry)
 		Show(Before, Reason);
 	else
 	{

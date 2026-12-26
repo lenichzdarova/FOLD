@@ -10,6 +10,19 @@ namespace FOLDGrid
 
 	using FStep = TFunctionRef<bool(const FVector&, const FVector&, FVector&)>;
 
+	// A pending destination also blocks later participants' direct approaches.
+	struct FPlacementClaim
+	{
+		FVector Location;
+		float Radius;
+		float HalfHeight;
+
+		bool Blocks(const FVector& Start, const FPlacementClaim& Destination) const;
+	};
+
+	// Entry is a single direct displacement. Probe supplies floor and collision checks.
+	bool FindNearestCenter(const FVector& Feet, double Size, int32 Rings, FStep Probe, FVector& Out);
+
 	// Each move to a neighboring square costs one step, including diagonals.
 	// Use a lower bound in steps. Zero selects Dijkstra for multiple goals.
 	double MinimumSteps(const FVector& From, const FVector& To, double Size);

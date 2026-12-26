@@ -11,7 +11,7 @@ class UFOLDTactics;
 
 enum class EFOLDEncounterStart : uint8
 {
-	Started, Busy, InvalidAllies, InvalidOpponents, Rejected, Interrupted
+	Started, Busy, InvalidAllies, InvalidOpponents, NoPlacement, Rejected, Interrupted
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFOLDTurnChanged, AFOLDCharacter*, ActiveCharacter);
