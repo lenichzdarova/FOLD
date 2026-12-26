@@ -2,9 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Engine/StreamableManager.h"
+#include "LoadingProcessInterface.h"
 #include "FOLDExperienceManagerComponent.generated.h"
 
-class UFOLDAssetManager;
 class UFOLDGameData;
 class UFOLDExperienceDefinition;
 class UFOLDExperienceManagerComponent;
@@ -13,7 +14,12 @@ UENUM(BlueprintType)
 enum class EFOLDExperienceState : uint8
 {
 	Unloaded,
-	Loading,
+	LoadingGameData,
+	LoadingExperience,
+	ActivatingFeatures,
+	LoadingAssets,
+	Loaded,
+	Restoring,
 	Prepared,
 	Ready,
 	Failed,
@@ -31,9 +37,9 @@ struct FALLOUTOLD_API FFOLDExperienceReadyMessage
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFOLDExperienceReady, const UFOLDExperienceDefinition*, Experience);
 
-// Owned by GameState. Only the game mode drives the two startup phases.
+// World-local load ownership. GameMode is the only caller that can start gameplay.
 UCLASS(BlueprintType)
-class FALLOUTOLD_API UFOLDExperienceManagerComponent : public UActorComponent
+class FALLOUTOLD_API UFOLDExperienceManagerComponent : public UActorComponent, public ILoadingProcessInterface
 {
 	GENERATED_BODY()
 
@@ -62,15 +68,43 @@ public:
 	FDelegateHandle CallOrRegisterOnReady(FReadyEvent::FDelegate Callback);
 	void UnregisterOnReady(FDelegateHandle Handle) { ReadyEvent.Remove(Handle); }
 
-	bool Prepare(const UFOLDAssetManager& Assets, FName MapPackage, const FString& Options,
-		TFunctionRef<bool(const UFOLDExperienceDefinition&, FString&)> ConfigureWorld);
+	virtual bool ShouldShowLoadingScreen(FString& OutReason) const override;
+
+	// Completion may run inline for native defaults and resident assets.
+	void StartLoading(const TSoftObjectPtr<UFOLDGameData>& ProjectData, FName MapPackage,
+		FString Options, FSimpleDelegate Completion, FSimpleDelegate OnAborted = FSimpleDelegate());
+	bool PrepareWorld(TFunctionRef<bool(const UFOLDExperienceDefinition&, FString&)> ConfigureWorld);
 	bool CompleteStartup();
 
 protected:
+	virtual void OnUnregister() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	bool Fail(FString Reason);
+	friend class FFOLDExperienceStartupTest;
+	friend class FFOLDExperienceCancellationTest;
+	void RequestAssets(TArray<FSoftObjectPath> Paths, FStreamableDelegate Completion);
+	void OnGameDataLoaded();
+	void OnExperienceLoaded();
+	void ActivateNextFeature();
+	void OnFeatureActivated(bool bSuccess);
+	void OnAssetsLoaded();
+	void OnLoadCancelled();
+	void OnWorldTearDown(UWorld* InWorld);
+	void Fail(FString Reason);
+	void Stop();
+	void ReleaseResources();
+
+	FName Package;
+	FString TravelOptions;
+	TSoftObjectPtr<UFOLDGameData> RequestedData;
+	TSoftObjectPtr<UFOLDExperienceDefinition> Selection;
+	TSharedPtr<FStreamableHandle> Stream;
+	TArray<FString> FeatureURLs;
+	TArray<FSoftObjectPath> Dependencies;
+	FSimpleDelegate LoadFinished;
+	FSimpleDelegate LoadAborted;
+	FDelegateHandle TearDownHandle;
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UFOLDGameData> GameData;

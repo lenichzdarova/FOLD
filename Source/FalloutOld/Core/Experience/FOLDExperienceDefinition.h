@@ -43,6 +43,14 @@ class FALLOUTOLD_API UFOLDExperienceDefinition : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	// Registered Game Features plugin names in activation order. No URLs or file paths.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Game Features")
+	TArray<FString> GameFeaturesToEnable;
+
+	// Loaded after feature activation, retained while this experience is active.
+	UPROPERTY(EditDefaultsOnly, Category="Loading", meta=(AssetBundles="FOLD"))
+	TArray<TSoftObjectPtr<UObject>> RequiredAssets;
+
 	// Disable in front-end worlds which must leave the campaign untouched.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="World")
 	bool bUseCampaign = true;

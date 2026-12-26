@@ -15,6 +15,8 @@
 #include "Character/FOLDHealthComponent.h"
 #include "FOLDCharacter.generated.h"
 
+struct FActorInitStateChangedParams;
+
 UCLASS(Blueprintable, Abstract)
 class FALLOUTOLD_API AFOLDCharacter : public ACharacter, public IStorableObject, public IAbilitySystemInterface, public IFOLDEntityProvider
 {
@@ -41,6 +43,9 @@ public:
 
 private:
 	friend class UFOLDEntitySpawnSubsystem;
+	void OnActionsReady(const FActorInitStateChangedParams& Params);
+	FDelegateHandle ReadyListener;
+	bool bReadySent = false;
 
 	UPROPERTY(VisibleAnywhere, Category="Entity")
 	TObjectPtr<UFOLDEntityExtensionComponent> EntityExtension;

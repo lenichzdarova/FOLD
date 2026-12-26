@@ -33,7 +33,7 @@ void AFOLDCharacter::BeginPlay()
 {
 	auto* GI = GetGameInstance();
 	auto* Registry = GI ? GI->GetSubsystem<UFOLDEntitySubsystem>() : nullptr;
-	auto* Definition = Template.LoadSynchronous();
+	auto* Definition = Template.Get();
 	auto* Candidate = Registry && (Template.IsNull() || Definition)
 		? Registry->ResolveCharacter(IDComponent->GetID(), Definition) : nullptr;
 	const bool bBound = EntityExtension->Bind(Candidate);
@@ -46,17 +46,34 @@ void AFOLDCharacter::BeginPlay()
 		Destroy();
 		return;
 	}
-	CharacterExtension->FinalizeStartup();
-	Actions->CheckDefaultInitialization();
-	if (Actions->HasReachedInitState(FOLDTags::GameplayReady))
+	// Listen first. Initialization may finish now or after another feature supplies its data.
+	if (auto* Manager = GI ? GI->GetSubsystem<UGameFrameworkComponentManager>() : nullptr)
 	{
-		UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(
-			this, UGameFrameworkComponentManager::NAME_GameActorReady);
+		ReadyListener = Manager->RegisterAndCallForActorInitState(this, Actions->GetFeatureName(),
+			FOLDTags::GameplayReady, FActorInitStateChangedDelegate::CreateUObject(this, &ThisClass::OnActionsReady), true);
 	}
+	if (!IsValid(this) || IsActorBeingDestroyed()) return;
+	CharacterExtension->FinalizeStartup();
+	if (IsValid(this) && !IsActorBeingDestroyed()) Actions->CheckDefaultInitialization();
+}
+
+void AFOLDCharacter::OnActionsReady(const FActorInitStateChangedParams& Params)
+{
+	if (bReadySent || IsActorBeingDestroyed()) return;
+	bReadySent = true;
+	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(
+		this, UGameFrameworkComponentManager::NAME_GameActorReady);
 }
 
 void AFOLDCharacter::EndPlay(const EEndPlayReason::Type Reason)
 {
+	auto* GI = GetGameInstance();
+	if (auto* Manager = GI ? GI->GetSubsystem<UGameFrameworkComponentManager>() : nullptr)
+	{
+		if (ReadyListener.IsValid()) Manager->UnregisterActorInitStateDelegate(this, ReadyListener);
+	}
+	ReadyListener.Reset();
+	bReadySent = false;
 	Actions->Shutdown();
 	CharacterExtension->Shutdown();
 	UGameFrameworkComponentManager::RemoveGameFrameworkComponentReceiver(this);

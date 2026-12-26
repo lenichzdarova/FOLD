@@ -21,6 +21,26 @@ bool FFOLDHUDWidget::Matches(EFOLDPlayMode Mode) const
 bool UFOLDExperienceDefinition::ValidateConfiguration(FString& OutError) const
 {
 	OutError.Reset();
+	TSet<FName> Names;
+	for (const FString& Plugin : GameFeaturesToEnable)
+	{
+		if (Plugin.IsEmpty() || Plugin.Len() >= NAME_SIZE || Plugin != Plugin.TrimStartAndEnd()
+			|| Plugin.Contains(TEXT("/")) || Plugin.Contains(TEXT("\\")) || Plugin.Contains(TEXT(":"))
+			|| FName(*Plugin).IsNone() || Names.Contains(FName(*Plugin)))
+		{
+			OutError = FString::Printf(TEXT("Invalid or duplicate Game Feature name '%s'"), *Plugin);
+			return false;
+		}
+		Names.Add(FName(*Plugin));
+	}
+	for (int32 Index = 0; Index < RequiredAssets.Num(); ++Index)
+	{
+		if (!RequiredAssets[Index].ToSoftObjectPath().IsValid())
+		{
+			OutError = FString::Printf(TEXT("Missing required asset at index %d"), Index);
+			return false;
+		}
+	}
 	if (InitialMode != EFOLDPlayMode::Exploration && InitialMode != EFOLDPlayMode::Combat)
 	{
 		OutError = TEXT("Invalid initial play mode");

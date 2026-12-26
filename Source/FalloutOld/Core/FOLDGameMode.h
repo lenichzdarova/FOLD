@@ -17,7 +17,15 @@ public:
 	virtual void InitGameState() override;
 	virtual void StartPlay() override;
 
+	const FString& GetStartupFailure() const { return StartupFailure; }
+
 private:
+	void OnExperienceLoaded();
+	void TryStartPlay();
+	void CancelPendingRequests();
+	void RejectStartup(const FString& Reason);
 	bool ConfigureWorld(const UFOLDExperienceDefinition& Experience, FString& OutError);
-	bool bStartingPlay = false;
+	FString StartupFailure;
+	bool bStartRequested = false;
+	bool bStarted = false;
 };

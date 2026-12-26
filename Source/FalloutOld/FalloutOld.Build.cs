@@ -6,7 +6,7 @@ public class FalloutOld : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore", "PhysicsCore", "GameplayMessageRuntime" });
+		PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore", "GameFeatures", "EngineSettings", "PhysicsCore", "GameplayMessageRuntime" });
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
@@ -16,6 +16,7 @@ public class FalloutOld : ModuleRules
 			"InputCore",
 			"UMG",
 			"CommonUI",
+			"CommonLoadingScreen",
 			"CommonGame",
 			"UIExtension",
 			"CommonInput",

@@ -11,6 +11,7 @@
 #include "Core/WorldPresetSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "LoadingScreenManager.h"
 #include "Travel/LevelTransitionSubsystem.h"
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "Travel/PlayerSpawnZone.h"
@@ -31,33 +32,46 @@ void AFOLDGameMode::InitGameState()
 		HUDClass = AFOLDHUD::StaticClass();
 	}
 	Super::InitGameState();
-	auto CancelPendingRequests = [this]()
-	{
-		auto* Instance = GetGameInstance();
-		if (!Instance) return;
-		if (auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>()) Travel->CancelPending();
-		if (auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>()) Saves->ClearPending();
-	};
 	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	const auto* Assets = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());
-	if (!Manager || !Assets)
-	{
-		CancelPendingRequests();
-		UE_LOG(LogFOLDWorld, Error, TEXT("FOLD requires AFOLDGameState and UFOLDAssetManager"));
-		return;
-	}
-	// InitGameState is also called on level reset. Never restore an active world twice.
-	if (Manager->GetState() != EFOLDExperienceState::Unloaded) return;
-	const FName MapPackage = UFOLDStatics::GetMapPackage(*GetWorld());
-	if (!Manager->Prepare(*Assets, MapPackage, OptionsString,
-		[this](const UFOLDExperienceDefinition& Definition, FString& Error)
+	if (!Manager || !Assets) return RejectStartup(TEXT("FOLD requires AFOLDGameState and UFOLDAssetManager"));
+	Manager->StartLoading(Assets->GetGameDataAsset(), UFOLDStatics::GetMapPackage(*GetWorld()), OptionsString,
+		FSimpleDelegate::CreateUObject(this, &ThisClass::OnExperienceLoaded),
+		FSimpleDelegate::CreateUObject(this, &ThisClass::CancelPendingRequests));
+}
+
+void AFOLDGameMode::OnExperienceLoaded()
+{
+	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	if (!Manager || Manager->GetState() == EFOLDExperienceState::Stopped) return;
+	if (!Manager->PrepareWorld([this](const UFOLDExperienceDefinition& Definition, FString& Error)
 		{
 			return ConfigureWorld(Definition, Error);
 		}))
 	{
-		CancelPendingRequests();
-		UE_LOG(LogFOLDWorld, Error, TEXT("Cannot prepare %s: %s"), *MapPackage.ToString(), *Manager->GetFailureReason());
+		if (Manager->GetState() == EFOLDExperienceState::Failed) RejectStartup(Manager->GetFailureReason());
+		return;
 	}
+	TryStartPlay();
+}
+
+void AFOLDGameMode::RejectStartup(const FString& Reason)
+{
+	StartupFailure = Reason;
+	UE_LOG(LogFOLDWorld, Error, TEXT("Cannot prepare %s: %s"), *GetNameSafe(GetWorld()), *Reason);
+	CancelPendingRequests();
+	if (auto* Instance = GetGameInstance())
+	{
+		if (auto* Screen = Instance->GetSubsystem<ULoadingScreenManager>()) Screen->AllowRecoveryInput(GetWorld());
+	}
+}
+
+void AFOLDGameMode::CancelPendingRequests()
+{
+	auto* Instance = GetGameInstance();
+	if (!Instance || Instance->GetWorld() != GetWorld()) return;
+	if (auto* Travel = Instance->GetSubsystem<ULevelTransitionSubsystem>()) Travel->CancelPending();
+	if (auto* Saves = Instance->GetSubsystem<UPersistentDataSubsystem>()) Saves->ClearPending();
 }
 
 bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, FString& OutError)
@@ -118,10 +132,17 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 
 void AFOLDGameMode::StartPlay()
 {
-	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
-	if (bStartingPlay || !Manager || Manager->GetState() != EFOLDExperienceState::Prepared) return;
+	bStartRequested = true;
+	TryStartPlay();
+}
 
-	TGuardValue<bool> Guard(bStartingPlay, true);
+void AFOLDGameMode::TryStartPlay()
+{
+	// Unreal and the loader can arrive in either order. Never let a callback enter StartPlay twice.
+	if (!bStartRequested || bStarted || !StartupFailure.IsEmpty()) return;
+	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	if (!Manager || Manager->GetState() != EFOLDExperienceState::Prepared) return;
+	bStarted = true;
 	Super::StartPlay();
 	// BeginPlay can initiate travel. Only announce the same, still active world.
 	if (IsValid(Manager) && GetWorld() && GetWorld()->HasBegunPlay()

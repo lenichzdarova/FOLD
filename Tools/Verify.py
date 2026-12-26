@@ -45,6 +45,8 @@ EXPECTED_TESTS = {
     "FOLD.Experience.Defaults",
     "FOLD.Experience.Selection",
     "FOLD.Experience.Startup",
+    "FOLD.Experience.Streaming",
+    "FOLD.Experience.Cancellation",
     "FOLD.Experience.Validation",
     "FOLD.Grid.ShortestPath",
     "FOLD.Grid.Floors",

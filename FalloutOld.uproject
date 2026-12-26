@@ -25,6 +25,14 @@
 	],
 	"Plugins": [
 		{
+			"Name": "CommonLoadingScreen",
+			"Enabled": true
+		},
+		{
+			"Name": "GameFeatures",
+			"Enabled": true
+		},
+		{
 			"Name": "CommonGame",
 			"Enabled": true
 		},
