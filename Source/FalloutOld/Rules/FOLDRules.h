@@ -114,6 +114,10 @@ struct FALLOUTOLD_API FFOLDRuleContext
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
 	FGameplayTagContainer Local;
 
+	// Selected replies for the active dialogue and NPC. Available to custom queries.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Conversation")
+	TSet<FGuid> ChosenReplies;
+
 	// Additional values supplied by the caller. Missing and zero have different meanings.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Inputs")
 	TMap<FGameplayTag, int64> Parameters;
@@ -180,6 +184,7 @@ struct FALLOUTOLD_API FFOLDValueSource
 
 	bool IsConfigured() const;
 	TOptional<int64> Read(const FFOLDRuleContext& Context) const;
+	FString DescribeSource() const;
 };
 
 enum class EFOLDVerdict : uint8 { Pass, Fail, Unresolved };

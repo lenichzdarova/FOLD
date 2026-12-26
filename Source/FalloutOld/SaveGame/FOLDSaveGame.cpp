@@ -51,6 +51,12 @@ bool UFOLDSaveGame::Migrate()
 		DialogueRewards.Reset();
 		Version = 3;
 	}
+	if (Version == 3)
+	{
+		// Earlier versions stored explicit memory tags, without reply identities.
+		DialogueHistory.Reset();
+		Version = 4;
+	}
 	return Version == CurrentVersion;
 }
 

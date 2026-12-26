@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Combat/FOLDEncounter.h"
+#include "Dialogue/FOLDDialogueMemory.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -196,11 +197,26 @@ bool FFOLDSlotTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No inferred rewards for old saves"), Loaded->Migrate() && Loaded->DialogueRewards.IsEmpty());
 	Loaded->DialogueMemory.Add(Loaded->Party[0]).AddTag(FOLDTags::Inspect);
 	Loaded->DialogueRewards.AddTag(FOLDTags::Use);
+	const FPrimaryAssetId Conversation(FPrimaryAssetType(TEXT("FOLDDialogueDefinition")), FName(TEXT("Greeting")));
+	const FGuid Choice = FGuid::NewGuid();
+	Loaded->Version = 3;
+	Loaded->DialogueHistory.Add(Hero);
+	TestTrue(TEXT("Migrate explicit memory without inferring choices"), Loaded->Migrate() && Loaded->DialogueHistory.IsEmpty());
+	Loaded->DialogueHistory.Add(Hero).Conversations.Add(Conversation).Chosen.Add(Choice);
 	Bytes.Reset();
 	if (!TestTrue(TEXT("Encode memory"), UFOLDSaveGame::Encode(Loaded, Bytes))) return false;
 	auto* Restored = UFOLDSaveGame::Decode(Bytes);
 	TestTrue(TEXT("Memory survives serialization"), Restored && Restored->ValidateReferences() && Restored->DialogueRewards.HasTagExact(FOLDTags::Use)
 		&& Restored->DialogueMemory.FindRef(Loaded->Party[0]).HasTagExact(FOLDTags::Inspect));
+	auto* Memory = NewObject<UFOLDDialogueMemory>(NewObject<UGameInstance>());
+	if (!TestTrue(TEXT("History validated"), Restored && Memory->ValidateSave(*Restored))) return false;
+	Memory->RestoreSave(*Restored);
+	TestTrue(TEXT("Remember selected reply"), Memory->RecallReplies(Hero, Conversation).Contains(Choice));
+	TestTrue(TEXT("Other NPC has a separate history"), Memory->RecallReplies(FGuid::NewGuid(), Conversation).IsEmpty());
+	TestTrue(TEXT("Other dialogue has a separate history"), Memory->RecallReplies(Hero,
+		FPrimaryAssetId(Conversation.PrimaryAssetType, FName(TEXT("Other")))).IsEmpty());
+	Restored->DialogueHistory[Hero].Conversations[Conversation].Chosen.Add(FGuid());
+	TestFalse(TEXT("Invalid reply identity"), Memory->ValidateSave(*Restored));
 	Loaded->Version = 999;
 	TestFalse(TEXT("No unknown migrations"), Loaded->Migrate());
 	auto* Slots = NewObject<UPersistentDataSubsystem>(NewObject<UGameInstance>());
@@ -274,6 +290,20 @@ bool FFOLDEncounterTest::RunTest(const FString& Parameters)
 	if (TestNotNull(TEXT("Combat subsystem"), Fight))
 	{
 		TestFalse(TEXT("No empty encounter"), Fight->Start({}, {}));
+		bool bCommitted = false;
+		const auto Result = Fight->TryStart({nullptr}, {nullptr}, [&bCommitted]() { bCommitted = true; return true; });
+		TestTrue(TEXT("Invalid allies reported"), Result == EFOLDEncounterStart::InvalidAllies);
+		TestFalse(TEXT("No dialogue effects for an invalid team"), bCommitted);
+		auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>();
+		if (TestNotNull(TEXT("Modes"), Modes))
+		{
+			TestFalse(TEXT("Failed encounter leaves exploration intact"), Modes->IsInCombat());
+			TestTrue(TEXT("Enter manual grid mode"), Modes->ToggleCombatMode());
+			TestFalse(TEXT("Grid movement does not create an encounter"), Fight->HasEncounter());
+			TestFalse(TEXT("Failure preserves manual grid mode"), Fight->Start({}, {}));
+			TestTrue(TEXT("Still in grid mode"), Modes->IsInCombat());
+			Modes->ToggleCombatMode();
+		}
 		TestFalse(TEXT("No turn without participant"), Fight->EndTurn(nullptr));
 		TestTrue(TEXT("No implicit attack"), Fight->EvaluateAttack(nullptr, nullptr) == EFOLDActionResult::NotReady);
 	}

@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "EdGraph/EdGraphPin.h"
+#include "Combat/FOLDEncounterRoster.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDDialogueGraphTest, "FOLD.Dialogue.Graph",
@@ -16,6 +17,14 @@ bool FFOLDDialogueGraphTest::RunTest(const FString& Parameters)
 	auto& Replies = Speech->Data.Replies;
 	const auto Original = Replies[0].ID;
 	const auto End = Graph->Nodes[1]->NodeGuid;
+	auto* Exit = CastChecked<UFOLDDialogueGraphNode>(Graph->Nodes[1]);
+	Exit->Data.Exit = EFOLDDialogueExit::Combat;
+	Exit->Data.Roster = NewObject<UFOLDEncounterRoster>();
+	Graph->Compile();
+	TestTrue(TEXT("Combat exit keeps roster strategy"), Asset->Nodes.FindChecked(End).Roster == Exit->Data.Roster);
+	Exit->Data.Exit = EFOLDDialogueExit::Leave;
+	Graph->Compile();
+	TestNull(TEXT("Leave drops stale combat references"), Asset->Nodes.FindChecked(End).Roster.Get());
 	const auto Copy = Replies[0];
 	Replies.Add(Copy);
 	Speech->AllocateDefaultPins();

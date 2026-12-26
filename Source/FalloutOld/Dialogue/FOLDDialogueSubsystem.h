@@ -33,8 +33,11 @@ public:
 private:
 	const UFOLDDialogueFragment* FindOfferSource(AFOLDCharacter* Player, AFOLDCharacter* Target) const;
 	UFOLDDialogueDefinition* Select(const UFOLDDialogueFragment& Fragment, const FFOLDRuleContext& Context) const;
-	void Show(const FFOLDRuleContext& Context, bool bFailed);
-	void Finish();
+	bool ApplyTransition(FFOLDDialogueSession&& Candidate, FFOLDDialogueBridge& Bridge,
+		const FFOLDRuleContext& Before, const FFOLDRulePlan& Plan);
+	bool StartCombat(const FFOLDDialogueNode& ExitNode, FFOLDDialogueBridge& Bridge,
+		const FFOLDRuleContext& Before, const FFOLDRulePlan& Plan);
+	void Show(const FFOLDRuleContext& Context, const FText& Notice = FText::GetEmpty());
 
 	UFUNCTION()
 	void OnDeath(bool bDead);

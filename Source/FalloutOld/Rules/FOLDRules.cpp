@@ -130,20 +130,36 @@ TOptional<int64> FFOLDValueSource::Read(const FFOLDRuleContext& Context) const
 	}
 }
 
+FString FFOLDValueSource::DescribeSource() const
+{
+	const auto Name = StaticEnum<EFOLDValue>()->GetNameStringByValue(int64(Source));
+	switch (Source)
+	{
+	case EFOLDValue::Item:
+	case EFOLDValue::Equipped: return Name + TEXT(" ") + GetNameSafe(Item.Get());
+	case EFOLDValue::Companion: return Name + TEXT(" ") + GetNameSafe(Companion.Get());
+	case EFOLDValue::QuestStage: return Name + TEXT(" ") + GetNameSafe(Quest.Get()) + TEXT(" ") + Stage.ToString();
+	case EFOLDValue::QuestStarted:
+	case EFOLDValue::QuestCompleted: return Name + TEXT(" ") + GetNameSafe(Quest.Get());
+	case EFOLDValue::Custom: return Name + TEXT(" ") + GetNameSafe(Query.Get()) + TEXT(" ") + Tag.ToString();
+	default: return Tag.IsValid() ? Name + TEXT(" ") + Tag.ToString() : Name;
+	}
+}
+
 EFOLDVerdict FFOLDPredicate::Test(const FFOLDRuleContext& Context, TArray<FString>* Trace) const
 {
 	const auto Result = Read(Context);
 	if (!Result.IsSet())
 	{
-		if (Trace) Trace->Add(TEXT("Нет данных   ") + Tag.ToString() + TEXT("   ") + GetNameSafe(Query.Get()));
+		if (Trace) Trace->Add(TEXT("Нет данных   ") + DescribeSource());
 		return EFOLDVerdict::Unresolved;
 	}
 	const int64 Actual = Result.GetValue();
 	const bool bPass = CompareValue(Actual, Comparison, Threshold);
 	if (Trace)
 	{
-		Trace->Add(FString::Printf(TEXT("%s %s %s = %lld (%s %d)"), bPass ? TEXT("+") : TEXT("−"),
-			*StaticEnum<EFOLDValue>()->GetNameStringByValue(int64(Source)), *Tag.ToString(), static_cast<long long>(Actual),
+		Trace->Add(FString::Printf(TEXT("%s %s = %lld (%s %d)"), bPass ? TEXT("+") : TEXT("−"),
+			*DescribeSource(), static_cast<long long>(Actual),
 			*StaticEnum<EFOLDCompare>()->GetNameStringByValue(int64(Comparison)), Threshold));
 	}
 	return bPass ? EFOLDVerdict::Pass : EFOLDVerdict::Fail;

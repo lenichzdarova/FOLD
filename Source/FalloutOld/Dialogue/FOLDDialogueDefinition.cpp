@@ -29,26 +29,11 @@ bool UFOLDDialogueDefinition::Validate(TArray<FString>& Errors, TArray<FString>&
 	if (!Nodes.Contains(Entry)) Errors.Add(TEXT("Не задана точка входа"));
 
 	TSet<FGuid> ReplyIDs;
-	TSet<FGuid> Reachable;
-	TArray<FGuid> Pending{ Entry };
-	while (!Pending.IsEmpty())
-	{
-		const FGuid ID = Pending.Pop();
-		if (Reachable.Contains(ID)) continue;
-		Reachable.Add(ID);
-		if (const auto* Node = Nodes.Find(ID)) Pending.Append(Node->Destinations());
-	}
-
-	// Remove nodes with a safe stopping point. An automatic path must yield to the user.
-	TSet<FGuid> Automatic;
-	bool bHasEnd = false;
 	for (const auto& Pair : Nodes)
 	{
 		const auto& Node = Pair.Value;
-		bHasEnd |= Node.Kind == EFOLDDialogueKind::End && Reachable.Contains(Pair.Key);
 		const FString Label = Pair.Key.ToString().Left(8) + TEXT("  ");
 		if (!Pair.Key.IsValid()) Errors.Add(TEXT("Пустой GUID узла"));
-		if (!Reachable.Contains(Pair.Key)) Warnings.Add(Label + TEXT("Нет пути от входа"));
 		for (FGuid Destination : Node.Destinations())
 		{
 			if (!Nodes.Contains(Destination)) Errors.Add(Label + TEXT("Выход не подключён"));
@@ -64,36 +49,19 @@ bool UFOLDDialogueDefinition::Validate(TArray<FString>& Errors, TArray<FString>&
 				ReplyIDs.Add(Reply.ID);
 				if (!Reply.Visible.IsConfigured() || !Reply.Available.IsConfigured() || !Reply.Effects.IsConfigured())
 					Errors.Add(Label + TEXT("Неполное условие или последствие"));
-				bFallback |= Reply.Visible.Groups.IsEmpty() && Reply.Available.Groups.IsEmpty();
+				bFallback |= Reply.Repeat == EFOLDReplyRepeat::Allow && Reply.Visible.Groups.IsEmpty() && Reply.Available.Groups.IsEmpty();
 			}
 			if (!bFallback) Warnings.Add(Label + TEXT("Нет безусловного ответа"));
 		}
 		else if (Node.Kind != EFOLDDialogueKind::Return && Node.Kind != EFOLDDialogueKind::End)
 		{
-			Automatic.Add(Pair.Key);
 			if ((Node.Kind == EFOLDDialogueKind::Branch && !Node.Condition.IsConfigured())
 				|| (Node.Kind == EFOLDDialogueKind::Check && !Node.Chance.IsConfigured())
 				|| (Node.Kind == EFOLDDialogueKind::Effect && !Node.Effects.IsConfigured()))
 				Errors.Add(Label + TEXT("Неполная настройка узла"));
 		}
 	}
-	bool bChanged;
-	do
-	{
-		bChanged = false;
-		for (auto It = Automatic.CreateIterator(); It; ++It)
-		{
-			const auto Targets = Nodes.FindChecked(*It).Destinations();
-			if (!Targets.ContainsByPredicate([&](FGuid Target) { return Automatic.Contains(Target); }))
-			{
-				It.RemoveCurrent();
-				bChanged = true;
-			}
-		}
-	} while (bChanged);
-	if (!Automatic.IsEmpty()) Errors.Add(TEXT("Цикл автоматических переходов без ввода"));
-	if (!bHasEnd)
-		Errors.Add(TEXT("Нет завершения диалога"));
+	if (Errors.IsEmpty()) ValidateFlow(Errors, Warnings);
 	return Errors.IsEmpty();
 }
 

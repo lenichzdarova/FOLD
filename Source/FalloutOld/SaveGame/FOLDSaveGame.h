@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "GameFramework/SaveGame.h"
+#include "Dialogue/FOLDDialogueHistory.h"
 #include "SaveGame/FOLDGameplayActorData.h"
 #include "SaveGame/WorldPreset.h"
 #include "Story/FOLDStoryDefinition.h"
@@ -66,7 +67,7 @@ class FALLOUTOLD_API UFOLDSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 3;
+	static constexpr int32 CurrentVersion = 4;
 
 	UPROPERTY()
 	int32 Version = 0;
@@ -103,6 +104,9 @@ public:
 
 	UPROPERTY()
 	FGameplayTagContainer DialogueRewards;
+
+	UPROPERTY()
+	TMap<FGuid, FFOLDDialogueHistory> DialogueHistory;
 
 	bool Migrate();
 	bool ValidateReferences() const;

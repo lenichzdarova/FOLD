@@ -20,9 +20,15 @@ namespace
 
 bool UFOLDEncounter::Start(const TArray<AFOLDCharacter*>& Allies, const TArray<AFOLDCharacter*>& Opponents)
 {
+	return TryStart(Allies, Opponents, []() { return true; }) == EFOLDEncounterStart::Started;
+}
+
+EFOLDEncounterStart UFOLDEncounter::TryStart(const TArray<AFOLDCharacter*>& Allies,
+	const TArray<AFOLDCharacter*>& Opponents, TFunctionRef<bool()> Prepare)
+{
 	auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
-	if (bChanging || bAttacking || !Order.IsEmpty() || !Modes || Modes->IsApplyingMode()
-		|| Allies.IsEmpty() || Opponents.IsEmpty()) return false;
+	if (bChanging || bAttacking || HasEncounter() || !Modes || Modes->IsChangingMode())
+		return EFOLDEncounterStart::Busy;
 	TGuardValue<bool> Guard(bChanging, true);
 	TArray<FParticipant> Participants;
 	TSet<AFOLDCharacter*> Seen;
@@ -38,20 +44,39 @@ bool UFOLDEncounter::Start(const TArray<AFOLDCharacter*>& Allies, const TArray<A
 		}
 		return true;
 	};
-	if (!AddTeam(Allies, false) || !AddTeam(Opponents, true)) return false;
+	if (Allies.IsEmpty() || !AddTeam(Allies, false)) return EFOLDEncounterStart::InvalidAllies;
+	if (Opponents.IsEmpty() || !AddTeam(Opponents, true)) return EFOLDEncounterStart::InvalidOpponents;
 	Participants.StableSort([](const FParticipant& A, const FParticipant& B) { return A.Initiative > B.Initiative; });
 
-	if (!Modes->IsInCombat() && !Modes->SetMode(EFOLDPlayMode::Combat)) return false;
+	// Party, mode and command delegates can remove an actor synchronously.
+	auto Ready = [&Participants]()
+	{
+		return !Participants.ContainsByPredicate([](const FParticipant& Entry)
+		{
+			return !IsCombatant(Entry.Character.Get());
+		});
+	};
+	if (!Prepare()) return EFOLDEncounterStart::Rejected;
+	if (!Ready()) return EFOLDEncounterStart::Interrupted;
+
+	const bool bEnterCombat = !Modes->IsInCombat();
+	if (bEnterCombat && !Modes->SetMode(EFOLDPlayMode::Combat)) return EFOLDEncounterStart::Interrupted;
+	for (const auto& Entry : Participants)
+	{
+		if (auto* Member = Entry.Character.Get()) Member->Actions->CancelActive();
+	}
+	if (!Modes->IsInCombat() || !Ready())
+	{
+		if (bEnterCombat && Modes->IsInCombat()) Modes->SetMode(EFOLDPlayMode::Exploration);
+		return EFOLDEncounterStart::Interrupted;
+	}
+
 	Order = MoveTemp(Participants);
 	Modes->OnModeChanged.AddUniqueDynamic(this, &UFOLDEncounter::OnModeChanged);
 	Tactics = NewObject<UFOLDTactics>(this);
 	GetWorld()->GetTimerManager().SetTimer(Timer, this, &UFOLDEncounter::UpdateTurn, 0.25f, true);
-	for (auto* Member : Seen)
-	{
-		if (IsValid(Member)) Member->Actions->CancelActive();
-	}
-	if (!Order.IsEmpty()) NextTurn();
-	return !Order.IsEmpty();
+	NextTurn();
+	return HasEncounter() ? EFOLDEncounterStart::Started : EFOLDEncounterStart::Interrupted;
 }
 
 AFOLDCharacter* UFOLDEncounter::GetActive() const
@@ -147,7 +172,7 @@ void UFOLDEncounter::UpdateTurn()
 
 EFOLDActionResult UFOLDEncounter::EvaluateAttack(AFOLDCharacter* Source, AFOLDCharacter* Target) const
 {
-	if (!CanAct(Source) || !IsCombatant(Source)) return EFOLDActionResult::NotReady;
+	if (!HasEncounter() || !CanAct(Source) || !IsCombatant(Source)) return EFOLDActionResult::NotReady;
 	if (!IsCombatant(Target) || !IsHostile(Source, Target)) return EFOLDActionResult::InvalidTarget;
 	if (AttackCost <= 0 || !FMath::IsFinite(Damage) || Damage <= 0.f
 		|| !FMath::IsFinite(AttackRange) || AttackRange <= 0.f) return EFOLDActionResult::RequirementsNotMet;

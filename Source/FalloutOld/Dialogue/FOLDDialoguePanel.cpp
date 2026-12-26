@@ -81,7 +81,7 @@ TSharedRef<SWidget> FOLDDialoguePanel::Build(const FFOLDConversationView& View, 
 	{
 		const auto& Row = View.Responses[Index];
 		auto Copy = SNew(SVerticalBox);
-		Copy->AddSlot().AutoHeight()[Label(Row.Text, 14, Phosphor)];
+		Copy->AddSlot().AutoHeight()[Label(Row.Text, 14, Row.bPreviouslyChosen ? Phosphor * 0.72f : Phosphor)];
 		if (!Row.bEnabled && !Row.Reason.IsEmpty())
 			Copy->AddSlot().AutoHeight()[Label(Row.Reason, 11, Amber)];
 		Answers->AddSlot().Padding(0, 2)

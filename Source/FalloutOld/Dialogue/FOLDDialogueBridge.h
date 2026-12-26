@@ -14,9 +14,11 @@ class UFOLDWorldStateSubsystem;
 struct FFOLDDialogueBridge
 {
 	bool Read(AFOLDCharacter* Player, AFOLDCharacter* Target, FFOLDRuleContext& Out);
+	bool ReadHistory(const FPrimaryAssetId& Dialogue, FFOLDRuleContext& Out);
 	bool Commit(const FFOLDRuleContext& Before, const FFOLDRulePlan& Plan);
 
 private:
+	FPrimaryAssetId Conversation;
 	UFOLDCharacterInstance* Hero = nullptr;
 	UFOLDCharacterInstance* NPC = nullptr;
 	UFOLDParty* Party = nullptr;

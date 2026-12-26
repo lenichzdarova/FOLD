@@ -1,6 +1,7 @@
 #include "FOLDDialoguePreview.h"
 
 #include "Dialogue/FOLDDialoguePanel.h"
+#include "Combat/FOLDEncounterRoster.h"
 #include "Engine/Texture2D.h"
 #include "UObject/Script.h"
 #include "IDetailsView.h"
@@ -24,15 +25,26 @@ void SFOLDDialoguePreview::Construct(const FArguments& Args, UFOLDDialogueDefini
 	Options.NameAreaSettings = FDetailsViewArgs::HideNameArea;
 	Details = Properties.CreateDetailView(Options);
 	Details->SetObject(Profile.Get());
-	Details->OnFinishedChangingProperties().AddSPLambda(this, [this](const FPropertyChangedEvent&) { Restart(); });
+	Details->OnFinishedChangingProperties().AddSPLambda(this, [this](const FPropertyChangedEvent&) { Restart(StartNode); });
 
 	ChildSlot
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(2)
 		[
-			SNew(SButton).Text(FText::FromString(TEXT("Предпросмотр с начала")))
-			.OnClicked(this, &SFOLDDialoguePreview::ResetPreview)
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			[
+				SNew(SButton).Text(FText::FromString(TEXT("Сбросить к профилю")))
+				.OnClicked(this, &SFOLDDialoguePreview::ResetPreview)
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			[
+				SNew(SButton).Text(FText::FromString(TEXT("Повторная встреча")))
+				.ToolTipText(FText::FromString(TEXT("Начать с точки входа, сохранив память и последствия симуляции")))
+				.IsEnabled_Lambda([this]() { return Session.ID.IsValid(); })
+				.OnClicked(this, &SFOLDDialoguePreview::RepeatPreview)
+			]
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f)
 		[
@@ -53,11 +65,25 @@ FReply SFOLDDialoguePreview::ResetPreview()
 	return FReply::Handled();
 }
 
+FReply SFOLDDialoguePreview::RepeatPreview()
+{
+	auto Inputs = Plan.State;
+	Inputs.Local.Reset();
+	BeginPreview(FGuid(), MoveTemp(Inputs));
+	return FReply::Handled();
+}
+
 void SFOLDDialoguePreview::Restart(FGuid From)
 {
+	BeginPreview(From, Profile->Inputs);
+}
+
+void SFOLDDialoguePreview::BeginPreview(FGuid From, FFOLDRuleContext Inputs)
+{
 	if (!Asset.IsValid()) return;
+	StartNode = From;
 	Plan = {};
-	Plan.State = Profile->Inputs;
+	Plan.State = MoveTemp(Inputs);
 	Session = {};
 	TArray<FString> Errors;
 	if (!Asset->Validate(Errors, Diagnostics))
@@ -78,7 +104,7 @@ void SFOLDDialoguePreview::Restart(FGuid From)
 
 void SFOLDDialoguePreview::Respond(FFOLDChoiceToken Token)
 {
-	if (!Asset.IsValid() || Token.Session != Session.ID) return;
+	if (!Asset.IsValid() || Token.Session != Session.ID || Token.Step != Session.Step) return;
 	FEditorScriptExecutionGuard ScriptGuard;
 	if (!Session.Choose(*Asset.Get(), Token, Plan, Profile->Roll))
 	{
@@ -91,17 +117,27 @@ void SFOLDDialoguePreview::Respond(FFOLDChoiceToken Token)
 
 void SFOLDDialoguePreview::Display()
 {
-	auto Lines = Diagnostics;
+	TArray<FString> Lines;
+	Lines.Add(FString::Printf(TEXT("Узел %s   ·   Шаг %d   ·   Бросок %d   ·   Выбрано ответов %d"),
+		*Session.Current.ToString().Left(8), Session.Step, Profile->Roll, Plan.State.ChosenReplies.Num()));
+	Lines.Append(Diagnostics);
 	Lines.Append(Session.TransitionTrace);
 	Lines.Add(FString::Printf(TEXT("Опыт %d   ·   Память %s   ·   Факты %s"), Plan.State.Experience,
 		*Plan.State.Memory.ToStringSimple(), *Plan.State.Facts.ToStringSimple()));
 	if (Session.bFinished)
 	{
+		if (Session.Exit == EFOLDDialogueExit::Combat)
+		{
+			const auto& Node = Asset->Nodes.FindChecked(Session.Current);
+			Lines.Add(Node.Roster ? TEXT("Состав боя   ") + Node.Roster->GetName()
+				: FString(TEXT("Состав боя   собеседники")));
+		}
 		Diagnostics = MoveTemp(Lines);
 		Stop(StaticEnum<EFOLDDialogueExit>()->GetNameStringByValue(int64(Session.Exit)));
 		return;
 	}
 	const auto View = Session.Describe(*Asset.Get(), Plan.State, true);
+	if (!View.HasEnabledResponse()) Lines.Insert(View.Notice.ToString(), 0);
 	Lines.Append(View.Diagnostics);
 	Report->SetText(FText::FromString(FString::Join(Lines, TEXT("\n"))));
 	const TWeakPtr<SFOLDDialoguePreview> Weak = SharedThis(this);

@@ -18,6 +18,8 @@ EXPECTED_TESTS = {
     "FOLD.Rules.ActionAndTarget",
     "FOLD.Rules.Transaction",
     "FOLD.Dialogue.Session",
+    "FOLD.Dialogue.Flow",
+    "FOLD.Dialogue.Responses",
     "FOLD.Dialogue.Graph",
     "FOLD.Progression.Training",
     "FOLD.Inventory.Exchange",

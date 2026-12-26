@@ -6,6 +6,13 @@
 #include "FOLDDialogueDefinition.generated.h"
 
 class UTexture2D;
+class UFOLDEncounterRoster;
+
+namespace FOLDDialogue
+{
+	inline constexpr int32 MaxCallDepth = 16;
+	inline constexpr int32 MaxTransitionNodes = 128;
+}
 
 UENUM()
 enum class EFOLDDialogueKind : uint8
@@ -15,6 +22,9 @@ enum class EFOLDDialogueKind : uint8
 
 UENUM()
 enum class EFOLDDialogueExit : uint8 { Leave, Combat, Trade };
+
+UENUM()
+enum class EFOLDReplyRepeat : uint8 { Allow, Hide, Disable };
 
 USTRUCT()
 struct FALLOUTOLD_API FFOLDReply
@@ -29,6 +39,10 @@ struct FALLOUTOLD_API FFOLDReply
 
 	UPROPERTY(EditAnywhere, Category="Reply", meta=(MultiLine=true))
 	FText Text;
+
+	// The history is shared by the party, scoped to this NPC and dialogue asset.
+	UPROPERTY(EditAnywhere, Category="Reply")
+	EFOLDReplyRepeat Repeat = EFOLDReplyRepeat::Allow;
 
 	UPROPERTY(EditAnywhere, Category="Reply")
 	FFOLDRules Visible;
@@ -75,6 +89,10 @@ struct FALLOUTOLD_API FFOLDDialogueNode
 	UPROPERTY(EditAnywhere, Category="Node", meta=(EditCondition="Kind == EFOLDDialogueKind::End", EditConditionHides))
 	EFOLDDialogueExit Exit = EFOLDDialogueExit::Leave;
 
+	// An empty roster uses the two speakers.
+	UPROPERTY(EditAnywhere, Category="Node", meta=(EditCondition="Kind == EFOLDDialogueKind::End && Exit == EFOLDDialogueExit::Combat", EditConditionHides))
+	TObjectPtr<UFOLDEncounterRoster> Roster;
+
 	UPROPERTY()
 	FGuid Next;
 
@@ -110,6 +128,9 @@ public:
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
 #endif
+
+private:
+	void ValidateFlow(TArray<FString>& Errors, TArray<FString>& Warnings) const;
 };
 
 USTRUCT()

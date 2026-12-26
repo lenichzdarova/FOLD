@@ -47,6 +47,7 @@ public:
 	DECLARE_EVENT_OneParam(UFOLDPlayModeSubsystem, FApplyModeTag, FGameplayTag);
 	FApplyModeTag& ApplyModeTag() { return ApplyTag; }
 
+	bool IsChangingMode() const { return Phase != EPhase::Idle; }
 	bool IsApplyingMode() const { return Phase == EPhase::Applying; }
 
 private:
