@@ -5,6 +5,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "FOLDPlayModeSubsystem.generated.h"
 
+class APawn;
 struct FFOLDCombatPlacement;
 
 UENUM(BlueprintType)
@@ -56,7 +57,8 @@ public:
 	bool IsApplyingMode() const { return Phase == EPhase::Applying; }
 
 private:
-	bool ChangeMode(EFOLDPlayMode NewMode, const FFOLDCombatPlacement* Placement);
+	bool ChangeMode(EFOLDPlayMode NewMode, const FFOLDCombatPlacement* Placement,
+		TWeakObjectPtr<APawn> ManualHero = nullptr);
 
 	enum class EPhase : uint8 { Idle, Applying, Notifying };
 	EPhase Phase = EPhase::Idle;

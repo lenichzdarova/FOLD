@@ -182,6 +182,57 @@ bool FFOLDActionPointTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDTurnBudgetTest, "FOLD.Abilities.TurnBudget",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDTurnBudgetTest::RunTest(const FString& Parameters)
+{
+	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("Test world"), World)) return false;
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	auto* ASC = CreateTestAbilitySystem(*World);
+	if (!TestNotNull(TEXT("ASC"), ASC)) return false;
+
+	const auto Maximum = UFOLDActionPointSet::GetMaxPointsAttribute();
+	const auto Current = UFOLDActionPointSet::GetCurrentPointsAttribute();
+	ASC->SetNumericAttributeBase(Maximum, 8.f);
+	ASC->SetNumericAttributeBase(Current, 2.f);
+	UFOLDActionPointSet::Refill(*ASC);
+	TestEqual(TEXT("Discard previous remainder"), FFOLDCostPlan::AvailableActionPoints(*ASC), 8);
+
+	auto ModifyMaximum = [&](float Amount)
+	{
+		auto* Effect = NewObject<UGameplayEffect>();
+		Effect->DurationPolicy = EGameplayEffectDurationType::Infinite;
+		auto& Modifier = Effect->Modifiers.AddDefaulted_GetRef();
+		Modifier.Attribute = Maximum;
+		Modifier.ModifierOp = EGameplayModOp::Additive;
+		Modifier.ModifierMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(Amount));
+		return ASC->ApplyGameplayEffectToSelf(Effect, 1.f, ASC->MakeEffectContext());
+	};
+	const auto Bonus = ModifyMaximum(2.f);
+	TestEqual(TEXT("Increasing cap does not refill mid-turn"), FFOLDCostPlan::AvailableActionPoints(*ASC), 8);
+	UFOLDActionPointSet::Refill(*ASC);
+	TestEqual(TEXT("Temporary bonus spendable"), FFOLDCostPlan::AvailableActionPoints(*ASC), 10);
+	auto* Character = NewObject<UFOLDCharacterInstance>();
+	Character->Capture(*ASC);
+	TestEqual(TEXT("Saved points respect permanent maximum"), Character->Snapshot.ActionPoints, 8.f);
+	TestEqual(TEXT("Maximum remains permanent"), Character->Snapshot.MaxActionPoints, 8.f);
+	ASC->RemoveActiveGameplayEffect(Bonus);
+	TestEqual(TEXT("Bonus expires"), FFOLDCostPlan::AvailableActionPoints(*ASC), 8);
+
+	const auto Penalty = ModifyMaximum(-3.f);
+	UFOLDActionPointSet::Refill(*ASC);
+	TestEqual(TEXT("Reduced maximum"), FFOLDCostPlan::AvailableActionPoints(*ASC), 5);
+	TestTrue(TEXT("Spend from reduced budget"), FFOLDCostPlan(1).TrySpend(*ASC));
+	TestEqual(TEXT("No hidden points"), FFOLDCostPlan::AvailableActionPoints(*ASC), 4);
+	ASC->RemoveActiveGameplayEffect(Penalty);
+	TestEqual(TEXT("Ending a penalty does not refill"), FFOLDCostPlan::AvailableActionPoints(*ASC), 4);
+	UFOLDActionPointSet::Refill(*ASC);
+	TestEqual(TEXT("Next turn starts full"), FFOLDCostPlan::AvailableActionPoints(*ASC), 8);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDCostConfigurationTest, "FOLD.Abilities.CostConfiguration",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

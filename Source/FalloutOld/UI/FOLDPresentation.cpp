@@ -4,6 +4,7 @@
 #include "Combat/FOLDEncounter.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "Components/PrimitiveComponent.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Core/Misc/PlayerView.h"
 #include "Engine/World.h"
@@ -58,7 +59,10 @@ FFOLDCharacterView UFOLDPresentation::ReadCharacter(AFOLDCharacter* Character) c
 	View.SkillPoints = Instance->Progression.SkillPoints;
 	View.AvailablePerks = Instance->AvailablePerks();
 	View.Health = ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute());
-	View.Points = ASC->GetNumericAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute());
+	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	View.bUsesActionPoints = Modes && Modes->IsInCombat();
+	if (View.bUsesActionPoints)
+		View.Points = ASC->GetNumericAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute());
 	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
 	View.bActiveTurn = Encounter && Encounter->GetActive() == Character;
 	return View;

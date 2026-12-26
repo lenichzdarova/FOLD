@@ -1,11 +1,17 @@
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
 
+void UFOLDActionPointSet::Refill(UAbilitySystemComponent& ASC)
+{
+	const auto* Points = ASC.GetSet<UFOLDActionPointSet>();
+	if (Points) ASC.SetNumericAttributeBase(GetCurrentPointsAttribute(), Points->GetMaxPoints());
+}
+
 void UFOLDActionPointSet::PreAttributeBaseChange(const FGameplayAttribute& Attribute, float& NewValue) const
 {
 	Super::PreAttributeBaseChange(Attribute, NewValue);
 	if (Attribute == GetCurrentPointsAttribute())
 	{
-		NewValue = FMath::Clamp(NewValue, 0.f, MaxPoints.GetBaseValue());
+		NewValue = FMath::Clamp(NewValue, 0.f, GetMaxPoints());
 	}
 	else if (Attribute == GetMaxPointsAttribute())
 	{
@@ -30,8 +36,8 @@ void UFOLDActionPointSet::PreAttributeChange(const FGameplayAttribute& Attribute
 void UFOLDActionPointSet::PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue, float NewValue)
 {
 	Super::PostAttributeChange(Attribute, OldValue, NewValue);
-	if (Attribute == GetMaxPointsAttribute() && CurrentPoints.GetBaseValue() > MaxPoints.GetBaseValue())
+	if (Attribute == GetMaxPointsAttribute() && CurrentPoints.GetBaseValue() > NewValue)
 	{
-		SetCurrentPoints(MaxPoints.GetBaseValue());
+		SetCurrentPoints(NewValue);
 	}
 }

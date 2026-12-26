@@ -22,6 +22,9 @@ struct FFOLDCharacterView
 	float Points = 0.f;
 
 	UPROPERTY(BlueprintReadOnly, Category="Presentation")
+	bool bUsesActionPoints = false;
+
+	UPROPERTY(BlueprintReadOnly, Category="Presentation")
 	int32 Level = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category="Presentation")

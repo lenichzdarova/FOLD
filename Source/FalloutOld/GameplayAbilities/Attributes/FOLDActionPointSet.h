@@ -21,6 +21,9 @@ public:
 	GAMEPLAYATTRIBUTE_VALUE_SETTER(MaxPoints)
 	GAMEPLAYATTRIBUTE_VALUE_INITTER(MaxPoints)
 
+	// The turn budget includes active modifiers to the maximum.
+	static void Refill(UAbilitySystemComponent& ASC);
+
 	virtual void PreAttributeBaseChange(const FGameplayAttribute& Attribute, float& NewValue) const override;
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
 	virtual void PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue, float NewValue) override;

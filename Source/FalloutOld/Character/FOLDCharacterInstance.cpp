@@ -15,7 +15,9 @@ void UFOLDCharacterInstance::Capture(const UAbilitySystemComponent& ASC)
 	Snapshot.MaxHealth = ASC.GetNumericAttributeBase(UFOLDHealthSet::GetMaxHealthAttribute());
 	Snapshot.Health = ASC.GetNumericAttributeBase(UFOLDHealthSet::GetCurrentHealthAttribute());
 	Snapshot.MaxActionPoints = ASC.GetNumericAttributeBase(UFOLDActionPointSet::GetMaxPointsAttribute());
-	Snapshot.ActionPoints = ASC.GetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute());
+	// A temporary increase to the combat budget must not exceed the stored permanent cap.
+	Snapshot.ActionPoints = FMath::Min(Snapshot.MaxActionPoints,
+		ASC.GetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute()));
 }
 
 void UFOLDCharacterInstance::Apply(UAbilitySystemComponent& ASC) const

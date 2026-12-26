@@ -43,6 +43,7 @@ EXPECTED_TESTS = {
     "FOLD.Abilities.ResourceCosts",
     "FOLD.Abilities.GrantSources",
     "FOLD.Abilities.ActionPoints",
+    "FOLD.Abilities.TurnBudget",
     "FOLD.Abilities.CostConfiguration",
     "FOLD.Abilities.TagRelationships",
     "FOLD.Character.PartyIdentity",

@@ -143,9 +143,7 @@ void UFOLDEncounter::NextTurn()
 	bNPCActed = false;
 	TurnStarted = GetWorld()->GetTimeSeconds();
 	auto* Active = GetActive();
-	auto* ASC = Active->GetAbilitySystemComponent();
-	ASC->SetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute(),
-		ASC->GetNumericAttributeBase(UFOLDActionPointSet::GetMaxPointsAttribute()));
+	UFOLDActionPointSet::Refill(*Active->GetAbilitySystemComponent());
 	if (GetActive() == Active) OnTurnChanged.Broadcast(Active);
 }
 
