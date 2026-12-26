@@ -9,6 +9,7 @@
 #include "Core/FOLDGameplayTags.h"
 #include "Dialogue/FOLDDialogueScreen.h"
 #include "Engine/World.h"
+#include "GameMapsSettings.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
 #include "PlayerController/FOLDPlayerController.h"
@@ -32,7 +33,7 @@ bool FFOLDUIBootstrapTest::RunTest(const FString& Parameters)
 	GConfig->GetString(TEXT("/Script/FalloutOld.FOLDUIManagerSubsystem"), TEXT("DefaultUIPolicyClass"), Path, GGameIni);
 	TestEqual(TEXT("Native UI policy"), Path, UFOLDGameUIPolicy::StaticClass()->GetPathName());
 
-	auto* Mode = LoadClass<AFOLDGameMode>(nullptr, TEXT("/Game/Blueprints/BP_FOLD_GameMode.BP_FOLD_GameMode_C"));
+	auto* Mode = LoadClass<AFOLDGameMode>(nullptr, *UGameMapsSettings::GetGlobalDefaultGameMode());
 	if (!TestNotNull(TEXT("Project GameMode"), Mode)) return false;
 	const auto& Controller = Mode->GetDefaultObject<AFOLDGameMode>()->PlayerControllerClass;
 	TestTrue(TEXT("Controller notifies CommonGame"), Controller && Controller->IsChildOf(AFOLDPlayerController::StaticClass()));

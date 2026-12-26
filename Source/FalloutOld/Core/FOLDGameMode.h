@@ -6,7 +6,7 @@
 
 class UFOLDExperienceDefinition;
 
-UCLASS(Abstract)
+UCLASS(Blueprintable)
 class FALLOUTOLD_API AFOLDGameMode : public AGameModeBase
 {
 	GENERATED_BODY()

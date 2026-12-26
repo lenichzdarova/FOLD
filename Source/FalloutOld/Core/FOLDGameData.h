@@ -4,25 +4,29 @@
 #include "Engine/DataAsset.h"
 #include "FOLDGameData.generated.h"
 
-class UGameplayAbility;
 class UFOLDExperienceDefinition;
 
-// Project-wide defaults. The native defaults also cover maps without authored data.
+// Project-wide campaign entry point and scenario bindings.
 UCLASS(BlueprintType)
 class FALLOUTOLD_API UFOLDGameData : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
 
 public:
-	UFOLDGameData();
-
 	UPROPERTY(EditDefaultsOnly, Category="Scenarios")
 	TSoftObjectPtr<UFOLDExperienceDefinition> DefaultExperience;
 
-	// Keys are full map package names, for example /Game/Maps/TestVillage.
+	bool ValidateConfiguration(FString& OutError) const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
+
+	// The menu starts a campaign here. A soft reference avoids loading a world with the menu.
+	UPROPERTY(EditDefaultsOnly, Category="Scenarios")
+	TSoftObjectPtr<UWorld> NewGameMap;
+
+	// Keys are full map package names, for example /Game/Maps/TestVillageEntrance.
 	UPROPERTY(EditDefaultsOnly, Category="Scenarios")
 	TMap<FName, TSoftObjectPtr<UFOLDExperienceDefinition>> MapExperiences;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Characters")
-	TArray<TSubclassOf<UGameplayAbility>> DefaultCharacterAbilities;
 };

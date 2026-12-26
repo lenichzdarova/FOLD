@@ -7,7 +7,7 @@
 class APlayerView;
 class UPlayerControllerConfig;
 
-UCLASS(Blueprintable, Abstract)
+UCLASS(Blueprintable)
 class FALLOUTOLD_API AFOLDPlayerController : public ACommonPlayerController
 {
 	GENERATED_BODY()
@@ -21,10 +21,6 @@ protected:
 	UPROPERTY(BlueprintReadWrite)
 	TObjectPtr<APlayerView> PlayerView;
 
-	UFUNCTION(BlueprintCallable)
-	void Initialize(UPlayerControllerConfig* InConfig);
-
 private:
-	UPROPERTY(EditAnywhere)
-	TObjectPtr<UPlayerControllerConfig> PlayerControllerConfig;
+	void InitializeControls(const UPlayerControllerConfig& Config);
 };

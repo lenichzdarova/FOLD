@@ -5,6 +5,7 @@
 #include "Core/FOLDAssetManager.h"
 #include "Core/FOLDGameData.h"
 #include "Core/FOLDGameState.h"
+#include "Core/FOLDWorldSettings.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -85,7 +86,11 @@ void UFOLDExperienceManagerComponent::OnGameDataLoaded()
 	Stream.Reset();
 
 	FString Error;
-	if (!Assets->SelectExperience(*GameData, Package, TravelOptions, Selection, Error)) return Fail(MoveTemp(Error));
+	if (!RequestedData.IsNull() && !GameData->ValidateConfiguration(Error)) return Fail(MoveTemp(Error));
+	const auto* Settings = GetWorld() ? Cast<AFOLDWorldSettings>(GetWorld()->GetWorldSettings()) : nullptr;
+	const auto WorldOverride = Settings ? Settings->DefaultExperience : TSoftObjectPtr<UFOLDExperienceDefinition>();
+	if (!Assets->SelectExperience(*GameData, Package, TravelOptions, Selection, Error, WorldOverride))
+		return Fail(MoveTemp(Error));
 	State = EFOLDExperienceState::LoadingExperience;
 	if (Selection.IsNull() || Selection.IsValid()) return OnExperienceLoaded();
 	RequestAssets({ Selection.ToSoftObjectPath() }, FStreamableDelegate::CreateUObject(this, &ThisClass::OnExperienceLoaded));

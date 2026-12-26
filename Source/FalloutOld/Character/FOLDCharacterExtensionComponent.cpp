@@ -8,7 +8,6 @@
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
-#include "Core/FOLDGameData.h"
 #include "Components/GameFrameworkComponentManager.h"
 #include "Entities/FOLDEntityProvider.h"
 #include "Core/FOLDPlayModeSubsystem.h"
@@ -83,8 +82,6 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 			if (Set) Grant(*Scenario, Set->Abilities);
 		}
 	}
-	const auto* Data = Scenario ? Scenario->GetGameData() : GetDefault<UFOLDGameData>();
-	if (Data) Grant(*this, Data->DefaultCharacterAbilities);
 	if (AbilitySystem.IsValid()) Instance->Inventory->BindAbilities(AbilitySystem.Get());
 }
 

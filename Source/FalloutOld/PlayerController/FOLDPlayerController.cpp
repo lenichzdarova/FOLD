@@ -21,20 +21,23 @@ AFOLDPlayerController::AFOLDPlayerController()
 	CreateDefaultSubobject<UFOLDInteractionPresenter>(TEXT("InteractionPresenter"));
 }
 
-void AFOLDPlayerController::Initialize(UPlayerControllerConfig* InConfig)
+void AFOLDPlayerController::BeginPlay()
 {
+	Super::BeginPlay();
 	if (!IsLocalController() || IsValid(PlayerView)) return;
-	if (const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld()))
+	const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	const auto* Experience = Manager ? Manager->GetExperience() : nullptr;
+	if (!Experience || !Experience->bEnablePlayerControls) return;
+	if (!Experience->ControllerConfig || !Experience->ControllerConfig->IsUsable())
 	{
-		const auto* Experience = Manager->GetExperience();
-		if (!Experience || !Experience->bEnablePlayerControls) return;
-		if (Experience->ControllerConfig) InConfig = Experience->ControllerConfig.Get();
-	}
-	if (!IsValid(InConfig) || !InConfig->IsUsable())
-	{
-		UE_LOG(LogFOLDWorld, Error, TEXT("Cannot initialize player controls with %s"), *GetNameSafe(InConfig));
+		UE_LOG(LogFOLDWorld, Error, TEXT("Missing controller configuration in %s"), *Experience->GetPathName());
 		return;
 	}
+	InitializeControls(*Experience->ControllerConfig);
+}
+
+void AFOLDPlayerController::InitializeControls(const UPlayerControllerConfig& Config)
+{
 	auto* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
 	if (!EnhancedInput) return;
 
@@ -45,20 +48,14 @@ void AFOLDPlayerController::Initialize(UPlayerControllerConfig* InConfig)
 	bAutoManageActiveCameraTarget = false;
 	SetViewTarget(PlayerView);
 
-	auto* Handler = NewObject<UFOLDInputComponent>(this, InConfig->InputHandlerClass);
+	auto* Handler = NewObject<UFOLDInputComponent>(this, Config.InputHandlerClass);
 	Handler->RegisterComponent();
-	Handler->Initialize(EnhancedInput, InConfig->InputConfig);
+	Handler->Initialize(EnhancedInput, Config.InputConfig);
 
-	auto* Cursor = NewObject<UFOLDCursorComponent>(this, InConfig->CursorContextClass);
+	auto* Cursor = NewObject<UFOLDCursorComponent>(this, Config.CursorContextClass);
 	Cursor->RegisterComponent();
 	auto* CursorController = NewObject<UCursorController>(this,
-		InConfig->CursorController ? InConfig->CursorController.Get() : UCursorController::StaticClass());
+		Config.CursorController ? Config.CursorController.Get() : UCursorController::StaticClass());
 	CursorController->RegisterComponent();
-	CursorController->Init(InConfig->CursorWidget, InConfig->CursorIcons);
-}
-
-void AFOLDPlayerController::BeginPlay()
-{
-	Super::BeginPlay();
-	Initialize(PlayerControllerConfig);
+	CursorController->Init(Config.CursorWidget, Config.CursorIcons);
 }

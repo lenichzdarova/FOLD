@@ -16,25 +16,25 @@
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "Travel/PlayerSpawnZone.h"
 #include "UI/FOLDHUD.h"
+#include "PlayerController/FOLDPlayerController.h"
 
 AFOLDGameMode::AFOLDGameMode()
 {
 	bUseSeamlessTravel = true;
 	GameStateClass = AFOLDGameState::StaticClass();
+	PlayerControllerClass = AFOLDPlayerController::StaticClass();
+	// The player owns an isometric view. Party members keep their AI controllers.
+	DefaultPawnClass = nullptr;
 	HUDClass = AFOLDHUD::StaticClass();
 }
 
 void AFOLDGameMode::InitGameState()
 {
-	// The prototype GameMode Blueprint still points at BP_HUD, which creates a second viewport UI.
-	if (!HUDClass || !HUDClass->IsChildOf(AFOLDHUD::StaticClass()))
-	{
-		HUDClass = AFOLDHUD::StaticClass();
-	}
 	Super::InitGameState();
 	auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	const auto* Assets = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());
 	if (!Manager || !Assets) return RejectStartup(TEXT("FOLD requires AFOLDGameState and UFOLDAssetManager"));
+	if (Assets->GetGameDataAsset().IsNull()) return RejectStartup(TEXT("Missing FOLD GameDataAsset configuration"));
 	Manager->StartLoading(Assets->GetGameDataAsset(), UFOLDStatics::GetMapPackage(*GetWorld()), OptionsString,
 		FSimpleDelegate::CreateUObject(this, &ThisClass::OnExperienceLoaded),
 		FSimpleDelegate::CreateUObject(this, &ThisClass::CancelPendingRequests));

@@ -46,9 +46,9 @@ bool UFOLDExperienceDefinition::ValidateConfiguration(FString& OutError) const
 		OutError = TEXT("Invalid initial play mode");
 		return false;
 	}
-	if (bEnablePlayerControls && ControllerConfig && !ControllerConfig->IsUsable())
+	if (bEnablePlayerControls && (!ControllerConfig || !ControllerConfig->IsUsable()))
 	{
-		OutError = FString::Printf(TEXT("Incomplete controller configuration %s"), *ControllerConfig->GetPathName());
+		OutError = FString::Printf(TEXT("Missing or incomplete controller configuration in %s"), *GetPathName());
 		return false;
 	}
 	if ((HUDLayout && HUDLayout->HasAnyClassFlags(CLASS_Abstract))

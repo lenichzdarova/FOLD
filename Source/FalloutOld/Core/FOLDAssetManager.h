@@ -17,7 +17,8 @@ public:
 
 	// A successful empty selection requests the native scenario. Broken overrides are errors.
 	bool SelectExperience(const UFOLDGameData& Data, FName MapPackage, const FString& Options,
-		TSoftObjectPtr<UFOLDExperienceDefinition>& OutExperience, FString& OutError) const;
+		TSoftObjectPtr<UFOLDExperienceDefinition>& OutExperience, FString& OutError,
+		const TSoftObjectPtr<UFOLDExperienceDefinition>& WorldOverride = TSoftObjectPtr<UFOLDExperienceDefinition>()) const;
 
 private:
 	UPROPERTY(Config)

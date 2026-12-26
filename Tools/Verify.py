@@ -54,6 +54,8 @@ EXPECTED_TESTS = {
     "FOLD.Entity.Representation",
     "FOLD.Entity.CharacterRebind",
     "FOLD.Experience.Defaults",
+    "FOLD.Experience.GameData",
+    "FOLD.Experience.Foundation",
     "FOLD.Experience.Selection",
     "FOLD.Experience.Startup",
     "FOLD.Experience.Streaming",
@@ -74,7 +76,7 @@ EXPECTED_TESTS = {
 }
 
 
-def commands(engine, report, system):
+def commands(engine, report, system, *, setup_only=False, validate_only=False):
     target, script, binary = {
         "Windows": ("Win64", "Build.bat", "UnrealEditor-Cmd.exe"),
         "Linux": ("Linux", "Linux/Build.sh", "UnrealEditor"),
@@ -82,12 +84,21 @@ def commands(engine, report, system):
     }[system]
     build = engine / "Build/BatchFiles" / script
     editor = engine / "Binaries" / target / binary
-    return [
+    steps = [
         [str(build), "FalloutOldEditor", target, "Development", f"-Project={PROJECT}", "-WaitMutex", "-NoHotReloadFromIDE"],
-        [str(editor), str(PROJECT), "-unattended", "-nop4", "-nosplash", "-NullRHI", "-nosound",
-         "-ExecCmds=Automation RunTests FOLD.", "-TestExit=Automation Test Queue Empty",
-         "-stdout", "-FullStdOutLogOutput", f"-ReportExportPath={report}"],
     ]
+    launch = [str(editor), str(PROJECT), "-unattended", "-nop4", "-nosplash", "-NullRHI", "-nosound"]
+    foundation = [*launch, "-run=FOLDFoundation", "-stdout", "-FullStdOutLogOutput"]
+    if not validate_only:
+        steps.append(foundation)
+    # Reload serialized packages in a fresh process, including on first install.
+    steps.append([*foundation, "-ValidateOnly"])
+    if not setup_only:
+        steps.append([
+            *launch, "-ExecCmds=Automation RunTests FOLD.", "-TestExit=Automation Test Queue Empty",
+            "-stdout", "-FullStdOutLogOutput", f"-ReportExportPath={report}",
+        ])
+    return steps
 
 
 def check_report(report):
@@ -103,6 +114,8 @@ def check_report(report):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ue", default=os.environ.get("UE_ROOT"), help="UE installation, e.g. C:/Epic/UE_5.8")
+    parser.add_argument("--setup-only", action="store_true", help="Build and check startup assets, skip automation")
+    parser.add_argument("--validate-only", action="store_true", help="Never generate missing packages")
     args = parser.parse_args()
     if not args.ue:
         parser.error("Set UE_ROOT or supply --ue with the UE 5.8 installation path")
@@ -116,11 +129,13 @@ def main():
     root = PROJECT.parent / "Saved/Automation"
     root.mkdir(exist_ok=True, parents=True)
     report = Path(tempfile.mkdtemp(prefix="FOLD-", dir=root))
-    for command in commands(engine, report, platform.system()):
+    for command in commands(engine, report, platform.system(),
+                            setup_only=args.setup_only, validate_only=args.validate_only):
         if not Path(command[0]).is_file():
             parser.error(f"Missing tool {command[0]}")
         subprocess.run(command, cwd=PROJECT.parent, check=True, timeout=3600)
-    check_report(report)
+    if not args.setup_only:
+        check_report(report)
 
 
 if __name__ == "__main__":

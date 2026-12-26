@@ -5,7 +5,8 @@
 #include "Kismet/GameplayStatics.h"
 
 bool UFOLDAssetManager::SelectExperience(const UFOLDGameData& Data, FName MapPackage, const FString& Options,
-	TSoftObjectPtr<UFOLDExperienceDefinition>& OutExperience, FString& OutError) const
+	TSoftObjectPtr<UFOLDExperienceDefinition>& OutExperience, FString& OutError,
+	const TSoftObjectPtr<UFOLDExperienceDefinition>& WorldOverride) const
 {
 	OutError.Reset();
 	OutExperience.Reset();
@@ -23,6 +24,10 @@ bool UFOLDAssetManager::SelectExperience(const UFOLDGameData& Data, FName MapPac
 			OutError = FString::Printf(TEXT("Unknown experience '%s'"), *Name);
 			return false;
 		}
+	}
+	else if (!WorldOverride.IsNull())
+	{
+		OutExperience = WorldOverride;
 	}
 	else if (const auto* Override = Data.MapExperiences.Find(MapPackage))
 	{

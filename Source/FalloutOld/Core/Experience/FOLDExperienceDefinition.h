@@ -6,6 +6,7 @@
 #include "FOLDExperienceDefinition.generated.h"
 
 class UFOLDAbilitySet;
+class UFOLDCharacterDefinition;
 class UFOLDHUDLayout;
 class UFOLDMenuScreen;
 class UPlayerControllerConfig;
@@ -59,11 +60,15 @@ public:
 	EFOLDPlayMode InitialMode = EFOLDPlayMode::Exploration;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Player")
-	bool bEnablePlayerControls = true;
+	bool bEnablePlayerControls = false;
 
-	// An empty override keeps the configuration assigned on the controller Blueprint.
+	// Required for playable experiences. Front-end maps use CommonUI input.
 	UPROPERTY(EditDefaultsOnly, Category="Player", meta=(EditCondition="bEnablePlayerControls"))
 	TObjectPtr<UPlayerControllerConfig> ControllerConfig;
+
+	// Used only for a new player without a template on the placed character.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Characters")
+	TObjectPtr<UFOLDCharacterDefinition> DefaultPlayerDefinition;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Characters")
 	TArray<TObjectPtr<UFOLDAbilitySet>> CharacterAbilitySets;

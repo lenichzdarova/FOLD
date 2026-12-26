@@ -9,7 +9,6 @@
 #include "GameFramework/PlayerController.h"
 #include "UI/FOLDHUDLayout.h"
 #include "UI/FOLDMenuScreen.h"
-#include "UI/FOLDNoticeWidget.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "PlayerController/FOLDNavigationPreview.h"
 
@@ -58,8 +57,6 @@ void AFOLDHUD::StartUI(const UFOLDExperienceDefinition& Experience)
 		UE_LOG(LogFOLDWorld, Error, TEXT("Missing UI.Layer.Game for %s"), *GetNameSafe(LayoutClass));
 		return;
 	}
-	NoticeHandle = Extensions->RegisterExtensionAsWidgetForContext(
-		FOLDTags::HUDNotices, PlayerOwner->GetLocalPlayer(), UFOLDNoticeWidget::StaticClass(), -1);
 	Modes->OnModeChanged.AddUniqueDynamic(this, &ThisClass::OnModeChanged);
 	RefreshWidgets(Modes->GetMode());
 
@@ -108,7 +105,6 @@ void AFOLDHUD::EndPlay(const EEndPlayReason::Type Reason)
 	}
 	for (auto& Pair : WidgetHandles) Pair.Value.Unregister();
 	WidgetHandles.Reset();
-	if (NoticeHandle.IsValid()) NoticeHandle.Unregister();
 	if (RootLayout.IsValid()) RootLayout->ClearWorldLayers();
 	RootLayout.Reset();
 	Super::EndPlay(Reason);

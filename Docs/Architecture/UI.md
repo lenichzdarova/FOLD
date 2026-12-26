@@ -6,14 +6,14 @@
 2. В активном ассете FOLDExperienceDefinition откройте UI → HUD Widgets. Добавьте запись с Point `UI.Extension.HUD.Actions`, классом виджета и Context `Combat`.
 3. Запустите карту в PIE. При входе в бой счётчик должен появиться справа внизу, при выходе исчезнуть. Виджеты с Context `Always` сохраняют свой экземпляр. Для режима исследования используйте `Exploration`.
 
-Если карта использует встроенный сценарий, создайте Data Asset класса FOLDExperienceDefinition и назначьте его в Map Experiences активного FOLDGameData. [Выбор сценария](../Architecture.md) происходит при подготовке мира.
+Для отдельного интерфейса карты скопируйте EXP_Default и назначьте копию в World Settings или в Map Experiences активного FOLDGameData. [Выбор сценария](../Architecture.md) происходит при подготовке мира.
 
 | Точка расширения | Положение во встроенном HUD |
 | --- | --- |
 | UI.Extension.HUD.Party | Слева по центру |
 | UI.Extension.HUD.Status | Слева внизу |
 | UI.Extension.HUD.Actions | Справа внизу |
-| UI.Extension.HUD.Notices | Сверху по центру. Здесь уже зарегистрирован UFOLDNoticeWidget |
+| UI.Extension.HUD.Notices | Сверху по центру. Стартовые игровые сценарии регистрируют здесь UFOLDNoticeWidget |
 
 Для своей компоновки создайте Widget Blueprint на основе FOLDHUDLayout, разместите UI Extension Point с соответствующими тегами и задайте HUD Layout в сценарии. Встроенная компоновка создаётся только при пустом дереве виджетов. В собственном макете сохраните точку Notices для уведомлений. Для дополнительных точек используйте дочерние теги UI.Extension.HUD.
 
@@ -37,7 +37,7 @@ CommonUI восстанавливает конфигурацию ввода пр
 
 - UFOLDGameInstance и AFOLDPlayerController используют CommonGame. В DefaultEngine.ini указаны CommonLocalPlayer и CommonGameViewportClient. В DefaultGame.ini менеджеру UFOLDUIManagerSubsystem назначена UFOLDGameUIPolicy.
 - AFOLDHUD ждёт готовности Experience, регистрирует расширения для локального игрока в UUIExtensionSubsystem и снимает их при EndPlay. Корневой макет принадлежит игроку и может пережить переход. При выгрузке мира его слои очищаются сверху вниз.
-- BP_HUD из раннего прототипа создавал отдельный интерфейс. AFOLDGameMode выбирает нативный AFOLDHUD для запуска. Старые бинарные ассеты и их отражаемые свойства оставлены для загрузки существующих Blueprint.
+- BP_HUD из раннего прототипа создавал отдельный интерфейс. AFOLDGameMode выбирает нативный AFOLDHUD для запуска. Проект больше не зависит от BP_FOLD_GameMode, BP_PlayerController и BP_HUD. На старых картах проверьте локальный GameMode Override.
 - CommonGame, CommonUser, ModularGameplayActors и UIExtension взяты из [Lyra 5.8, ee1f778](https://github.com/lenichzdarova/LyraStarterGame/tree/ee1f778920bc7aa806598f6872d641a60b77d629/Plugins). Локальные изменения содержат объединение массивов Plugins в UIExtension.uplugin, снятие подписки на PlayerState при сбросе точки расширения и доступ protected к LayoutClass для нативной политики. При обновлении Lyra проверьте эти три места.
 - CommonUser нужен CommonGame. Для одиночной игры остаётся OnlineSubsystemNull. Данные сервисов и игровые ассеты Lyra в FOLD не переносятся.
 
@@ -45,7 +45,7 @@ CommonUI восстанавливает конфигурацию ввода пр
 
 Запустите [Tools/Verify.py](../../Tools/Verify.py) для UE 5.8. Группа FOLD.UI проверяет базовые классы, конфигурации ввода, правила сценария и регистрацию расширений. Для проверки реального фокуса и мыши нужен PIE.
 
-1. На TestLocation откройте меню у края окна, закройте кликом вне него. Повторите на другой цели. Список и адресат должны обновиться, персонаж должен остаться на месте.
+1. На TestVillageEntrance откройте меню у края окна, закройте кликом вне него. Повторите на другой цели. Список и адресат должны обновиться, персонаж должен остаться на месте.
 2. Выберите разговор. Проверьте цифровой выбор ответа, Escape, блокировку камеры и смены режима. Поверх диалога откройте тестовое модальное окно. Закрытие должно вернуть фокус диалогу, затем HUD.
 3. Смените режим несколько раз. Проверьте контекстные виджеты и одно уведомление на смену. Перейдите на соседнюю карту и обратно. Уведомления и интерфейс должны появляться в одном экземпляре.
 

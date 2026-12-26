@@ -1,5 +1,7 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "Core/FOLDGameplayTags.h"
+#include "Core/Experience/FOLDExperienceDefinition.h"
+#include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDLog.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Engine/GameInstance.h"
@@ -34,6 +36,13 @@ void AFOLDCharacter::BeginPlay()
 	auto* GI = GetGameInstance();
 	auto* Registry = GI ? GI->GetSubsystem<UFOLDEntitySubsystem>() : nullptr;
 	auto* Definition = Template.Get();
+	if (Registry && Template.IsNull() && IDComponent->GetTag() == FOLDTags::Player
+		&& !Registry->FindCharacter(IDComponent->GetID()))
+	{
+		const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+		const auto* Experience = Manager ? Manager->GetExperience() : nullptr;
+		if (Experience) Definition = Experience->DefaultPlayerDefinition.Get();
+	}
 	auto* Candidate = Registry && (Template.IsNull() || Definition)
 		? Registry->ResolveCharacter(IDComponent->GetID(), Definition) : nullptr;
 	const bool bBound = EntityExtension->Bind(Candidate);

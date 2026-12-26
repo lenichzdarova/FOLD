@@ -33,6 +33,5 @@ private:
 	TWeakObjectPtr<UFOLDExperienceManagerComponent> Manager;
 	TWeakObjectPtr<UFOLDPrimaryGameLayout> RootLayout;
 	FDelegateHandle ReadyHandle;
-	FUIExtensionHandle NoticeHandle;
 	TMap<int32, FUIExtensionHandle> WidgetHandles;
 };

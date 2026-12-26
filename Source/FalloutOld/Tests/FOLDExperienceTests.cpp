@@ -19,6 +19,10 @@
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "Core/FOLDActorsDataStorage.h"
 #include "Engine/World.h"
+#include "GameMapsSettings.h"
+#include "Misc/PackageName.h"
+#include "Core/FOLDWorldSettings.h"
+#include "Misc/ConfigCacheIni.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "Navigation/GridActor.h"
 #include "Misc/AutomationTest.h"
@@ -33,21 +37,22 @@ bool FFOLDExperienceDefaultsTest::RunTest(const FString& Parameters)
 	FString Error;
 	// The automation fixture may load project data synchronously. Runtime loading is tested separately.
 	const auto& Reference = Assets->GetGameDataAsset();
-	const auto* Project = Reference.IsNull() ? GetDefault<UFOLDGameData>() : Reference.LoadSynchronous();
-	if (!TestNotNull(TEXT("Configured game data"), Project)) return false;
+	const auto* Project = Reference.LoadSynchronous();
+	if (!TestNotNull(TEXT("Run FOLDFoundation to install GameData"), Project)) return false;
+	if (!TestTrue(TEXT("Valid game data"), Project->ValidateConfiguration(Error))) return false;
 	TSoftObjectPtr<UFOLDExperienceDefinition> Selected;
-	if (!TestTrue(TEXT("Select startup"), Assets->SelectExperience(*Project, TEXT("/Game/Maps/TestLocation"),
+	const FString Map = FPackageName::ObjectPathToPackageName(UGameMapsSettings::GetGameDefaultMap());
+	if (!TestTrue(TEXT("Select startup"), Assets->SelectExperience(*Project, FName(*Map),
 		FString(), Selected, Error))) return false;
-	const auto* Startup = Selected.IsNull() ? GetDefault<UFOLDExperienceDefinition>() : Selected.LoadSynchronous();
+	const auto* Startup = Selected.LoadSynchronous();
 	if (!TestNotNull(TEXT("Startup map has an experience"), Startup)) return false;
 	TestTrue(TEXT("Startup configuration is valid"), Startup->ValidateConfiguration(Error));
 
-	const auto* Native = GetDefault<UFOLDGameData>();
-	TestTrue(TEXT("Move granted by default"), Native->DefaultCharacterAbilities.Contains(UFOLDGameplayAbilityMove::StaticClass()));
-	TestTrue(TEXT("Interact granted by default"), Native->DefaultCharacterAbilities.Contains(UFOLDGameplayAbilityInteract::StaticClass()));
-
-	UClass* ModeClass = LoadClass<AFOLDGameMode>(nullptr, TEXT("/Game/Blueprints/BP_FOLD_GameMode.BP_FOLD_GameMode_C"));
-	if (!TestNotNull(TEXT("Project GameMode Blueprint"), ModeClass)) return false;
+	FString SettingsClass;
+	GConfig->GetString(TEXT("/Script/Engine.Engine"), TEXT("WorldSettingsClassName"), SettingsClass, GEngineIni);
+	TestEqual(TEXT("New levels support experience selection"), SettingsClass, AFOLDWorldSettings::StaticClass()->GetPathName());
+	UClass* ModeClass = LoadClass<AFOLDGameMode>(nullptr, *UGameMapsSettings::GetGlobalDefaultGameMode());
+	if (!TestNotNull(TEXT("Project GameMode"), ModeClass)) return false;
 	const auto* Mode = ModeClass->GetDefaultObject<AFOLDGameMode>();
 	UClass* StateClass = Mode->GameStateClass.Get();
 	if (!TestTrue(TEXT("GameMode uses the FOLD GameState"), StateClass && StateClass->IsChildOf(AFOLDGameState::StaticClass())))
@@ -74,15 +79,39 @@ bool FFOLDExperienceSelectionTest::RunTest(const FString& Parameters)
 	Data->MapExperiences.Add(Map, TSoftObjectPtr<UFOLDExperienceDefinition>(Override));
 	TestTrue(TEXT("Map beats project default"),
 		Assets->SelectExperience(*Data, Map, TEXT("?Other=42"), Selected, Error) && Selected.Get() == Override);
+	auto* Level = NewObject<UFOLDExperienceDefinition>();
+	const TSoftObjectPtr<UFOLDExperienceDefinition> LevelOverride(Level);
+	TestTrue(TEXT("World Settings take precedence over a map binding"),
+		Assets->SelectExperience(*Data, Map, FString(), Selected, Error, LevelOverride) && Selected.Get() == Level);
 	TestTrue(TEXT("Other package uses project default"),
 		Assets->SelectExperience(*Data, FName(TEXT("/Game/Other/Override")), FString(), Selected, Error) && Selected.Get() == Default);
 	TestFalse(TEXT("Invalid URL override never falls back"), Assets->SelectExperience(*Data, Map,
-		TEXT("?Experience=Missing_FOLD_Automation_Experience"), Selected, Error));
+		TEXT("?Experience=Missing_FOLD_Automation_Experience"), Selected, Error, LevelOverride));
 	TestTrue(TEXT("Report unknown scenario without stale selection"), !Error.IsEmpty() && Selected.IsNull());
 	Data->MapExperiences.FindChecked(Map).Reset();
 	TestFalse(TEXT("Empty map override rejected"), Assets->SelectExperience(*Data, Map, FString(), Selected, Error));
 	Override->CharacterAbilitySets.Add(nullptr);
 	TestFalse(TEXT("Null grant rejected"), Override->ValidateConfiguration(Error));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDGameDataValidationTest, "FOLD.Experience.GameData",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDGameDataValidationTest::RunTest(const FString& Parameters)
+{
+	auto* Data = NewObject<UFOLDGameData>();
+	FString Error;
+	TestFalse(TEXT("Missing defaults"), Data->ValidateConfiguration(Error));
+	Data->DefaultExperience = NewObject<UFOLDExperienceDefinition>(Data);
+	TestFalse(TEXT("Missing new game map"), Data->ValidateConfiguration(Error));
+	Data->NewGameMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/Start.Start")));
+	TestTrue(TEXT("Valid defaults"), Data->ValidateConfiguration(Error));
+	Data->MapExperiences.Add(FName(TEXT("ShortName")), Data->DefaultExperience);
+	TestFalse(TEXT("Map key must be a long package name"), Data->ValidateConfiguration(Error));
+	Data->MapExperiences.Reset();
+	Data->MapExperiences.Add(FName(TEXT("/Game/Maps/Start")));
+	TestFalse(TEXT("Empty map binding"), Data->ValidateConfiguration(Error));
 	return true;
 }
 
@@ -110,6 +139,8 @@ bool FFOLDExperienceValidationTest::RunTest(const FString& Parameters)
 	Set->Abilities[0] = UFOLDGameplayAbilityMove::StaticClass();
 	TestTrue(TEXT("Concrete grant"), Scenario->ValidateConfiguration(Error) && Error.IsEmpty());
 
+	Scenario->bEnablePlayerControls = true;
+	TestFalse(TEXT("Playable map requires controller configuration"), Scenario->ValidateConfiguration(Error));
 	auto* Controls = NewObject<UPlayerControllerConfig>();
 	Scenario->ControllerConfig = Controls;
 	Controls->CursorContextClass = UFOLDCursorComponent::StaticClass();

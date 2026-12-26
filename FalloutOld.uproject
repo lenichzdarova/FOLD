@@ -18,6 +18,11 @@
 			]
 		},
 		{
+			"Name": "FOLDEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "FOLDDialogueEditor",
 			"Type": "Editor",
 			"LoadingPhase": "Default"
