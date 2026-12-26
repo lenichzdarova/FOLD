@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Combat/FOLDEncounter.h"
+#include "Character/FOLDProgressionSettings.h"
 #include "Dialogue/FOLDDialogueMemory.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/GameInstance.h"
@@ -26,12 +27,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDProgressionTest, "FOLD.Progression.Trainin
 bool FFOLDProgressionTest::RunTest(const FString& Parameters)
 {
 	FFOLDProgression Sheet;
-	TestTrue(TEXT("Valid defaults"), Sheet.IsValid() && Sheet.Attributes.HitPoints() == 30 && Sheet.Attributes.ActionPoints() == 8);
-	TestFalse(TEXT("No points"), Sheet.Train(FOLDTags::Use));
-	TestTrue(TEXT("Two levels"), Sheet.GainExperience(2000) && Sheet.Level() == 3 && Sheet.SkillPoints == 20);
-	TestTrue(TEXT("Spend one point"), Sheet.Train(FOLDTags::Use) && Sheet.SkillPoints == 19);
-	TestTrue(TEXT("Choose perk"), Sheet.LearnPerk(FOLDTags::Inspect));
-	TestFalse(TEXT("No repeat"), Sheet.LearnPerk(FOLDTags::Inspect));
+	const auto Speech = FGameplayTag::RequestGameplayTag(TEXT("Character.Skills.Passive.Speech"));
+	if (!TestTrue(TEXT("Create sheet"), GetDefault<UFOLDProgressionSettings>()->Initialize(Sheet))) return false;
+	TestTrue(TEXT("Valid defaults"), Sheet.IsValid() && Sheet.Skills.Num() == 18);
+	TestFalse(TEXT("No points"), Sheet.Train(Speech));
+	TestTrue(TEXT("Level two"), Sheet.GainExperience(2999) && Sheet.Level() == 2 && Sheet.SkillPoints == 15);
+	TestTrue(TEXT("Level three"), Sheet.GainExperience(1) && Sheet.Level() == 3 && Sheet.SkillPoints == 30);
+	TestTrue(TEXT("Spend one point"), Sheet.Train(Speech) && Sheet.SkillPoints == 29);
+	TestFalse(TEXT("Reject unrelated tag"), Sheet.Train(FOLDTags::Use));
+	TestTrue(TEXT("One perk choice"), Sheet.AvailablePerks() == 1);
 	TestFalse(TEXT("Overflow"), Sheet.GainExperience(MAX_int32));
 	TestTrue(TEXT("Consistent budget"), Sheet.IsValid());
 	Sheet.Attributes.Agility = 11;
@@ -43,10 +47,10 @@ bool FFOLDProgressionTest::RunTest(const FString& Parameters)
 	Source->Skills = NewObject<USkillListConfig>();
 	const auto Strength = FGameplayTag::RequestGameplayTag(TEXT("Character.Attributes.Strength"));
 	Source->Attributes->Attributes.Add(Strength, 8);
-	Source->Skills->Skills.Add(FOLDTags::Use).SkillLevel = 12;
+	Source->Skills->Skills.Add(Speech).SkillLevel = 12;
 	Template->Fragments.Add(Source);
 	TestTrue(TEXT("Prototype data"), Template->BuildProgression(Sheet) && Sheet.Attributes.Strength == 8
-		&& Sheet.Skills.FindRef(FOLDTags::Use) == 12 && Sheet.IsValid());
+		&& Sheet.Skills.FindRef(Speech) == 12 && Sheet.IsValid());
 	Source->Attributes->Attributes.Add(Strength, 11);
 	TestFalse(TEXT("Invalid import"), Template->BuildProgression(Sheet));
 	TestEqual(TEXT("Keep valid sheet"), Sheet.Attributes.Strength, 8);

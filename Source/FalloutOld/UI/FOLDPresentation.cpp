@@ -55,6 +55,8 @@ FFOLDCharacterView UFOLDPresentation::ReadCharacter(AFOLDCharacter* Character) c
 	if (!Instance || !ASC) return View;
 	View.ID = Instance->GetInstanceID();
 	View.Level = Instance->Progression.Level();
+	View.SkillPoints = Instance->Progression.SkillPoints;
+	View.AvailablePerks = Instance->AvailablePerks();
 	View.Health = ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute());
 	View.Points = ASC->GetNumericAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute());
 	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();

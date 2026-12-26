@@ -62,6 +62,7 @@ bool FFOLDValueSource::IsConfigured() const
 	case EFOLDValue::Parameter:
 	case EFOLDValue::Skill:
 	case EFOLDValue::Perk:
+	case EFOLDValue::PerkRank:
 	case EFOLDValue::Trait:
 	case EFOLDValue::Fact:
 	case EFOLDValue::Memory:
@@ -122,7 +123,8 @@ TOptional<int64> FFOLDValueSource::Read(const FFOLDRuleContext& Context) const
 	case EFOLDValue::Level: return Actor.Level;
 	case EFOLDValue::Health: return Actor.Health;
 	case EFOLDValue::Skill: return Actor.Skills.FindRef(Tag);
-	case EFOLDValue::Perk: return Actor.Perks.HasTagExact(Tag);
+	case EFOLDValue::Perk: return Actor.Perks.HasTagExact(Tag) || Actor.PerkRanks.FindRef(Tag) > 0;
+	case EFOLDValue::PerkRank: return Actor.PerkRanks.FindRef(Tag);
 	case EFOLDValue::Trait: return Actor.Traits.HasTagExact(Tag);
 	case EFOLDValue::Item: return Actor.Items.FindRef(Item);
 	case EFOLDValue::Equipped: return Actor.Equipped.Contains(Item);

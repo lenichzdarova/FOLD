@@ -25,6 +25,12 @@ struct FFOLDCharacterView
 	int32 Level = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category="Presentation")
+	int32 SkillPoints = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category="Presentation")
+	int32 AvailablePerks = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category="Presentation")
 	bool bActiveTurn = false;
 };
 

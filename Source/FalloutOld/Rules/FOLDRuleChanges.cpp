@@ -69,11 +69,16 @@ bool FFOLDRulePlan::ApplyOne(const FFOLDRuleChange& Action)
 		break;
 	case EFOLDChange::Experience:
 	{
-		if (State.Experience > MAX_int32 - Action.Amount) return false;
-		const int32 Gained = (State.Experience + Action.Amount) / 1000 - State.Experience / 1000;
-		if (State.Hero.Level > MAX_int32 - Gained) return false;
-		State.Hero.Level += Gained;
+		const auto& Rules = State.Advancement;
+		if (!Rules.IsValid() || State.Experience < 0 || State.Experience > MAX_int32 - Action.Amount) return false;
+		const int32 Endurance = State.BaseEndurance < 0 ? State.Hero.Attributes.Endurance : State.BaseEndurance;
+		if (!FMath::IsWithinInclusive(Endurance, 1, 10)) return false;
+		const int32 Gained = Rules.LevelAt(State.Experience + Action.Amount) - Rules.LevelAt(State.Experience);
+		const int32 Growth = Gained * Rules.HealthPerLevel(Endurance);
+		if (State.Hero.Health > MAX_int32 - Growth) return false;
 		State.Experience += Action.Amount;
+		State.Hero.Level = Rules.LevelAt(State.Experience);
+		if (State.Hero.Health > 0) State.Hero.Health += Growth;
 		break;
 	}
 	case EFOLDChange::StartQuest:

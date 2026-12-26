@@ -2,6 +2,7 @@
 
 #include "Dialogue/FOLDDialoguePanel.h"
 #include "Combat/FOLDEncounterRoster.h"
+#include "Character/FOLDProgressionSettings.h"
 #include "Engine/Texture2D.h"
 #include "UObject/Script.h"
 #include "IDetailsView.h"
@@ -18,6 +19,7 @@ void SFOLDDialoguePreview::Construct(const FArguments& Args, UFOLDDialogueDefini
 {
 	Asset = Definition;
 	Profile.Reset(NewObject<UFOLDDialogueProfile>());
+	Profile->Inputs.Advancement = GetDefault<UFOLDProgressionSettings>()->Advancement;
 	auto& Properties = FModuleManager::LoadModuleChecked<FPropertyEditorModule>("PropertyEditor");
 	FDetailsViewArgs Options;
 	Options.bHideSelectionTip = true;

@@ -40,7 +40,7 @@ EFOLDEncounterStart UFOLDEncounter::TryStart(const TArray<AFOLDCharacter*>& Alli
 			const auto* Instance = Member->CharacterExtension->GetCharacterInstance();
 			if (!Instance) return false;
 			Seen.Add(Member);
-			Participants.Add(FParticipant{ Member, Instance->Progression.Attributes.Initiative(), bNPC });
+			Participants.Add(FParticipant{ Member, Instance->ReadStats().Sequence, bNPC });
 		}
 		return true;
 	};

@@ -1,6 +1,11 @@
 #include "Character/FOLDCharacterInstance.h"
 
 #include "AbilitySystemComponent.h"
+#include "AbilitySystemGlobals.h"
+#include "Character/FOLDPerkCatalog.h"
+#include "GameplayActors/FOLDCharacterDefinition.h"
+#include "GameplayAbilities/Attributes/FOLDSpecialSet.h"
+#include "Rules/FOLDRuleScope.h"
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
 #include "GameplayAbilities/Attributes/FOLDHealthSet.h"
 #include "Items/FOLDItem.h"
@@ -15,6 +20,7 @@ void UFOLDCharacterInstance::Capture(const UAbilitySystemComponent& ASC)
 
 void UFOLDCharacterInstance::Apply(UAbilitySystemComponent& ASC) const
 {
+	UFOLDSpecialSet::ApplyBase(ASC, EvaluateStats(nullptr).Attributes);
 	ASC.SetNumericAttributeBase(UFOLDHealthSet::GetMaxHealthAttribute(), Snapshot.MaxHealth);
 	ASC.SetNumericAttributeBase(UFOLDHealthSet::GetCurrentHealthAttribute(), Snapshot.Health);
 	ASC.SetNumericAttributeBase(UFOLDActionPointSet::GetMaxPointsAttribute(), Snapshot.MaxActionPoints);
@@ -39,4 +45,122 @@ int64 UFOLDCharacterInstance::CountItems(const UFOLDItemDefinition* ItemType) co
 bool UFOLDCharacterInstance::ConsumeItems(UFOLDItemDefinition* ItemType, int64 Amount)
 {
 	return Inventory->Consume(ItemType, Amount);
+}
+
+UAbilitySystemComponent* UFOLDCharacterInstance::FindLiveASC() const
+{
+	auto* Avatar = GetRepresentation();
+	return IsValid(Avatar) ? UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Avatar, true) : nullptr;
+}
+
+FFOLDCharacterStats UFOLDCharacterInstance::ReadStats() const
+{
+	return EvaluateStats(FindLiveASC());
+}
+
+FFOLDCharacterStats UFOLDCharacterInstance::EvaluateStats(const UAbilitySystemComponent* ASC) const
+{
+	const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition());
+	FFOLDStatModifiers Modifiers;
+	if (Type && Type->PerkCatalog) Modifiers = Type->PerkCatalog->Collect(Type->Traits, Progression);
+
+	FFOLDAttributes Effective = Progression.Attributes;
+	const auto* Special = ASC ? ASC->GetSet<UFOLDSpecialSet>() : nullptr;
+	if (Special)
+	{
+		// The permanent bonuses are already included in the live base values.
+		Effective = Special->Read();
+	}
+	else
+	{
+		auto ApplyBonus = [](int32& Value, int32 Bonus)
+		{
+			Value = static_cast<int32>(FMath::Clamp<int64>(int64(Value) + Bonus, 1, 10));
+		};
+		ApplyBonus(Effective.Strength, Modifiers.Special.Strength);
+		ApplyBonus(Effective.Perception, Modifiers.Special.Perception);
+		ApplyBonus(Effective.Endurance, Modifiers.Special.Endurance);
+		ApplyBonus(Effective.Charisma, Modifiers.Special.Charisma);
+		ApplyBonus(Effective.Intelligence, Modifiers.Special.Intelligence);
+		ApplyBonus(Effective.Agility, Modifiers.Special.Agility);
+		ApplyBonus(Effective.Luck, Modifiers.Special.Luck);
+	}
+
+	auto Result = GetDefault<UFOLDProgressionSettings>()->Evaluate(Progression, Effective);
+	for (const auto& Bonus : Modifiers.Skills)
+	{
+		if (auto* Rank = Result.Skills.Find(Bonus.Key))
+			*Rank = static_cast<int32>(FMath::Clamp<int64>(int64(*Rank) + Bonus.Value, 0, Progression.Advancement.SkillCap()));
+	}
+	return Result;
+}
+
+bool UFOLDCharacterInstance::GainExperience(int32 Amount)
+{
+	auto Updated = Progression;
+	if (!Updated.GainExperience(Amount)) return false;
+	CommitExperience(MoveTemp(Updated));
+	return true;
+}
+
+void UFOLDCharacterInstance::CommitExperience(FFOLDProgression&& Updated)
+{
+	const int32 Gained = Updated.Level() - Progression.Level();
+	Progression = MoveTemp(Updated);
+	if (Gained <= 0) return;
+
+	const float Growth = Gained * Progression.Advancement.HealthPerLevel(Progression.Attributes.Endurance);
+	auto* ASC = FindLiveASC();
+	if (ASC && ASC->GetSet<UFOLDHealthSet>())
+	{
+		ASC->ApplyModToAttribute(UFOLDHealthSet::GetMaxHealthAttribute(), EGameplayModOp::Additive, Growth);
+		if (IsValid(ASC) && ASC->GetNumericAttributeBase(UFOLDHealthSet::GetCurrentHealthAttribute()) > 0.f)
+			ASC->ApplyModToAttribute(UFOLDHealthSet::GetCurrentHealthAttribute(), EGameplayModOp::Additive, Growth);
+		if (IsValid(ASC)) Capture(*ASC);
+	}
+	else
+	{
+		Snapshot.MaxHealth += Growth;
+		if (Snapshot.Health > 0.f) Snapshot.Health += Growth;
+	}
+}
+
+bool UFOLDCharacterInstance::CanLearnPerk(FGameplayTag Perk) const
+{
+	const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition());
+	const auto* Rule = Type && Type->PerkCatalog ? Type->PerkCatalog->Perks.Find(Perk) : nullptr;
+	if (!Rule || !Perk.IsValid() || Progression.AvailablePerks() <= 0
+		|| Progression.Level() < Rule->MinimumLevel || Progression.PerkRanks.FindRef(Perk) >= Rule->RankLimit)
+		return false;
+
+	FFOLDRuleScope Scope(this);
+	return Rule->Requirements.IsConfigured() && Scope.Meets(Rule->Requirements);
+}
+
+bool UFOLDCharacterInstance::LearnPerk(FGameplayTag Perk)
+{
+	if (!CanLearnPerk(Perk)) return false;
+	const auto* Type = CastChecked<UFOLDCharacterDefinition>(GetDefinition());
+	const auto& Rule = Type->PerkCatalog->Perks.FindChecked(Perk);
+	const int32 PreviousPoints = EvaluateStats(nullptr).ActionPoints;
+	if (!Progression.AddPerkRank(Perk, Rule.RankLimit)) return false;
+
+	const auto Permanent = EvaluateStats(nullptr);
+	auto* ASC = FindLiveASC();
+	if (ASC) UFOLDSpecialSet::ApplyBase(*ASC, Permanent.Attributes);
+	if (Type->bDeriveResources && PreviousPoints != Permanent.ActionPoints)
+	{
+		const float Delta = Permanent.ActionPoints - PreviousPoints;
+		if (IsValid(ASC) && ASC->GetSet<UFOLDActionPointSet>())
+		{
+			ASC->ApplyModToAttribute(UFOLDActionPointSet::GetMaxPointsAttribute(), EGameplayModOp::Additive, Delta);
+			if (IsValid(ASC)) Capture(*ASC);
+		}
+		else
+		{
+			Snapshot.MaxActionPoints = FMath::Max(0.f, Snapshot.MaxActionPoints + Delta);
+			Snapshot.ActionPoints = FMath::Min(Snapshot.ActionPoints, Snapshot.MaxActionPoints);
+		}
+	}
+	return true;
 }

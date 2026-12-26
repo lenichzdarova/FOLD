@@ -1,7 +1,12 @@
 #include "GameplayActors/FOLDCharacterDefinition.h"
 
+#include "Character/FOLDPerkCatalog.h"
 #include "Mechanics/Attributes/AttributeListConfig.h"
 #include "Mechanics/Skills/SkillListConfig.h"
+
+#if WITH_EDITOR
+#include "Misc/DataValidation.h"
+#endif
 
 bool UFOLDCharacterDefinition::BuildProgression(FFOLDProgression& OutProgression) const
 {
@@ -25,16 +30,41 @@ bool UFOLDCharacterDefinition::BuildProgression(FFOLDProgression& OutProgression
 		Import(TEXT("Character.Attributes.Agility"), Initial.Attributes.Agility);
 		Import(TEXT("Character.Attributes.Luck"), Initial.Attributes.Luck);
 	}
+	Initial.TaggedSkills = TaggedSkills;
+	if (!GetDefault<UFOLDProgressionSettings>()->Initialize(Initial)) return false;
 	if (Source && Source->Skills)
 	{
 		for (const auto& Entry : Source->Skills->Skills)
 		{
 			if (!Entry.Value.bAllowed || Entry.Value.SkillLevel == 0) continue;
+			if (!Initial.Skills.Contains(Entry.Key)) return false;
 			Initial.Skills.Add(Entry.Key, Entry.Value.SkillLevel);
 		}
-		Initial.StartingSkills = Initial.Skills;
 	}
+	for (const auto& Rank : StartingRanks)
+	{
+		if (!Initial.Skills.Contains(Rank.Key)) return false;
+		Initial.Skills.Add(Rank.Key, Rank.Value);
+	}
+	Initial.StartingSkills = Initial.Skills;
+	FString Error;
+	if (PerkCatalog && !PerkCatalog->ValidateConfiguration(Error)) return false;
 	if (!Initial.IsValid()) return false;
 	OutProgression = MoveTemp(Initial);
 	return true;
 }
+
+#if WITH_EDITOR
+EDataValidationResult UFOLDCharacterDefinition::IsDataValid(FDataValidationContext& Context) const
+{
+	const auto Result = Super::IsDataValid(Context);
+	FFOLDProgression Initial;
+	if (!BuildProgression(Initial))
+	{
+		Context.AddError(FText::Format(NSLOCTEXT("FOLD", "InvalidCharacterProgression",
+			"{0} has invalid SPECIAL, skill ranks or progression settings."), FText::FromString(GetPathName())));
+		return EDataValidationResult::Invalid;
+	}
+	return CombineDataValidationResults(Result, EDataValidationResult::Valid);
+}
+#endif

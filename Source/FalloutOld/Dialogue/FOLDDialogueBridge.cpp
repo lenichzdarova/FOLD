@@ -80,7 +80,6 @@ bool FFOLDDialogueBridge::Commit(const FFOLDRuleContext& Before, const FFOLDRule
 
 	if (!Hero->Inventory->ApplyItems(Before.Hero, After.Hero)) return false;
 	// Everything after the inventory transaction is infallible. Party delegates run last.
-	Hero->Progression = MoveTemp(Progression);
 	Simulation->State = MoveTemp(PendingWorld);
 	Journal->Entries = MoveTemp(Entries);
 	Memory->Rewards = After.Rewards;
@@ -91,6 +90,7 @@ bool FFOLDDialogueBridge::Commit(const FFOLDRuleContext& Before, const FFOLDRule
 	}
 	if (After.Memory.IsEmpty()) Memory->Encounters.Remove(TargetID);
 	else Memory->Encounters.Add(TargetID, After.Memory);
+	if (Earned) Hero->CommitExperience(MoveTemp(Progression));
 	if (Before.bNPCInParty != After.bNPCInParty)
 	{
 		if (After.bNPCInParty) Party->AddMember(TargetID);

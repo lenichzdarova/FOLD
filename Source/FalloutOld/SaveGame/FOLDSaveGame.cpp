@@ -57,6 +57,17 @@ bool UFOLDSaveGame::Migrate()
 		DialogueHistory.Reset();
 		Version = 4;
 	}
+	if (Version == 4)
+	{
+		TMap<FGuid, FFOLDProgression> Converted;
+		for (const auto& Pair : Characters)
+		{
+			auto& Sheet = Converted.Add(Pair.Key, Pair.Value.Progression);
+			if (!Sheet.MigrateLegacy()) return false;
+		}
+		for (auto& Pair : Converted) Characters.FindChecked(Pair.Key).Progression = MoveTemp(Pair.Value);
+		Version = 5;
+	}
 	return Version == CurrentVersion;
 }
 

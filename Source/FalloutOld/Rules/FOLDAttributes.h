@@ -30,7 +30,4 @@ struct FALLOUTOLD_API FFOLDAttributes
 	int32 Luck = 5;
 
 	bool IsValid() const;
-	int32 Initiative() const { return 2 * Perception + Agility; }
-	int32 HitPoints() const { return 15 + Strength + 2 * Endurance; }
-	int32 ActionPoints() const { return 6 + Agility / 2; }
 };

@@ -22,10 +22,12 @@ namespace
 		if (!Out.bPresent) return;
 
 		const auto& Progression = Character->Progression;
-		Out.Attributes = Progression.Attributes;
+		auto Stats = Character->ReadStats();
+		Out.Attributes = Stats.Attributes;
 		Out.Level = Progression.Level();
-		Out.Perks = Progression.Perks;
-		Out.Skills = Progression.Skills;
+		Out.PerkRanks = Progression.PerkRanks;
+		for (const auto& Rank : Out.PerkRanks) Out.Perks.AddTag(Rank.Key);
+		Out.Skills = MoveTemp(Stats.Skills);
 		float Health = Character->Snapshot.Health;
 		if (IsValid(Avatar))
 		{
@@ -99,7 +101,12 @@ void FFOLDRuleScope::Capture(FFOLDRuleContext& Out) const
 {
 	CaptureCharacter(Hero, SourceActor, Out.Hero);
 	CaptureCharacter(NPC, TargetActor, Out.NPC);
-	if (Out.Hero.bPresent) Out.Experience = Hero->Progression.Experience;
+	if (Out.Hero.bPresent)
+	{
+		Out.Experience = Hero->Progression.Experience;
+		Out.Advancement = Hero->Progression.Advancement;
+		Out.BaseEndurance = Hero->Progression.Attributes.Endurance;
+	}
 	Out.bHasConversation = false;
 
 	const auto* Simulation = Instance ? Instance->GetSubsystem<UFOLDWorldStateSubsystem>() : nullptr;

@@ -66,19 +66,20 @@ UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveCharacter(FGuid ID, UFOLDCh
 	}
 
 	FFOLDProgression Initial;
-	if (Definition && !Definition->BuildProgression(Initial)) return nullptr;
+	if (Definition)
+	{
+		if (!Definition->BuildProgression(Initial)) return nullptr;
+	}
+	else if (!GetDefault<UFOLDProgressionSettings>()->Initialize(Initial)) return nullptr;
 	auto* Instance = NewObject<UFOLDCharacterInstance>(this);
 	Instance->InstanceID = ID;
 	Instance->Definition = Definition;
-	if (Definition)
-	{
-		Instance->Progression = MoveTemp(Initial);
-		auto& State = Instance->Snapshot;
-		State.Health = State.MaxHealth = Definition->bDeriveResources
-			? Instance->Progression.Attributes.HitPoints() : FMath::Max(1, Definition->InitialHealth);
-		State.ActionPoints = State.MaxActionPoints = Definition->bDeriveResources
-			? Instance->Progression.Attributes.ActionPoints() : FMath::Max(0, Definition->InitialActionPoints);
-	}
+	Instance->Progression = MoveTemp(Initial);
+	const auto Stats = Instance->ReadStats();
+	const bool bDerive = !Definition || Definition->bDeriveResources;
+	auto& State = Instance->Snapshot;
+	State.Health = State.MaxHealth = bDerive ? Stats.StartingHealth : FMath::Max(1, Definition->InitialHealth);
+	State.ActionPoints = State.MaxActionPoints = bDerive ? Stats.ActionPoints : FMath::Max(0, Definition->InitialActionPoints);
 	Instances.Add(ID, Instance);
 	return Instance;
 }

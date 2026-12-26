@@ -19,7 +19,7 @@
 
 ## Как добавить персонажа и предмет
 
-1. Создать Data Asset типа FOLDCharacterDefinition в /Game/Data/Characters. Задать имя, портрет, модель и стартовые параметры. По умолчанию персонаж получает 30 HP и 8 AP.
+1. Создать Data Asset типа FOLDCharacterDefinition в /Game/Data/Characters. Задать имя, портрет, модель и стартовые параметры. При семи характеристиках по 5 персонаж получает 30 HP и 7 ОД. [Правила развития и каталог перков](Progression.md).
 2. При необходимости создать FOLDAbilitySet под /Game/Data, добавить классы способностей и назначить набор определению персонажа.
 3. Назначить Template актору на базе AFOLDCharacter. Для управления через клик нужен AIController с навигацией. Тег Actors.Player назначается одному герою.
 4. Для спутника вызвать AddMember с его GUID. RemoveMember исключает спутника из партии. GUID доступен через GetEntityInstance → GetInstanceID. Для переключения управления вызвать SelectMember на компоненте выбора контроллера.

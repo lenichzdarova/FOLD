@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Rules/FOLDAttributes.h"
+#include "Character/FOLDAdvancement.h"
 #include "Engine/DataAsset.h"
 #include "GameplayTagContainer.h"
 #include "FOLDRules.generated.h"
@@ -17,7 +18,7 @@ enum class EFOLDValue : uint8
 {
 	Intelligence, Strength, Perception, Endurance, Charisma, Agility, Luck, Level, Health,
 	Skill, Perk, Trait, Item, Equipped, Reputation, Companion, QuestStarted, QuestStage,
-	QuestCompleted, Fact, Memory, Local, Rewarded, Hour, InParty, Parameter, Custom
+	QuestCompleted, Fact, Memory, Local, Rewarded, Hour, InParty, Parameter, Custom, PerkRank
 };
 
 UENUM(BlueprintType)
@@ -48,6 +49,9 @@ struct FALLOUTOLD_API FFOLDRuleActor
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Character")
 	FGameplayTagContainer Perks;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Character")
+	TMap<FGameplayTag, int32> PerkRanks;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Character")
 	FGameplayTagContainer Traits;
@@ -125,6 +129,13 @@ struct FALLOUTOLD_API FFOLDRuleContext
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign", meta=(ClampMin=0))
 	int32 Experience = 0;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
+	FFOLDAdvancement Advancement;
+
+	// Negative means use the preview profile's endurance.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
+	int32 BaseEndurance = -1;
+
 	bool Collect(const TArray<TObjectPtr<UFOLDRuleInputSource>>& Sources, AActor* Player, AActor* Target);
 };
 
@@ -164,7 +175,7 @@ struct FALLOUTOLD_API FFOLDValueSource
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check")
 	bool bUseNPC = false;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check", meta=(EditCondition="Source == EFOLDValue::Skill || Source == EFOLDValue::Perk || Source == EFOLDValue::Trait || Source == EFOLDValue::Reputation || Source == EFOLDValue::Fact || Source == EFOLDValue::Memory || Source == EFOLDValue::Local || Source == EFOLDValue::Rewarded || Source == EFOLDValue::Parameter || Source == EFOLDValue::Custom", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check", meta=(EditCondition="Source == EFOLDValue::Skill || Source == EFOLDValue::Perk || Source == EFOLDValue::PerkRank || Source == EFOLDValue::Trait || Source == EFOLDValue::Reputation || Source == EFOLDValue::Fact || Source == EFOLDValue::Memory || Source == EFOLDValue::Local || Source == EFOLDValue::Rewarded || Source == EFOLDValue::Parameter || Source == EFOLDValue::Custom", EditConditionHides))
 	FGameplayTag Tag;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Check", meta=(EditCondition="Source == EFOLDValue::Item || Source == EFOLDValue::Equipped", EditConditionHides))

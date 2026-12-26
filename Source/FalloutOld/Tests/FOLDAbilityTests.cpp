@@ -10,6 +10,7 @@
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityMove.h"
 #include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
+#include "GameplayAbilities/Attributes/FOLDSpecialSet.h"
 #include "GameplayAbilities/Costs/FOLDAbilityCost.h"
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
@@ -32,6 +33,38 @@ namespace
 		ASC->InitializeCharacter(*Actor);
 		return ASC;
 	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDSpecialEffectTest, "FOLD.Progression.TemporaryEffect",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDSpecialEffectTest::RunTest(const FString& Parameters)
+{
+	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("Test world"), World)) return false;
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	auto* ASC = CreateTestAbilitySystem(*World);
+	if (!TestNotNull(TEXT("ASC"), ASC)) return false;
+	auto* Character = NewObject<UFOLDCharacterInstance>();
+	Character->Progression.Attributes.Perception = 9;
+	Character->Apply(*ASC);
+	const auto* Special = ASC->GetSet<UFOLDSpecialSet>();
+	if (!TestNotNull(TEXT("SPECIAL set"), Special)) return false;
+
+	auto* Effect = NewObject<UGameplayEffect>();
+	Effect->DurationPolicy = EGameplayEffectDurationType::Infinite;
+	auto& Modifier = Effect->Modifiers.AddDefaulted_GetRef();
+	Modifier.Attribute = UFOLDSpecialSet::GetPerceptionAttribute();
+	Modifier.ModifierOp = EGameplayModOp::Additive;
+	Modifier.ModifierMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(3.f));
+	const auto Handle = ASC->ApplyGameplayEffectToSelf(Effect, 1.f, ASC->MakeEffectContext());
+	if (!TestTrue(TEXT("Active modifier"), Handle.IsValid())) return false;
+	TestEqual(TEXT("Clamped effective SPECIAL"), Special->Read().Perception, 10);
+	Character->Capture(*ASC);
+	TestEqual(TEXT("Saved base unaffected"), Character->Progression.Attributes.Perception, 9);
+	ASC->RemoveActiveGameplayEffect(Handle);
+	TestEqual(TEXT("Remove restores permanent base"), Special->Read().Perception, 9);
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDGrantSourcesTest, "FOLD.Abilities.GrantSources",

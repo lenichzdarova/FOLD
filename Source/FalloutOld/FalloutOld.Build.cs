@@ -12,6 +12,7 @@ public class FalloutOld : ModuleRules
 		{
 			"Core",
 			"CoreUObject",
+			"DeveloperSettings",
 			"Engine",
 			"InputCore",
 			"UMG",
