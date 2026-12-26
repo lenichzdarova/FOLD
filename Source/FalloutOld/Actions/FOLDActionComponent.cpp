@@ -129,7 +129,7 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 		FFOLDMovePlan Plan;
 		if (!Controller || !Nav || !Nav->PrepareMove(*Controller, Move, bMove ? 0.f : Request.Choice.Range, Plan))
 			return EFOLDActionResult::PathNotFound;
-		if (Plan.ActionPoints > FFOLDCostPlan::AvailableActionPoints(*ASC)) return EFOLDActionResult::NotEnoughActionPoints;
+		if (!FFOLDCostPlan(Plan.ActionPoints).CanAfford(*ASC)) return EFOLDActionResult::NotEnoughActionPoints;
 	}
 	return EFOLDActionResult::Success;
 }

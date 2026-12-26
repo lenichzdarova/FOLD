@@ -151,7 +151,7 @@ EFOLDActionResult UFOLDEncounter::EvaluateAttack(AFOLDCharacter* Source, AFOLDCh
 	if (!IsCombatant(Target) || !IsHostile(Source, Target)) return EFOLDActionResult::InvalidTarget;
 	if (AttackCost <= 0 || !FMath::IsFinite(Damage) || Damage <= 0.f
 		|| !FMath::IsFinite(AttackRange) || AttackRange <= 0.f) return EFOLDActionResult::RequirementsNotMet;
-	if (FFOLDCostPlan::AvailableActionPoints(*Source->GetAbilitySystemComponent()) < AttackCost)
+	if (!FFOLDCostPlan(AttackCost).CanAfford(*Source->GetAbilitySystemComponent()))
 		return EFOLDActionResult::NotEnoughActionPoints;
 	if (Source->GetDistanceTo(Target) > AttackRange) return EFOLDActionResult::OutOfRange;
 	FCollisionQueryParams Query;
@@ -168,15 +168,13 @@ EFOLDActionResult UFOLDEncounter::Attack(AFOLDCharacter* Source, AFOLDCharacter*
 	if (Result != EFOLDActionResult::Success) return Result;
 	TGuardValue<bool> Guard(bAttacking, true);
 	auto* ASC = CastChecked<UFOLDAbilitySystemComponent>(Source->GetAbilitySystemComponent());
-	const auto Points = UFOLDActionPointSet::GetCurrentPointsAttribute();
-	const float Before = ASC->GetNumericAttributeBase(Points);
-	ASC->SetNumericAttributeBase(Points, Before - AttackCost);
-	if (!IsValid(ASC) || GetActive() != Source || !IsCombatant(Target) || !ASC->ApplyHealthDelta(Target, -Damage))
+	const bool bApplied = FFOLDCostPlan::TrySpendForAction(*ASC, AttackCost, [this, ASC, Source, Target]()
 	{
-		if (IsValid(ASC)) ASC->SetNumericAttributeBase(Points, Before);
-		return EFOLDActionResult::Failed;
-	}
-	return EFOLDActionResult::Success;
+		// Attribute listeners can end combat or remove a participant during the debit.
+		return GetActive() == Source && IsCombatant(Source) && IsCombatant(Target)
+			&& ASC->ApplyHealthDelta(Target, -Damage);
+	});
+	return bApplied ? EFOLDActionResult::Success : EFOLDActionResult::Failed;
 }
 
 void UFOLDEncounter::OnModeChanged(EFOLDPlayMode PreviousMode, EFOLDPlayMode NewMode)

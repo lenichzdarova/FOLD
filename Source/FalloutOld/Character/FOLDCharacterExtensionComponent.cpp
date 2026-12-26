@@ -5,6 +5,7 @@
 #include "Character/FOLDHealthComponent.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
+#include "GameplayAbilities/FOLDAbilitySet.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDGameData.h"
@@ -58,32 +59,33 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 		if (auto* Health = GetOwner()->FindComponentByClass<UFOLDHealthComponent>()) Health->Bind(ASC);
 	}
 	if (DesiredState != FOLDTags::GameplayReady) return;
-	auto& ASC = *AbilitySystem.Get();
+	// The first source supplies the spec's SourceObject until that source is removed.
+	auto Grant = [this](UObject& Source, const TArray<TSubclassOf<UGameplayAbility>>& Types)
+	{
+		if (!AbilitySystem.IsValid() || Types.IsEmpty()) return;
+		const FGuid ID = FGuid::NewGuid();
+		GrantSources.Add(ID);
+		AbilitySystem->GrantAbilities(ID, Source, Types);
+	};
+
 	if (const auto* Definition = Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()))
 	{
 		for (const auto& Set : Definition->AbilitySets)
 		{
-			if (Set) Set->Grant(ASC, Grants);
+			if (Set) Grant(*Instance, Set->Abilities);
 		}
 	}
-	// Character-specific grants take precedence over scenario and project defaults.
-	const auto* Scenario = UFOLDExperienceManagerComponent::Find(GetWorld());
+	auto* Scenario = UFOLDExperienceManagerComponent::Find(GetWorld());
 	if (const auto* Experience = Scenario ? Scenario->GetExperience() : nullptr)
 	{
 		for (const auto& Set : Experience->CharacterAbilitySets)
 		{
-			if (Set) Set->Grant(ASC, Grants);
+			if (Set) Grant(*Scenario, Set->Abilities);
 		}
 	}
 	const auto* Data = Scenario ? Scenario->GetGameData() : GetDefault<UFOLDGameData>();
-	if (Data)
-	{
-		for (const auto& Type : Data->DefaultCharacterAbilities)
-		{
-			UFOLDAbilitySet::GrantUnique(ASC, Type, Grants);
-		}
-	}
-	if (AbilitySystem.IsValid()) Instance->Inventory->BindAbilities(&ASC);
+	if (Data) Grant(*this, Data->DefaultCharacterAbilities);
+	if (AbilitySystem.IsValid()) Instance->Inventory->BindAbilities(AbilitySystem.Get());
 }
 
 void UFOLDCharacterExtensionComponent::UpdateModeTag(FGameplayTag NewTag)
@@ -123,7 +125,12 @@ void UFOLDCharacterExtensionComponent::Shutdown()
 		Modes->ApplyModeTag().RemoveAll(this);
 	}
 	UpdateModeTag(FGameplayTag());
-	if (auto* ASC = AbilitySystem.Get()) Grants.Revoke(*ASC);
+	const auto Previous = AbilitySystem;
+	const auto Sources = MoveTemp(GrantSources);
 	AbilitySystem.Reset();
 	bActorStarted = false;
+	for (const auto& ID : Sources)
+	{
+		if (Previous.IsValid()) Previous->RevokeAbilities(ID);
+	}
 }

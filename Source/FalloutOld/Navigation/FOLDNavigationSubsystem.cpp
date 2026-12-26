@@ -312,7 +312,7 @@ FOLDGrid::EPathStatus UFOLDNavigationSubsystem::AdvanceCombatPath(AAIController&
 		Step, IsGoal, Estimate, OutPlan.Steps);
 	if (Status == EPathStatus::Found)
 	{
-		OutPlan.ActionPoints = (OutPlan.Steps.Num() - 1 + Query.InitialSteps(CellSize, Start)) * GetStepCost(Query.Agent);
+		OutPlan.SetStepCosts(GetStepCost(Query.Agent), Query.InitialSteps(CellSize, Start) == 0);
 	}
 	return Status;
 }

@@ -42,6 +42,28 @@ struct FALLOUTOLD_API FFOLDMovePlan
 
 	UPROPERTY(BlueprintReadOnly, Category="Navigation")
 	int32 ActionPoints = 0;
+
+	// Freeze the price of this route. Aligning with the current cell is free.
+	void SetStepCosts(int32 PointsPerStep, bool bStartsInCurrentCell)
+	{
+		StepCost = PointsPerStep;
+		FirstPaidStep = bStartsInCurrentCell ? 1 : 0;
+		ActionPoints = RemainingCost(0);
+	}
+
+	int32 RemainingCost(int32 CompletedSteps) const
+	{
+		return FMath::Max(0, Steps.Num() - FMath::Max(FirstPaidStep, CompletedSteps)) * StepCost;
+	}
+
+	int32 CostForStep(int32 Index) const
+	{
+		return Steps.IsValidIndex(Index) && Index >= FirstPaidStep ? StepCost : 0;
+	}
+
+private:
+	int32 StepCost = 0;
+	int32 FirstPaidStep = 0;
 };
 
 UCLASS(Config=Game, BlueprintType)

@@ -30,8 +30,6 @@ protected:
 private:
 	void StartNextMove();
 	bool PayForStep();
-	int32 StepCost = 0;
-	int32 RemainingCost = 0;
 	void OnMoveComplete(FAIRequestID Request, const FPathFollowingResult& Result);
 	void Finish(bool bSuccess);
 

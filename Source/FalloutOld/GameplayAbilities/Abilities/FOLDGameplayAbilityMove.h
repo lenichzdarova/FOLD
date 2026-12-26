@@ -12,6 +12,7 @@ public:
 	UFOLDGameplayAbilityMove();
 
 protected:
+	virtual bool PaysPerStep() const override final { return true; }
 	virtual bool PrepareExecution(const FGameplayEventData* Event) override;
 	virtual void ExecuteAbility() override;
 

@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Character/FOLDFeatureComponent.h"
-#include "GameplayAbilities/FOLDAbilitySet.h"
 #include "FOLDCharacterExtensionComponent.generated.h"
 
 class UFOLDCharacterInstance;
@@ -34,6 +33,6 @@ private:
 	FGameplayTag AppliedModeTag;
 
 	TWeakObjectPtr<UFOLDAbilitySystemComponent> AbilitySystem;
-	FFOLDGrantedAbilities Grants;
+	TArray<FGuid> GrantSources;
 	bool bActorStarted = false;
 };

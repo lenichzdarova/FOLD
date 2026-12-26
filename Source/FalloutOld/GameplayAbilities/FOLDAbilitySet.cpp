@@ -1,28 +1,9 @@
 #include "GameplayAbilities/FOLDAbilitySet.h"
-#include "AbilitySystemComponent.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbility.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
 #endif
-
-void FFOLDGrantedAbilities::Revoke(UAbilitySystemComponent& ASC)
-{
-	TArray<FGameplayAbilitySpecHandle> Removing = MoveTemp(Handles);
-	for (const auto& Handle : Removing) ASC.ClearAbility(Handle);
-}
-
-void UFOLDAbilitySet::GrantUnique(UAbilitySystemComponent& ASC, TSubclassOf<UGameplayAbility> Type,
-	FFOLDGrantedAbilities& OutGrants)
-{
-	if (!Type || Type->HasAnyClassFlags(CLASS_Abstract) || ASC.FindAbilitySpecFromClass(Type)) return;
-	const auto Handle = ASC.GiveAbility(FGameplayAbilitySpec(Type, 1));
-	if (Handle.IsValid()) OutGrants.Handles.Add(Handle);
-}
-
-void UFOLDAbilitySet::Grant(UAbilitySystemComponent& ASC, FFOLDGrantedAbilities& OutGrants) const
-{
-	for (const auto& Type : Abilities) GrantUnique(ASC, Type, OutGrants);
-}
 
 bool UFOLDAbilitySet::ValidateConfiguration(FString& OutError) const
 {
@@ -35,6 +16,8 @@ bool UFOLDAbilitySet::ValidateConfiguration(FString& OutError) const
 			OutError = FString::Printf(TEXT("%s: Abilities[%d] requires a concrete ability"), *GetPathName(), Index);
 			return false;
 		}
+		const auto* Ability = Cast<UFOLDGameplayAbility>(Type->GetDefaultObject());
+		if (Ability && !Ability->ValidateCosts(OutError)) return false;
 	}
 	return true;
 }

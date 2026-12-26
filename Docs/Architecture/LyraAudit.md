@@ -70,11 +70,11 @@ P1 означает риск потери состояния, ошибочног
 
 ### 3. P1 · Экипировка, способности и очки действия
 
-В [LyraEquipmentManagerComponent](https://github.com/lenichzdarova/LyraStarterGame/blob/ee1f778920bc7aa806598f6872d641a60b77d629/Source/LyraGame/Equipment/LyraEquipmentManagerComponent.cpp#L93) запись экипировки хранит выданные дескрипторы, а [LyraAbilitySet](https://github.com/lenichzdarova/LyraStarterGame/blob/ee1f778920bc7aa806598f6872d641a60b77d629/Source/LyraGame/AbilitySystem/LyraAbilitySet.cpp) передаёт источник выдачи. В [FOLDInventory::RefreshGrants](../../Source/FalloutOld/Items/FOLDInventory.cpp) смена одного слота отзывает весь набор экипировки. Повторная выдача восстанавливает список классов, но может прервать активную способность другого предмета.
+В [LyraEquipmentManagerComponent](https://github.com/lenichzdarova/LyraStarterGame/blob/ee1f778920bc7aa806598f6872d641a60b77d629/Source/LyraGame/Equipment/LyraEquipmentManagerComponent.cpp#L93) запись экипировки хранит выданные дескрипторы, а [LyraAbilitySet](https://github.com/lenichzdarova/LyraStarterGame/blob/ee1f778920bc7aa806598f6872d641a60b77d629/Source/LyraGame/AbilitySystem/LyraAbilitySet.cpp) передаёт источник выдачи.
 
-Ввести учёт по GUID экземпляра предмета. Для общих способностей учитывать всех владельцев одного класса, а для адресных — использовать SourceObject конкретного предмета. Снимать выдачу при уходе последнего владельца. Отдельно проверить пересечение с базовым набором персонажа. Контрольный сценарий — два предмета с общей способностью, смена третьего слота во время её выполнения, снятие каждого источника по очереди.
+В FOLD прежний полный отзыв экипировки заменён [учётом источников в ASC](../../Source/FalloutOld/GameplayAbilities/FOLDAbilityGrants.cpp). Снятие предмета удаляет его GUID из списка владельцев. Общая способность сохраняет дескриптор. Для атаки, движения и способностей используется [общая проверка и оплата](Character.md#расход-очков-действия).
 
-В `GameplayAbilities/Abilities/FOLDGameplayAbility.cpp` базовая проверка GAS и FFOLDCostPlan независимы. При настройке одного ресурса в обоих местах возникает риск двойной оплаты. Также есть прямые изменения в `Combat/FOLDEncounter.cpp::Attack` и оплата шага в `GameplayAbilities/Tasks/FOLDTaskBase.cpp`. Закрепить один способ списания для каждого ресурса и проверять конфликт при валидации. Для движения сохранить оплату пройденных шагов. Сопоставить предварительную стоимость, фактическое списание и остаток после отмены.
+Добавлены тесты `FOLD.Abilities.GrantSources`, `FOLD.Abilities.ActionPoints` и `FOLD.Abilities.CostConfiguration`. Для проверки в PIE сменить соседний слот во время активной способности. Сопоставить предварительную стоимость маршрута с остатком ОД после отмены на первой клетке.
 
 ### 4. P1 · Диалоги, проверки и переход к бою
 

@@ -1,11 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameplayAbilities/FOLDAbilitySet.h"
 #include "GameplayTagContainer.h"
 #include "FOLDInventory.generated.h"
 
 struct FFOLDRuleActor;
+class UFOLDAbilitySystemComponent;
 class UFOLDCharacterInstance;
 class UFOLDItemDefinition;
 class UFOLDItemInstance;
@@ -50,7 +50,7 @@ public:
 	UFUNCTION(BlueprintPure, Category="Equipment")
 	UFOLDItemInstance* GetEquipped(FGameplayTag Slot) const { return Equipment.FindRef(Slot).Get(); }
 
-	void BindAbilities(UAbilitySystemComponent* Component);
+	void BindAbilities(UFOLDAbilitySystemComponent* Component);
 	void ReadItems(FFOLDRuleActor& Out) const;
 	bool ApplyItems(const FFOLDRuleActor& Before, const FFOLDRuleActor& After);
 
@@ -70,12 +70,11 @@ private:
 	bool IsAvailable(const UFOLDItemInstance& Item) const;
 	void Attach(UFOLDItemInstance& Item, int32 Index = INDEX_NONE);
 	int32 Detach(UFOLDItemInstance& Item);
-	void RefreshGrants();
+	void GrantEquipment(UFOLDItemInstance& Item);
 
 	UPROPERTY()
 	TMap<FGameplayTag, TObjectPtr<UFOLDItemInstance>> Equipment;
 
-	TWeakObjectPtr<UAbilitySystemComponent> AbilitySystem;
-	FFOLDGrantedAbilities Grants;
+	TWeakObjectPtr<UFOLDAbilitySystemComponent> AbilitySystem;
 	bool bUpdating = false;
 };
