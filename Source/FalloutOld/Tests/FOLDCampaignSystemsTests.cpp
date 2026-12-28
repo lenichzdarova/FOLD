@@ -1,7 +1,7 @@
 #include "CoreMinimal.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
-#include "Combat/FOLDEncounter.h"
+#include "Combat/FOLDCombatSubsystem.h"
 #include "Character/FOLDProgressionSettings.h"
 #include "Dialogue/FOLDDialogueMemory.h"
 #include "Core/FOLDGameplayTags.h"
@@ -290,7 +290,7 @@ bool FFOLDEncounterTest::RunTest(const FString& Parameters)
 {
 	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
 	if (!TestNotNull(TEXT("World"), World)) return false;
-	auto* Fight = World->GetSubsystem<UFOLDEncounter>();
+	auto* Fight = World->GetSubsystem<UFOLDCombatSubsystem>();
 	if (TestNotNull(TEXT("Combat subsystem"), Fight))
 	{
 		TestFalse(TEXT("No empty encounter"), Fight->Start({}, {}));

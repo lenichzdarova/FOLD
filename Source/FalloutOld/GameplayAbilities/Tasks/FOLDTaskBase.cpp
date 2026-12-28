@@ -1,7 +1,7 @@
 #include "GameplayAbilities/Tasks/FOLDTaskBase.h"
 
 #include "AIController.h"
-#include "Combat/FOLDEncounter.h"
+#include "Combat/FOLDCombatSubsystem.h"
 #include "GameplayAbilities/Costs/FOLDAbilityCost.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Pawn.h"
@@ -26,7 +26,7 @@ void UFOLDTaskBase::Activate()
 	if (!Plan.Steps.IsEmpty())
 	{
 		auto* ASC = Ability->GetAbilitySystemComponentFromActorInfo();
-		const auto* Encounter = Pawn->GetWorld()->GetSubsystem<UFOLDEncounter>();
+		const auto* Encounter = Pawn->GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 		if (!ASC || !Encounter || !Encounter->CanAct(Pawn)
 			|| !FFOLDCostPlan(Plan.ActionPoints).CanAfford(*ASC))
 		{

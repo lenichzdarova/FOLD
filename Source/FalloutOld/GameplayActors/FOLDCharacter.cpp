@@ -10,6 +10,7 @@
 
 AFOLDCharacter::AFOLDCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
+	Combat = CreateDefaultSubobject<UFOLDCombatComponent>(TEXT("Combat"));
 	Health = CreateDefaultSubobject<UFOLDHealthComponent>(TEXT("Health"));
 	Hero = CreateDefaultSubobject<UFOLDHeroComponent>(TEXT("Hero"));
 	Actions = CreateDefaultSubobject<UFOLDActionComponent>(TEXT("Actions"));

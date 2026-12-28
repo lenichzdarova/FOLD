@@ -1,7 +1,7 @@
 #include "Dialogue/FOLDDialogueSubsystem.h"
 
 #include "Character/FOLDCharacterInstance.h"
-#include "Combat/FOLDEncounter.h"
+#include "Combat/FOLDCombatSubsystem.h"
 #include "Combat/FOLDEncounterRoster.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Dialogue/FOLDDialogueBridge.h"
@@ -182,7 +182,7 @@ bool UFOLDDialogueSubsystem::StartCombat(const FFOLDDialogueNode& ExitNode, FFOL
 	}
 	if (!Definition || !Player.IsValid() || !NPC.IsValid()) return false;
 
-	auto* Fight = GetWorld()->GetSubsystem<UFOLDEncounter>();
+	auto* Fight = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 	bool bCommitted = false;
 	auto Prepare = [&]()
 	{

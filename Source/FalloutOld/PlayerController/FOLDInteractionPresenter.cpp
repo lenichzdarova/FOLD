@@ -2,7 +2,7 @@
 #include "Engine/World.h"
 
 #include "Actions/FOLDActionComponent.h"
-#include "Combat/FOLDEncounter.h"
+#include "Combat/FOLDCombatSubsystem.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "Character/FOLDHeroComponent.h"
 #include "PlayerController/FOLDCursorComponent.h"
@@ -87,7 +87,7 @@ void UFOLDInteractionPresenter::SendCommand(const FFOLDInteractionOption* Choice
 	FFOLDActionRequest Request;
 	Request.Hit = Focus.Hit;
 	Request.ActionTag = Choice ? Choice->Action : FOLDTags::MoveToLocation.GetTag();
-	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
+	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 	if (!Choice && Encounter && Encounter->IsHostile(Hero->GetOwner(), Focus.Hit.GetActor()))
 		Request.ActionTag = FOLDTags::Attack;
 	if (Choice) Request.Choice = *Choice;

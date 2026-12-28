@@ -2,7 +2,7 @@
 #include "GameFramework/Actor.h"
 #include "AIController.h"
 #include "Character/FOLDCharacterInstance.h"
-#include "Combat/FOLDEncounter.h"
+#include "Combat/FOLDCombatSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "GameplayAbilities/Costs/FOLDAbilityCost.h"
 #include "GameplayActors/FOLDCharacter.h"
@@ -72,7 +72,7 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 	auto* ASC = AbilitySystem.Get();
 	if (!ASC || bStopping || !HasReachedInitState(FOLDTags::GameplayReady)) return EFOLDActionResult::NotReady;
 	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
-	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
+	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 	if (!Modes || Modes->IsApplyingMode() || !Encounter || !Encounter->CanAct(GetOwner())) return EFOLDActionResult::NotReady;
 	if (!Request.ActionTag.IsValid() || ASC->HasMatchingGameplayTag(FOLDTags::Dead))
 		return EFOLDActionResult::RequirementsNotMet;
@@ -158,7 +158,7 @@ FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
 
 	if (Request.ActionTag == FOLDTags::Attack.GetTag())
 	{
-		auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
+		auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 		EFOLDActionResult Outcome;
 		{
 			TGuardValue<FGuid> Scope(DispatchingID, ID);

@@ -1,6 +1,6 @@
 #include "PlayerController/FOLDPlayerInputHandler.h"
 #include "Core/FOLDGameplayTags.h"
-#include "Combat/FOLDEncounter.h"
+#include "Combat/FOLDCombatSubsystem.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "PlayerController/FOLDSelectionComponent.h"
 #include "Core/FOLDPlayModeSubsystem.h"
@@ -40,7 +40,7 @@ bool UFOLDPlayerInputHandler::IsGameplayBlocked() const
 void UFOLDPlayerInputHandler::OnToggleCombat()
 {
 	if (IsGameplayBlocked()) return;
-	auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
+	auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 	if (Encounter && Encounter->GetActive())
 	{
 		const auto* Selection = GetOwner()->FindComponentByClass<UFOLDSelectionComponent>();

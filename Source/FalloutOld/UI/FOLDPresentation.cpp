@@ -1,7 +1,7 @@
 #include "UI/FOLDPresentation.h"
 
 #include "Character/FOLDCharacterInstance.h"
-#include "Combat/FOLDEncounter.h"
+#include "Combat/FOLDCombatSubsystem.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "Components/PrimitiveComponent.h"
 #include "Core/FOLDPlayModeSubsystem.h"
@@ -19,7 +19,7 @@ void UFOLDPresentation::BeginPlay()
 	Super::BeginPlay();
 	const auto* PC = Cast<APlayerController>(GetOwner());
 	if (!PC || !PC->IsLocalController()) return;
-	if (auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>())
+	if (auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>())
 		Encounter->OnTurnChanged.AddUniqueDynamic(this, &UFOLDPresentation::TurnChanged);
 	Observe(Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(GetWorld())));
 }
@@ -63,7 +63,7 @@ FFOLDCharacterView UFOLDPresentation::ReadCharacter(AFOLDCharacter* Character) c
 	View.bUsesActionPoints = Modes && Modes->IsInCombat();
 	if (View.bUsesActionPoints)
 		View.Points = ASC->GetNumericAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute());
-	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>();
+	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 	View.bActiveTurn = Encounter && Encounter->GetActive() == Character;
 	return View;
 }
@@ -88,7 +88,7 @@ void UFOLDPresentation::Highlight(UPrimitiveComponent* Component)
 
 void UFOLDPresentation::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (auto* Encounter = GetWorld()->GetSubsystem<UFOLDEncounter>())
+	if (auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>())
 		Encounter->OnTurnChanged.RemoveDynamic(this, &UFOLDPresentation::TurnChanged);
 	Observe(nullptr);
 	Highlight(nullptr);

@@ -1,7 +1,7 @@
 #include "Core/GameTimeSubsystem.h"
 
 #include "Engine/GameInstance.h"
-#include "Combat/FOLDEncounter.h"
+#include "Combat/FOLDCombatSubsystem.h"
 #include "Core/Misc/FOLDParty.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -14,7 +14,7 @@ void UGameTimeSubsystem::StartCombat(AFOLDCharacter* InstigatorCharacter, AFOLDC
 	UWorld* World = GetGameInstance()->GetWorld();
 	if (!World || !IsValid(InstigatorCharacter) || !IsValid(Opponent) || InstigatorCharacter == Opponent
 		|| InstigatorCharacter->GetWorld() != World || Opponent->GetWorld() != World) return;
-	auto* Encounter = World->GetSubsystem<UFOLDEncounter>();
+	auto* Encounter = World->GetSubsystem<UFOLDCombatSubsystem>();
 	const auto* Party = UFOLDStatics::GetPlayerParty(World);
 	const auto* First = InstigatorCharacter->CharacterExtension->GetCharacterInstance();
 	const auto* Second = Opponent->CharacterExtension->GetCharacterInstance();
@@ -23,7 +23,7 @@ void UGameTimeSubsystem::StartCombat(AFOLDCharacter* InstigatorCharacter, AFOLDC
 	const bool bFirstInParty = Party && Party->ContainsMember(First->GetInstanceID());
 	const bool bSecondInParty = Party && Party->ContainsMember(Second->GetInstanceID());
 	if (bFirstInParty && bSecondInParty) return;
-	if (bSecondInParty) Encounter->Start({ Opponent }, { InstigatorCharacter });
+	if (bSecondInParty) Encounter->TryStart({ Opponent }, { InstigatorCharacter }, [] { return true; }, InstigatorCharacter);
 	else Encounter->Start({ InstigatorCharacter }, { Opponent });
 }
 

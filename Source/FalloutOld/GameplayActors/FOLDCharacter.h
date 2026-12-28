@@ -13,6 +13,7 @@
 #include "Actions/FOLDActionComponent.h"
 #include "Character/FOLDHeroComponent.h"
 #include "Character/FOLDHealthComponent.h"
+#include "Combat/FOLDCombatComponent.h"
 #include "FOLDCharacter.generated.h"
 
 struct FActorInitStateChangedParams;
@@ -37,6 +38,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Character")
 	TObjectPtr<UFOLDHealthComponent> Health;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Character")
+	TObjectPtr<UFOLDCombatComponent> Combat;
 
 	AFOLDCharacter(const FObjectInitializer& ObjectInitializer);
 	virtual UFOLDEntityInstance* GetEntityInstance() const override;
