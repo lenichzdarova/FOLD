@@ -4,6 +4,7 @@
 #include "Character/FOLDProgressionSettings.h"
 #include "Items/FOLDInventory.h"
 #include "Entities/FOLDEntity.h"
+#include "Combat/FOLDCombatTypes.h"
 #include "FOLDCharacterInstance.generated.h"
 
 class UFOLDItemInstance;
@@ -18,6 +19,9 @@ struct FALLOUTOLD_API FFOLDCharacterState
 
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
 	float Health = 30.f;
+
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
+	TArray<FFOLDConditionState> Conditions;
 
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
 	float MaxHealth = 30.f;

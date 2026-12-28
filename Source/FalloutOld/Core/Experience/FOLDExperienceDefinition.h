@@ -73,6 +73,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Characters")
 	TArray<TObjectPtr<UFOLDAbilitySet>> CharacterAbilitySets;
 
+	UPROPERTY(EditDefaultsOnly, Category="Characters")
+	bool bEnableCombatCommands = true;
+
 	// Empty selects the built-in point-and-click layout.
 	UPROPERTY(EditDefaultsOnly, Category="UI")
 	TSubclassOf<UFOLDHUDLayout> HUDLayout;

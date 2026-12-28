@@ -1,4 +1,5 @@
 #include "Character/FOLDCharacterExtensionComponent.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbilityCombat.h"
 #include "GameFramework/Actor.h"
 
 #include "Character/FOLDCharacterInstance.h"
@@ -77,6 +78,8 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 	auto* Scenario = UFOLDExperienceManagerComponent::Find(GetWorld());
 	if (const auto* Experience = Scenario ? Scenario->GetExperience() : nullptr)
 	{
+		if (Experience->bEnableCombatCommands && Experience->bUseCampaign)
+			Grant(*Scenario, {UFOLDGameplayAbilityCombat::StaticClass()});
 		for (const auto& Set : Experience->CharacterAbilitySets)
 		{
 			if (Set) Grant(*Scenario, Set->Abilities);

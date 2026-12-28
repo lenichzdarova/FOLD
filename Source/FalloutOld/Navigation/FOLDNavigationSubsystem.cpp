@@ -1,4 +1,5 @@
 #include "Navigation/FOLDNavigationSubsystem.h"
+#include "Combat/FOLDCombatComponent.h"
 
 #include "AIController.h"
 #include "Core/FOLDPlayModeSubsystem.h"
@@ -270,7 +271,9 @@ bool UFOLDNavigationSubsystem::ApplyCombatEntry(const FFOLDCombatPlacement& Plan
 
 int32 UFOLDNavigationSubsystem::GetStepCost(const APawn& Agent) const
 {
-	return FMath::Clamp(GetNavigationSettings(Agent).ActionPointsPerStep, 1, 1000);
+	const auto* Combat = Agent.FindComponentByClass<UFOLDCombatComponent>();
+	return FMath::Clamp(GetNavigationSettings(Agent).ActionPointsPerStep, 1, 1000)
+		+ (Combat ? Combat->MovementPenalty() : 0);
 }
 
 bool UFOLDNavigationSubsystem::FindCombatPath(APawn* Agent, FVector Destination, TArray<FVector>& OutPoints) const

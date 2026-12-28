@@ -3,6 +3,7 @@
 #include "AIController.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Combat/FOLDCombatSubsystem.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbilityCombat.h"
 #include "Engine/GameInstance.h"
 #include "GameplayAbilities/Costs/FOLDAbilityCost.h"
 #include "GameplayActors/FOLDCharacter.h"
@@ -81,12 +82,12 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 	const bool bMove = Request.ActionTag == FOLDTags::MoveToLocation.GetTag();
 	const bool bAttack = Request.ActionTag == FOLDTags::Attack.GetTag();
 	// Interaction options and action rules share a snapshot inside Gather.
-	if (bMove || bAttack)
+	if (bMove)
 	{
-		auto Scope = FFOLDRuleScope::ForActors(GetOwner(), bAttack ? Target : nullptr);
+		auto Scope = FFOLDRuleScope::ForActors(GetOwner(), nullptr);
 		if (!MeetsRule(Request.ActionTag, Scope)) return EFOLDActionResult::RequirementsNotMet;
 	}
-	if (bAttack) return Encounter->EvaluateAttack(Cast<AFOLDCharacter>(GetOwner()), Cast<AFOLDCharacter>(Target));
+	if (bAttack) return Encounter->Preview(Cast<AFOLDCharacter>(GetOwner()), Cast<AFOLDCharacter>(Target), Request.Combat).Result;
 
 	bool bNeedsPath = bMove;
 	if (bMove)
@@ -158,11 +159,24 @@ FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
 
 	if (Request.ActionTag == FOLDTags::Attack.GetTag())
 	{
-		auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+		auto* Executor = AbilitySystem.Get();
+		const auto* Spec = Executor->FindAbilitySpecFromClass(UFOLDGameplayAbilityCombat::StaticClass());
+		if (!Spec) return Finish(EFOLDActionResult::NotReady);
+		const auto CombatHandle = Spec->Handle;
+		auto* Command = NewObject<UFOLDCombatCommand>(this);
+		Command->Choice = Request.Combat;
+		Command->Target = Cast<AFOLDCharacter>(Request.Hit.GetActor());
+		FGameplayEventData Payload;
+		Payload.EventTag = Request.ActionTag;
+		Payload.Instigator = GetOwner();
+		Payload.Target = Request.Hit.GetActor();
+		Payload.OptionalObject = Command;
 		EFOLDActionResult Outcome;
 		{
 			TGuardValue<FGuid> Scope(DispatchingID, ID);
-			Outcome = Encounter->Attack(Cast<AFOLDCharacter>(GetOwner()), Cast<AFOLDCharacter>(Request.Hit.GetActor()));
+			Executor->TriggerAbilityFromGameplayEvent(CombatHandle, Executor->AbilityActorInfo.Get(),
+				Payload.EventTag, &Payload, *Executor);
+			Outcome = Command->Result;
 			if (Outcome == EFOLDActionResult::Success && IsValid(this)) ApplyRule(Request.ActionTag);
 		}
 		return Finish(Outcome);

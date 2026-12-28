@@ -2,9 +2,12 @@
 
 #include "AI/FOLDTactics.h"
 #include "Combat/FOLDCombatRules.h"
+#include "Combat/FOLDCombatPlan.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbilityCombat.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/World.h"
+#include "Rules/FOLDRuleScope.h"
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
 #include "GameplayAbilities/Costs/FOLDAbilityCost.h"
 #include "GameplayActors/FOLDCharacter.h"
@@ -147,7 +150,7 @@ bool UFOLDCombatSubsystem::BothSidesAlive() const
 
 bool UFOLDCombatSubsystem::CanAct(const AActor* Actor) const
 {
-	return !bChanging && !bAttacking && (!Encounter || (GetActive() == Actor && IsCombatant(GetActive())));
+	return !bChanging && !bAttacking && (!Encounter || (GetActive() == Actor && IsCombatant(GetActive()) && GetActive()->Combat->IsTakingTurn()));
 }
 
 void UFOLDCombatSubsystem::NextTurn()
@@ -155,6 +158,7 @@ void UFOLDCombatSubsystem::NextTurn()
 	TGuardValue<bool> Guard(bChanging, true);
 	if (auto* Previous = GetActive())
 	{
+		Previous->Combat->EndTurn();
 		Previous->Combat->bTakingTurn = false;
 		Previous->Actions->CancelActive();
 	}
@@ -168,6 +172,11 @@ void UFOLDCombatSubsystem::NextTurn()
 	bNPCActed = false;
 	TurnStarted = GetWorld()->GetTimeSeconds();
 	auto* Active = GetActive();
+	if (!Active->Combat->BeginTurn() || GetActive() != Active || !IsCombatant(Active))
+	{
+		if (GetActive() == Active) Journal->Record({EFOLDCombatEvent::Skip, GetRound(), Active->GetName(), {}});
+		return;
+	}
 	Active->Combat->bTakingTurn = true;
 	UFOLDActionPointSet::Refill(*Active->GetAbilitySystemComponent());
 	if (GetActive() == Active) Journal->Record({EFOLDCombatEvent::Turn, GetRound(), Active->GetName(), {}});
@@ -185,7 +194,7 @@ void UFOLDCombatSubsystem::UpdateTurn()
 {
 	if (bChanging || bAttacking || !Encounter) return;
 	auto* Active = GetActive();
-	if (!IsCombatant(Active) || !BothSidesAlive())
+	if (!IsCombatant(Active) || !Active->Combat->IsTakingTurn() || !BothSidesAlive())
 	{
 		NextTurn();
 		return;
@@ -207,39 +216,49 @@ void UFOLDCombatSubsystem::UpdateTurn()
 	Tactics->Act(*Active, Candidates);
 }
 
-EFOLDActionResult UFOLDCombatSubsystem::EvaluateAttack(AFOLDCharacter* Source, AFOLDCharacter* Target) const
+FFOLDCombatPreview UFOLDCombatSubsystem::Preview(AFOLDCharacter* Source, AFOLDCharacter* Target,
+	const FFOLDCombatChoice& Choice) const
 {
-	if (!HasEncounter() || !CanAct(Source) || !IsCombatant(Source)) return EFOLDActionResult::NotReady;
-	if (!IsCombatant(Target) || !IsHostile(Source, Target)) return EFOLDActionResult::InvalidTarget;
-	const auto* Rules = GetDefault<UFOLDCombatRules>();
-	const auto AttackCost = Rules->AttackCost;
-	const auto Damage = Rules->Damage;
-	const auto AttackRange = Rules->AttackRange;
-	if (AttackCost <= 0 || !FMath::IsFinite(Damage) || Damage <= 0.f
-		|| !FMath::IsFinite(AttackRange) || AttackRange <= 0.f) return EFOLDActionResult::RequirementsNotMet;
-	if (!FFOLDCostPlan(AttackCost).CanAfford(*Source->GetAbilitySystemComponent()))
-		return EFOLDActionResult::NotEnoughActionPoints;
-	if (Source->GetDistanceTo(Target) > AttackRange) return EFOLDActionResult::OutOfRange;
-	FCollisionQueryParams Query;
-	Query.AddIgnoredActor(Source);
-	Query.AddIgnoredActor(Target);
-	if (GetWorld()->LineTraceTestByChannel(Source->GetActorLocation(), Target->GetActorLocation(), ECC_Visibility, Query))
-		return EFOLDActionResult::OutOfRange;
-	return EFOLDActionResult::Success;
+	FFOLDCombatPreview View;
+	if (!IsCombatant(Source) || Source->GetWorld() != GetWorld() || !CanAct(Source)) return View;
+	auto* ASC = Source->GetAbilitySystemComponent();
+	const auto* Spec = ASC->FindAbilitySpecFromClass(UFOLDGameplayAbilityCombat::StaticClass());
+	if (!Spec || !Spec->Ability || !Spec->Ability->CanActivateAbility(Spec->Handle, ASC->AbilityActorInfo.Get())) return View;
+	auto Scope = FFOLDRuleScope::ForActors(Source, Target);
+	if (!Source->Actions->MeetsRule(FOLDTags::Attack, Scope)) return View;
+	FFOLDCombatPlan Plan;
+	View.Result = Plan.Build(*this, *Source, Target, Choice);
+	if (View.Result != EFOLDActionResult::Success) return View;
+	View.Cost = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat() ? Plan.Cost : 0;
+	View.Chance = Plan.Chance;
+	View.DamageOnHit = Plan.ExpectedDamage;
+	if (!FFOLDCostPlan(View.Cost).CanAfford(*ASC)) View.Result = EFOLDActionResult::NotEnoughActionPoints;
+	return View;
 }
 
-EFOLDActionResult UFOLDCombatSubsystem::Attack(AFOLDCharacter* Source, AFOLDCharacter* Target)
+EFOLDActionResult UFOLDCombatSubsystem::Execute(AFOLDCharacter* Source, AFOLDCharacter* Target,
+	const FFOLDCombatChoice& Choice)
 {
-	const auto Result = EvaluateAttack(Source, Target);
-	if (Result != EFOLDActionResult::Success) return Result;
+	if (!IsCombatant(Source) || !CanAct(Source)) return EFOLDActionResult::NotReady;
 	TGuardValue<bool> Guard(bAttacking, true);
-	auto* ASC = CastChecked<UFOLDAbilitySystemComponent>(Source->GetAbilitySystemComponent());
-	const bool bApplied = FFOLDCostPlan::TrySpendForAction(*ASC, GetDefault<UFOLDCombatRules>()->AttackCost, [this, ASC, Source, Target]()
+	auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	const bool bInCombat = Modes->IsInCombat();
+	FFOLDCombatPlan Plan;
+	const auto Result = Plan.Build(*this, *Source, Target, Choice);
+	if (Result != EFOLDActionResult::Success) return Result;
+	const auto* Initial = Encounter.Get();
+	auto Apply = [&]()
 	{
-		// Attribute listeners can end combat or remove a participant during the debit.
-		return GetActive() == Source && IsCombatant(Source) && IsCombatant(Target)
-			&& ASC->ApplyHealthDelta(Target, -GetDefault<UFOLDCombatRules>()->Damage);
-	});
+		// GAS attribute listeners can synchronously switch maps, equipment or turns.
+		if (!IsCombatant(Source) || Modes->IsInCombat() != bInCombat || Encounter.Get() != Initial
+			|| (Encounter && GetActive() != Source)) return false;
+		FFOLDCombatPlan Checked;
+		if (Checked.Build(*this, *Source, Target, Choice) != EFOLDActionResult::Success
+			|| Checked.Cost != Plan.Cost || Checked.Weapon != Plan.Weapon) return false;
+		return Checked.Apply(*Source, Target, Encounter ? Journal.Get() : nullptr, GetRound());
+	};
+	const bool bApplied = bInCombat
+		? FFOLDCostPlan::TrySpendForAction(*Source->GetAbilitySystemComponent(), Plan.Cost, Apply) : Apply();
 	return bApplied ? EFOLDActionResult::Success : EFOLDActionResult::Failed;
 }
 

@@ -6,6 +6,7 @@
 #include "Rules/FOLDConsequence.h"
 #include "GameplayAbilitySpec.h"
 #include "Mechanics/Interaction/FOLDInteraction.h"
+#include "Combat/FOLDCombatTypes.h"
 #include "FOLDActionComponent.generated.h"
 
 class UAbilitySystemComponent;
@@ -45,6 +46,9 @@ struct FALLOUTOLD_API FFOLDActionRequest
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
 	FHitResult Hit;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
+	FFOLDCombatChoice Combat;
 
 	// Optional for AI and script calls. UI pins the precise choice shown to the player.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")

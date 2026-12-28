@@ -309,7 +309,7 @@ bool FFOLDEncounterTest::RunTest(const FString& Parameters)
 			Modes->ToggleCombatMode();
 		}
 		TestFalse(TEXT("No turn without participant"), Fight->EndTurn(nullptr));
-		TestTrue(TEXT("No implicit attack"), Fight->EvaluateAttack(nullptr, nullptr) == EFOLDActionResult::NotReady);
+		TestTrue(TEXT("No implicit attack"), Fight->Preview(nullptr, nullptr, {}).Result == EFOLDActionResult::NotReady);
 	}
 	auto* View = NewObject<UFOLDPresentation>();
 	TestFalse(TEXT("Gameplay enabled"), View->BlocksGameplay());

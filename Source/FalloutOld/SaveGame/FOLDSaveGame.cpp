@@ -13,6 +13,7 @@ namespace
 
 	bool ValidResources(const FFOLDCharacterState& State)
 	{
+		for (const auto& Effect : State.Conditions) if (!Effect.IsValid()) return false;
 		return FMath::IsFinite(State.MaxHealth) && State.MaxHealth >= 1.f
 			&& FMath::IsFinite(State.MaxActionPoints) && State.MaxActionPoints >= 0.f
 			&& FMath::IsWithinInclusive(State.Health, 0.f, State.MaxHealth)

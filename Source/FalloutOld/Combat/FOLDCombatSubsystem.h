@@ -11,6 +11,24 @@
 class AFOLDCharacter;
 class UFOLDTactics;
 
+USTRUCT(BlueprintType)
+struct FALLOUTOLD_API FFOLDCombatPreview
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category="Combat")
+	EFOLDActionResult Result = EFOLDActionResult::NotReady;
+
+	UPROPERTY(BlueprintReadOnly, Category="Combat")
+	int32 Cost = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category="Combat")
+	int32 Chance = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category="Combat")
+	int32 DamageOnHit = 0;
+};
+
 enum class EFOLDEncounterStart : uint8
 {
 	Started, Busy, InvalidAllies, InvalidOpponents, NoPlacement, Rejected, Interrupted
@@ -57,11 +75,13 @@ public:
 	FFOLDTurnChanged OnTurnChanged;
 
 	bool CanAct(const AActor* Actor) const;
-	EFOLDActionResult EvaluateAttack(AFOLDCharacter* Source, AFOLDCharacter* Target) const;
-	EFOLDActionResult Attack(AFOLDCharacter* Source, AFOLDCharacter* Target);
+	UFUNCTION(BlueprintPure, Category="Combat")
+	FFOLDCombatPreview Preview(AFOLDCharacter* Source, AFOLDCharacter* Target, const FFOLDCombatChoice& Choice) const;
 	virtual void Deinitialize() override;
 
 private:
+	friend class UFOLDGameplayAbilityCombat;
+	EFOLDActionResult Execute(AFOLDCharacter* Source, AFOLDCharacter* Target, const FFOLDCombatChoice& Choice);
 	using FParticipant = UFOLDEncounter::FParticipant;
 
 	UFUNCTION()
