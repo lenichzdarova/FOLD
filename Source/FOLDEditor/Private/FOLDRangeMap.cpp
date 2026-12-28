@@ -13,6 +13,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameplayActors/FOLDHumanoid.h"
+#include "Misc/ScopeExit.h"
 #include "World/FOLDWorldObjects.h"
 #include "Travel/PlayerSpawnZone.h"
 #include "Items/FOLDItem.h"
@@ -213,14 +214,40 @@ bool FOLDFoundation::PrepareRangeMap(EMode Mode, const FRangeCast& Characters, U
 	Package->FullyLoad();
 	Package->SetPackageFlags(PKG_ContainsMap);
 	TStrongObjectPtr<UWorld> World(UWorld::CreateWorld(EWorldType::Editor, false, FName(*Name), Package, false));
-	if (!World.IsValid() || !BuildRange(*World.Get(), Characters, Experience) || !CheckRange(World.Get(), Characters, Experience))
+	if (!World.IsValid())
+	{
+		Error = FString::Printf(TEXT("Cannot create world for %s"), *PackageName);
+		return false;
+	}
+
+	// TopLevelFlags selects objects to save. CreateWorld does not assign the map asset flags.
+	const EObjectFlags AssetFlags = RF_Public | RF_Standalone;
+	World->ClearFlags(RF_Transient);
+	World->SetFlags(AssetFlags);
+	bool bSaved = false;
+	ON_SCOPE_EXIT {
+		if (!bSaved)
+		{
+			World->ClearFlags(AssetFlags);
+			World->DestroyWorld(false);
+		}
+	};
+
+	if (!BuildRange(*World.Get(), Characters, Experience) || !CheckRange(World.Get(), Characters, Experience))
 	{
 		Error = FString::Printf(TEXT("Failed to prepare %s. Check FOLDWorldSettings, mannequin placements and navigation"), *PackageName);
 		return false;
 	}
+	if (World->GetOuter() != Package || World->HasAnyFlags(RF_Transient) || !World->HasAllFlags(AssetFlags))
+	{
+		Error = FString::Printf(TEXT("Cannot save %s. Expected a persistent world in this package, got %s (flags 0x%08x)"),
+			*PackageName, *World->GetPathName(), static_cast<uint32>(World->GetFlags()));
+		return false;
+	}
 	FSavePackageArgs Args;
-	Args.TopLevelFlags = RF_Public | RF_Standalone;
-	if (!UPackage::SavePackage(Package, World.Get(), *Filename, Args))
+	Args.TopLevelFlags = AssetFlags;
+	bSaved = UPackage::SavePackage(Package, World.Get(), *Filename, Args);
+	if (!bSaved)
 	{
 		Error = FString::Printf(TEXT("Cannot save %s"), *PackageName);
 		return false;
