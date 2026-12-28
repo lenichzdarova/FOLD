@@ -1,32 +1,30 @@
 #pragma once
 
-#include "CoreMinimal.h"
-#include "UI/PartySidePanel/CharacterPortraitView.h"
-#include "UI/PartySidePanel/PartyViewModel.h"
 #include "Blueprint/UserWidget.h"
-#include "Components/VerticalBox.h"
 #include "PartyView.generated.h"
+
+class UCharacterPortraitView;
+class UFOLDParty;
+class UVerticalBox;
 
 UCLASS(Abstract)
 class FALLOUTOLD_API UPartyView : public UUserWidget
 {
 	GENERATED_BODY()
 
-	private:
-	UPROPERTY()
-	UPartyViewModel* ViewModel;
-
-	public:
-	UPartyViewModel* GetViewModel() { return ViewModel; }
-	virtual void RemoveFromParent() override;
 protected:
 	virtual void NativeConstruct() override;
-	UPROPERTY(BlueprintReadWrite)
-	TSubclassOf<UCharacterPortraitView> PortraitViewClass;
-	UPROPERTY()
-	TArray<UCharacterPortraitView*> CharacterPortraitWidgets;
-	UPROPERTY(meta = (BindWidget))
-	UVerticalBox* VerticalBox;
+	virtual void NativeDestruct() override;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Party")
+	TSubclassOf<UCharacterPortraitView> PortraitViewClass;
+
+	UPROPERTY(meta=(BindWidget))
+	TObjectPtr<UVerticalBox> VerticalBox;
+
+private:
 	void OnPartyUpdate();
+	void UnbindParty();
+	TWeakObjectPtr<UFOLDParty> Party;
+	FDelegateHandle PartyListener;
 };

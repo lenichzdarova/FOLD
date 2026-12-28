@@ -53,3 +53,30 @@ bool UFOLDEconomy::Trade(UFOLDInventory* Customer, UFOLDInventory* Vendor,
 	const int64 Asking = Price(Goods);
 	return Asking >= 0 && Price(Payment) >= Asking && Customer->Exchange(Vendor, Payment, Goods);
 }
+
+namespace
+{
+	bool ResolveStacks(const UFOLDInventory& Inventory, const TSet<FGuid>& Selection,
+		TArray<UFOLDItemInstance*>& Out)
+	{
+		for (const auto& Item : Inventory.Items())
+		{
+			if (IsValid(Item.Get()) && Selection.Contains(Item->GetInstanceID())) Out.Add(Item);
+		}
+		return Out.Num() == Selection.Num();
+	}
+}
+
+bool FFOLDExchangeSelection::CommitTrade(UFOLDInventory& Buyer, UFOLDInventory& Seller) const
+{
+	TArray<UFOLDItemInstance*> Offer, Requested;
+	return !Goods.IsEmpty() && ResolveStacks(Buyer, Payment, Offer) && ResolveStacks(Seller, Goods, Requested)
+		&& UFOLDEconomy::Trade(&Buyer, &Seller, Offer, Requested);
+}
+
+bool FFOLDExchangeSelection::CollectLoot(UFOLDInventory& Recipient, UFOLDInventory& Source) const
+{
+	TArray<UFOLDItemInstance*> Requested;
+	return Payment.IsEmpty() && !Goods.IsEmpty() && ResolveStacks(Source, Goods, Requested)
+		&& Recipient.Exchange(&Source, {}, Requested);
+}

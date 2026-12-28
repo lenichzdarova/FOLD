@@ -1,52 +1,56 @@
 #include "UI/PartySidePanel/PartyView.h"
+#include "Engine/World.h"
 
+#include "Character/FOLDCharacterInstance.h"
+#include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
-
-void UPartyView::RemoveFromParent()
-{
-	Super::RemoveFromParent();
-	if (ViewModel)
-	{
-		ViewModel->ConditionalBeginDestroy();
-	}
-	for (const auto Widget: CharacterPortraitWidgets)
-	{
-		Widget->RemoveFromParent();
-	}
-	CharacterPortraitWidgets.Empty();
-}
+#include "Core/Misc/FOLDParty.h"
+#include "Core/Misc/FOLDStatics.h"
+#include "Engine/GameInstance.h"
+#include "UI/PartySidePanel/CharacterPortraitView.h"
 
 void UPartyView::NativeConstruct()
 {
 	Super::NativeConstruct();
-	ViewModel = NewObject<UPartyViewModel>(this,"ViewModel");
-	ViewModel->OnPlayerPartyUpdated.AddUObject(this, &UPartyView::OnPartyUpdate);
+	UnbindParty();
+	Party = UFOLDStatics::GetPlayerParty(this);
+	if (Party.IsValid())
+	{
+		PartyListener = Party->Changed.AddUObject(this, &ThisClass::OnPartyUpdate);
+		OnPartyUpdate();
+	}
 }
 
 void UPartyView::OnPartyUpdate()
 {
-	if (!ViewModel || !VerticalBox || !PortraitViewClass) return;
-	const TArray<FString>& IDs = ViewModel->CharactersID;
-	for (int i = 0; i < IDs.Num(); ++i)
+	if (!VerticalBox) return;
+	VerticalBox->ClearChildren();
+	const auto* Registry = UGameInstance::GetSubsystem<UFOLDEntitySubsystem>(GetWorld()->GetGameInstance());
+	if (!Registry || !Party.IsValid() || !PortraitViewClass) return;
+	for (FGuid ID : Party->GetMembers())
 	{
-		UCharacterPortraitView* Widget = nullptr;
-		if (CharacterPortraitWidgets.IsValidIndex(i))
+		auto* Character = Registry->FindCharacter(ID);
+		if (!Character) continue;
+		auto* Widget = CreateWidget<UCharacterPortraitView>(this, PortraitViewClass);
+		if (!Widget) continue;
+		if (auto* Row = VerticalBox->AddChildToVerticalBox(Widget))
 		{
-			Widget = CharacterPortraitWidgets[i];
+			Row->SetHorizontalAlignment(HAlign_Center);
+			Row->SetVerticalAlignment(VAlign_Center);
+			Widget->BindCharacter(*Character);
 		}
-		else
-		{
-			Widget = CreateWidget<UCharacterPortraitView>(this, PortraitViewClass.Get());
-			if (!Widget) return;
-			CharacterPortraitWidgets.Add(Widget);
-			UVerticalBoxSlot* WidgetSlot = Cast<UVerticalBoxSlot>(VerticalBox->AddChild(Widget));
-			WidgetSlot->SetHorizontalAlignment(HAlign_Center);
-			WidgetSlot->SetVerticalAlignment(VAlign_Center);
-		}
-		if (auto* Model = Widget->GetViewModel()) Model->SetCharacterID(IDs[i]);
 	}
-	while (CharacterPortraitWidgets.Num() > IDs.Num())
-	{
-		CharacterPortraitWidgets.Pop()->RemoveFromParent();
-	}
+}
+
+void UPartyView::UnbindParty()
+{
+	if (Party.IsValid()) Party->Changed.Remove(PartyListener);
+	Party.Reset();
+	if (VerticalBox) VerticalBox->ClearChildren();
+}
+
+void UPartyView::NativeDestruct()
+{
+	UnbindParty();
+	Super::NativeDestruct();
 }

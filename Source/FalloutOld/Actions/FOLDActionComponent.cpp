@@ -1,8 +1,9 @@
 #include "Actions/FOLDActionComponent.h"
+#include "SaveGame/PersistentDataSubsystem.h"
 #include "Items/FOLDItem.h"
 #include "TimerManager.h"
 #include "Dialogue/FOLDDialogueSubsystem.h"
-#include "UI/FOLDPrimaryGameLayout.h"
+#include "Contracts/FOLDInteractionView.h"
 #include "Travel/LevelTransitionSubsystem.h"
 #include "GameFramework/Actor.h"
 #include "AIController.h"
@@ -208,9 +209,12 @@ void UFOLDActionComponent::ContinueQueue()
 {
 	if (Queue.IsEmpty() || GetActiveID().IsValid()) return;
 	auto* World = GetWorld();
-	const auto* Travel = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<ULevelTransitionSubsystem>() : nullptr;
-	if (bStopping || UFOLDDialogueSubsystem::IsTalking(World) || (Travel && Travel->HasPendingTravel())
-		|| UFOLDPrimaryGameLayout::BlocksGameplay(World->GetFirstPlayerController())) return FlushQueue();
+	auto* GI = World ? World->GetGameInstance() : nullptr;
+	if (bStopping || !GI) return FlushQueue();
+	const auto* Travel = GI->GetSubsystem<ULevelTransitionSubsystem>();
+	const auto* Saves = GI->GetSubsystem<UPersistentDataSubsystem>();
+	if (UFOLDDialogueSubsystem::IsTalking(World) || (Travel && Travel->HasPendingTravel()) || (Saves && Saves->IsBusy())
+		|| IFOLDInteractionView::BlocksCommands(World)) return FlushQueue();
 	auto Request = MoveTemp(Queue[0]);
 	Queue.RemoveAt(0);
 	Dispatch(MoveTemp(Request));

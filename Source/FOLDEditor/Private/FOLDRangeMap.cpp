@@ -32,12 +32,28 @@ namespace
 		bool bCache = !Characters.Medicine;
 		bool bGate = !Characters.Key;
 		bool bKey = !Characters.Key;
+		TSet<FGuid> Identities;
+		TSet<FGameplayTag> Roles;
 		bool bHero = false;
 		bool bGuard = false;
 		bool bMedic = false;
 		bool bBounds = false;
 		for (const auto& Entry : World->PersistentLevel->Actors)
 		{
+			if (!Entry) continue;
+			const auto* Identity = Entry->FindComponentByClass<UFOLDIdentityComponent>();
+			if (Identity)
+			{
+				const auto ID = Identity->GetID();
+				const auto Role = Identity->GetTag();
+				if (!ID.IsValid() || Identities.Contains(ID)) return false;
+				Identities.Add(ID);
+				if (Role.IsValid())
+				{
+					if (Roles.Contains(Role)) return false;
+					Roles.Add(Role);
+				}
+			}
 			if (Cast<ANavMeshBoundsVolume>(Entry)) bBounds = true;
 			if (const auto* Zone = Cast<AFOLDPartyArrival>(Entry))
 				bEntrance |= Zone->IDComponent->GetTag() == FOLDTags::Arrival && !Zone->CompanionOffsets.IsEmpty();
@@ -54,15 +70,16 @@ namespace
 			if (const auto* Gate = Cast<AFOLDGate>(Entry)) bGate |= Gate->Key == Characters.Key;
 			const auto* Pawn = Cast<AFOLDHumanoid>(Entry);
 			if (!Pawn) continue;
-			const auto* Identity = Pawn->FindComponentByClass<UFOLDIdentityComponent>();
 			if (!Identity) return false;
+			if (!Characters.Hero) continue;
 			const auto Path = Pawn->Template.ToSoftObjectPath();
 			bHero |= Path == FSoftObjectPath(Characters.Hero) && Identity->GetTag() == FOLDTags::Player;
 			bGuard |= Path == FSoftObjectPath(Characters.Guard);
 			bMedic |= Path == FSoftObjectPath(Characters.Medic);
 			if (Characters.Trader) bTrader |= Path == FSoftObjectPath(Characters.Trader);
 		}
-		return bExit && bEntrance && bTrader && bCache && bGate && bKey && bBounds
+		return Roles.Contains(FOLDTags::Player) == (Characters.Hero != nullptr)
+			&& bExit && bEntrance && bTrader && bCache && bGate && bKey && bBounds
 			&& (!Characters.Hero || (bHero && bGuard && bMedic));
 	}
 

@@ -1,12 +1,13 @@
 #pragma once
-#include "GameplayTagContainer.h"
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "Contracts/FOLDPlayMode.h"
 #include "Engine/DataAsset.h"
 #include "FOLDExperienceDefinition.generated.h"
 
 class UFOLDAbilitySet;
+class UFOLDEncounterRoster;
 class UFOLDCharacterDefinition;
 class UFOLDHUDLayout;
 class UFOLDMenuScreen;
@@ -76,6 +77,10 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category="Characters")
 	bool bEnableCombatCommands = true;
+
+	// Dialogue exits can supply a more specific policy for a scripted encounter.
+	UPROPERTY(EditDefaultsOnly, Category="Combat")
+	TObjectPtr<UFOLDEncounterRoster> EncounterRoster;
 
 	UPROPERTY(EditDefaultsOnly, Category="UI")
 	bool bShowCharacterConsole = true;

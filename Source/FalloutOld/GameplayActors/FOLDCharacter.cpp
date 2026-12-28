@@ -81,6 +81,11 @@ void AFOLDCharacter::OnActionsReady(const FActorInitStateChangedParams& Params)
 {
 	if (bReadySent || IsActorBeingDestroyed()) return;
 	bReadySent = true;
+	// Installing an animation class can replace the anim instance. Link equipment layers afterwards.
+	const auto* Instance = GetEntityInstance();
+	if (const auto* Definition = Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr)
+		ApplyAppearance(*Definition);
+	if (!IsValid(this) || IsActorBeingDestroyed()) return;
 	Presentation->Refresh();
 	if (auto* Community = GetWorld()->GetSubsystem<UFOLDCommunity>()) Community->Register(*this);
 	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(

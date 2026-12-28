@@ -49,6 +49,9 @@ public:
 	UFUNCTION(BlueprintPure, Category="World")
 	int32 Relation(FGameplayTag First, FGameplayTag Second) const;
 
+	UFUNCTION(BlueprintPure, Category="World")
+	bool CanSetCompanion(UFOLDCharacterInstance* Character, bool bRecruit) const;
+
 	UFUNCTION(BlueprintCallable, Category="World")
 	bool SetCompanion(UFOLDCharacterInstance* Character, bool bRecruit);
 

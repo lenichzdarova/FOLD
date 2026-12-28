@@ -1,4 +1,5 @@
 #include "World/FOLDWorldObjects.h"
+#include "Rules/FOLDRuleScope.h"
 
 #include "Character/FOLDCharacterInstance.h"
 #include "Components/StaticMeshComponent.h"
@@ -10,7 +11,7 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "Items/FOLDItem.h"
 #include "Travel/LevelTransitionSubsystem.h"
-#include "UI/FOLDCharacterConsole.h"
+#include "Contracts/FOLDInteractionView.h"
 #include "World/FOLDCommunity.h"
 #include "World/FOLDWorldState.h"
 
@@ -78,6 +79,11 @@ bool AFOLDStation::Take(AFOLDCharacter& Actor, int32 Index)
 		|| GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()
 		|| !FOLDInteraction::InReachFrom(&Actor, this, Actor.GetActorLocation(), FFOLDInteractionOption().Range)) return false;
 	const auto Entry = Goods[Index];
+	auto Scope = FFOLDRuleScope::ForTarget(Instance, this);
+	if (!IsValid(Entry.Item.Get()) || !Entry.Item->Allows(EFOLDItemOperation::PickUp, Scope)) return false;
+	// Input providers may have changed the container while evaluating the rule.
+	if (!IsValid(this) || !IsValid(&Actor) || !Goods.IsValidIndex(Index)
+		|| Goods[Index].Item != Entry.Item || Goods[Index].Amount != Entry.Amount) return false;
 	auto* Item = Registry->CreateItem(Entry.Item, Entry.Amount);
 	if (!Item) return false;
 	if (!Instance->Inventory->Add(Item))
@@ -124,7 +130,10 @@ void UFOLDWorldInteraction::Gather(const FFOLDInteractionQuery& Query, TArray<FF
 	const auto* Profile = UFOLDCommunityFragment::Find(*Other);
 	if (Profile && Profile->bRecruitable)
 	{
-		if (Society->IsCompanion(*Other)) Offer(Options, FOLDTags::LeaveParty, LOCTEXT("Dismiss", "Расстаться"));
+		const bool bMember = Society->IsCompanion(*Other);
+		const auto* Simulation = UGameInstance::GetSubsystem<UFOLDWorldStateSubsystem>(World->GetGameInstance());
+		if (!Simulation || !Simulation->CanSetCompanion(Other->CharacterExtension->GetCharacterInstance(), !bMember)) return;
+		if (bMember) Offer(Options, FOLDTags::LeaveParty, LOCTEXT("Dismiss", "Расстаться"));
 		else Offer(Options, FOLDTags::JoinParty, LOCTEXT("Recruit", "Взять в отряд"));
 	}
 }
@@ -156,7 +165,10 @@ bool UFOLDWorldInteraction::Execute(AFOLDCharacter& Actor, AActor& Target)
 	if (Operation == FOLDTags::PickUp)
 		return GetWorld()->GetSubsystem<UFOLDEntitySpawnSubsystem>()->PickUpItem(Cast<AFOLDItemActor>(&Target), Instance);
 	if (Operation == FOLDTags::Trade || Operation == FOLDTags::Loot)
-		return UFOLDCharacterScreen::OpenExchange(Actor, Target, Operation == FOLDTags::Trade);
+	{
+		auto* View = IFOLDInteractionView::Find(GetWorld());
+		return View && View->RequestExchange(Actor, Target, Operation == FOLDTags::Trade);
+	}
 	if (auto* Station = Cast<AFOLDStation>(&Target))
 	{
 		if (Operation == FOLDTags::Travel)

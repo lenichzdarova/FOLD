@@ -1,4 +1,5 @@
 #include "Core/GameTimeSubsystem.h"
+#include "Combat/FOLDEncounterRoster.h"
 
 #include "Engine/GameInstance.h"
 #include "Combat/FOLDCombatSubsystem.h"
@@ -16,15 +17,17 @@ void UGameTimeSubsystem::StartCombat(AFOLDCharacter* InstigatorCharacter, AFOLDC
 		|| InstigatorCharacter->GetWorld() != World || Opponent->GetWorld() != World) return;
 	auto* Encounter = World->GetSubsystem<UFOLDCombatSubsystem>();
 	const auto* Party = UFOLDStatics::GetPlayerParty(World);
-	const auto* First = InstigatorCharacter->CharacterExtension->GetCharacterInstance();
-	const auto* Second = Opponent->CharacterExtension->GetCharacterInstance();
-	if (!Encounter || !First || !Second) return;
+	const auto* Target = Opponent->GetEntityInstance();
+	if (!Encounter || !Target) return;
 
-	const bool bFirstInParty = Party && Party->ContainsMember(First->GetInstanceID());
-	const bool bSecondInParty = Party && Party->ContainsMember(Second->GetInstanceID());
-	if (bFirstInParty && bSecondInParty) return;
-	if (bSecondInParty) Encounter->TryStart({ Opponent }, { InstigatorCharacter }, [] { return true; }, InstigatorCharacter);
-	else Encounter->Start({ InstigatorCharacter }, { Opponent });
+	// The roster expects the player side first. Initiative still belongs to the attacker.
+	const bool bDefending = Party && Party->ContainsMember(Target->GetInstanceID());
+	TArray<AFOLDCharacter*> Allies, Opponents;
+	if (UFOLDEncounterRoster::ForWorld(World).ResolveTeams(
+		bDefending ? Opponent : InstigatorCharacter, bDefending ? InstigatorCharacter : Opponent, Allies, Opponents))
+	{
+		Encounter->TryStart(Allies, Opponents, [] { return true; }, InstigatorCharacter);
+	}
 }
 
 void UGameTimeSubsystem::EndCombat()

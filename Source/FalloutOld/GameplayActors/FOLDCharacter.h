@@ -62,6 +62,7 @@ private:
 protected:
 	virtual void PreInitializeComponents() override;
 	virtual void BeginPlay() override;
+	virtual void ApplyAppearance(const UFOLDCharacterDefinition& Definition) {}
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Destroyed() override;
 

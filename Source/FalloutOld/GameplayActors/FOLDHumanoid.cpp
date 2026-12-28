@@ -29,10 +29,3 @@ void AFOLDHumanoid::ConfigurePlacement(UFOLDCharacterDefinition& Definition, FGa
 	ApplyAppearance(Definition);
 }
 #endif
-
-void AFOLDHumanoid::BeginPlay()
-{
-	Super::BeginPlay();
-	if (const auto* Instance = GetEntityInstance())
-		if (const auto* Definition = Cast<UFOLDCharacterDefinition>(Instance->GetDefinition())) ApplyAppearance(*Definition);
-}

@@ -17,6 +17,8 @@
 #include "Navigation/GridActor.h"
 #include "SaveGame/Serializer.h"
 #include "SaveGame/WorldPreset.h"
+#include "Items/FOLDItem.h"
+#include "World/FOLDWorldObjects.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDWorldRestoreTest, "FOLD.Save.WorldRestore",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -131,4 +133,49 @@ bool FFOLDWorldRestoreTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDSettlementRestoreTest, "FOLD.Settlement.Restore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDSettlementRestoreTest::RunTest(const FString& Parameters)
+{
+	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("Transient game world"), World)) return false;
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	auto* Gate = World->SpawnActor<AFOLDGate>();
+	auto* Cache = World->SpawnActor<AFOLDStation>(FVector(400, 0, 0), FRotator::ZeroRotator);
+	auto* Serum = LoadObject<UFOLDItemDefinition>(nullptr, TEXT("/Game/Items/DA_Serum.DA_Serum"));
+	if (!TestNotNull(TEXT("Gate"), Gate) || !TestNotNull(TEXT("Cache"), Cache)
+		|| !TestNotNull(TEXT("Serum definition"), Serum)) return false;
+
+	const auto GateID = Gate->IDComponent->GetID();
+	const auto CacheID = Cache->IDComponent->GetID();
+	TMap<FGuid, TWeakObjectPtr<AActor>> Actors;
+	Actors.Add(GateID, Gate);
+	Actors.Add(CacheID, Cache);
+	FWorldPreset Location;
+	Location.GameplayActorsID.Add(GateID);
+	Location.GameplayActorsID.Add(CacheID);
+	auto* Storage = NewObject<UFOLDActorsDataStorage>(NewObject<UGameInstance>());
+	FString Error;
+	auto Restore = [&]() { return FFOLDWorldRestore::Apply(*World, &Location, {}, *Storage, Error); };
+
+	Gate->Open();
+	Cache->Goods.Add({Serum, 1});
+	if (!TestTrue(TEXT("Capture open gate and medicine"), Storage->StoreActors(Actors))) return false;
+	Gate->Close();
+	Cache->Goods.Reset();
+	if (!TestTrue(TEXT("Restore first snapshot"), Restore())) return false;
+	TestTrue(TEXT("Restore item definition and quantity"), Gate->IsOpen() && Cache->Goods.Num() == 1
+		&& Cache->Goods[0].Item == Serum && Cache->Goods[0].Amount == 1);
+
+	Gate->Close();
+	Cache->Goods.Reset();
+	if (!TestTrue(TEXT("Capture empty cache"), Storage->StoreActors(Actors))) return false;
+	Gate->Open();
+	Cache->Goods.Add({Serum, 1});
+	TestTrue(TEXT("No duplicate medicine on return"), Restore() && !Gate->IsOpen() && Cache->Goods.IsEmpty());
+	TestTrue(TEXT("Retain placed identities"), GateID == Gate->IDComponent->GetID() && CacheID == Cache->IDComponent->GetID());
+	return true;
+}
 #endif

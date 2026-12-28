@@ -81,7 +81,16 @@ bool FFOLDTradeTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Duplicate payment"), Buyer->Inventory->Exchange(Seller->Inventory, { Coins, Coins }, { Goods }));
 	TestFalse(TEXT("Reject underpayment"), UFOLDEconomy::Trade(Buyer->Inventory, Seller->Inventory, { Part }, { Goods }));
 	TestTrue(TEXT("No partial transfer"), Buyer->CountItems(Type) == 5 && Seller->CountItems(Type) == 2);
-	TestTrue(TEXT("Barter"), UFOLDEconomy::Trade(Buyer->Inventory, Seller->Inventory, { Coins }, { Goods }));
+	FFOLDExchangeSelection Selection;
+	Selection.Goods.Add(Goods->GetInstanceID());
+	Selection.Payment.Add(Coins->GetInstanceID());
+	TestFalse(TEXT("Cannot collect a paid selection as loot"), Selection.CollectLoot(*Buyer->Inventory, *Seller->Inventory));
+	const auto Missing = FGuid::NewGuid();
+	Selection.Goods.Add(Missing);
+	TestFalse(TEXT("Stale selection rejected in full"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));
+	Selection.Goods.Remove(Missing);
+	TestTrue(TEXT("Barter"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));
+	TestFalse(TEXT("Replaying a trade cannot reverse it"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));
 	TestTrue(TEXT("New holders"), Buyer->CountItems(Type) == 3 && Seller->CountItems(Type) == 4);
 	return true;
 }
@@ -184,7 +193,13 @@ bool FFOLDSlotTest::RunTest(const FString& Parameters)
 	Avatar.ActorSubtype = LoadClass<AFOLDCharacter>(nullptr, TEXT("/Game/Blueprints/BP_DefaultCharacter.BP_DefaultCharacter_C"));
 	Avatar.Transform = FTransform::Identity;
 	Avatar.ControlRotator = FRotator::ZeroRotator;
-	Save->Simulation.Schedule(7, FFOLDConsequence());
+	Save->Characters[Hero].Resources.bCreated = true;
+	Save->Characters[Hero].Resources.bHasHome = true;
+	Save->Characters[Hero].Resources.Home = FVector(100, 50, 20);
+	Save->Simulation.Karma = -15;
+	FFOLDConsequence Recovery;
+	Recovery.KarmaDelta = 5;
+	Save->Simulation.Schedule(7, Recovery);
 	TArray<uint8> Bytes;
 	if (!TestTrue(TEXT("Encode"), UFOLDSaveGame::Encode(Save, Bytes))) return false;
 	auto Damaged = Bytes;
@@ -194,6 +209,11 @@ bool FFOLDSlotTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Migrate and validate"), Loaded && Loaded->Migrate() && Loaded->ValidateReferences())) return false;
 	TestTrue(TEXT("Round trip"), Loaded->Maps.Num() == 2 && Loaded->Characters[Hero].Resources.Health == 12.f
 		&& Loaded->Items[Stack].Quantity == 4 && Loaded->Simulation.Events.Num() == 1);
+	const auto& Snapshot = Loaded->Characters[Hero].Resources;
+	TestTrue(TEXT("Creation and resident origin survive serialization"), Snapshot.bCreated && Snapshot.bHasHome
+		&& Snapshot.Home.Equals(FVector(100, 50, 20)));
+	TestTrue(TEXT("Scheduled karma survives serialization"), Loaded->Simulation.Karma == -15
+		&& Loaded->Simulation.Advance(7) && Loaded->Simulation.Advance(7) && Loaded->Simulation.Karma == -10);
 	Loaded->Characters[Hero].Items.Add(Stack);
 	TestFalse(TEXT("Duplicate stack"), Loaded->ValidateReferences());
 	Loaded->Characters[Hero].Items.Pop();

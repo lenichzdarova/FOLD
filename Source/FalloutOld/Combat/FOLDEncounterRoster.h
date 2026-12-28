@@ -14,6 +14,8 @@ class FALLOUTOLD_API UFOLDEncounterRoster : public UDataAsset
 	GENERATED_BODY()
 
 public:
+	static const UFOLDEncounterRoster& ForWorld(const UWorld* World);
+
 	UPROPERTY(EditDefaultsOnly, Category="Combat")
 	bool bIncludeCompanions = true;
 
