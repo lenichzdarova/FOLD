@@ -1,4 +1,7 @@
 #include "UI/FOLDCharacterConsole.h"
+#include "Core/FOLDCampaignSettings.h"
+#include "Actions/FOLDActionComponent.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -25,14 +28,10 @@
 #include "TimerManager.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "UI/FOLDInventoryTile.h"
-#include "World/FOLDCommunity.h"
-#include "World/FOLDWorldObjects.h"
 #include "World/FOLDWorldState.h"
 #include "Story/FOLDJournal.h"
-#include "Items/FOLDEconomy.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Core/Misc/FOLDParty.h"
-#include "Travel/LevelTransitionSubsystem.h"
 
 namespace
 {
@@ -386,128 +385,26 @@ void UFOLDCharacterScreen::Journal()
 		}
 	}
 	if (GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) return;
-	auto QuickSlot = [this](bool bSave)
+	const FString SlotName = GetDefault<UFOLDCampaignSettings>()->QuickSlotName;
+	auto QuickSlot = [this, SlotName](bool bSave)
 	{
 		auto* Saves = GetWorld()->GetGameInstance()->GetSubsystem<UPersistentDataSubsystem>();
 		if (!Saves) return;
-		const auto Result = bSave ? Saves->SaveGame(TEXT("Quick")) : Saves->LoadGame(TEXT("Quick"));
+		const auto Result = bSave ? Saves->SaveGame(SlotName) : Saves->LoadGame(SlotName);
 		Label(*WidgetTree, *Rows, StaticEnum<EFOLDSlotResult>()->GetDisplayNameTextByValue(int64(Result)).ToString());
 	};
-	Button(TEXT("Сохранить в Quick"), [QuickSlot] { QuickSlot(true); });
-	Button(TEXT("Загрузить Quick"), [QuickSlot] { QuickSlot(false); });
+	Button(FString::Printf(TEXT("Сохранить в %s"), *SlotName), [QuickSlot] { QuickSlot(true); });
+	Button(FString::Printf(TEXT("Загрузить %s"), *SlotName), [QuickSlot] { QuickSlot(false); });
 }
 
-bool UFOLDCharacterScreen::OpenExchange(AFOLDCharacter& Actor, AActor& Target, bool bTrade)
+AFOLDCharacter* UFOLDCharacterScreen::SelectedActor() const
 {
-	auto* PC = Actor.GetWorld()->GetFirstPlayerController();
-	auto* Root = PC ? UPrimaryGameLayout::GetPrimaryGameLayout(PC) : nullptr;
-	if (!Root || UFOLDPrimaryGameLayout::BlocksGameplay(PC)) return false;
-	auto* Screen = Root->PushWidgetToLayerStack<UFOLDCharacterScreen>(FOLDTags::LayerGameMenu,
-		UFOLDCharacterScreen::StaticClass());
-	if (!Screen) return false;
-	Screen->Customer = &Actor;
-	Screen->Partner = &Target;
-	Screen->bBarter = bTrade;
-	Screen->Selection.Reset();
-	if (!Screen->ExchangeAllowed())
-	{
-		Screen->DeactivateWidget();
-		return false;
-	}
-	Screen->Exchange();
-	return true;
+	return Selected(*this);
 }
 
-bool UFOLDCharacterScreen::ExchangeAllowed() const
+void UFOLDCharacterScreen::AddLine(const FString& Value)
 {
-	auto* Actor = Customer.Get();
-	auto* Target = Partner.Get();
-	if (!Actor || !Target || Actor->Health->bDead || !Actor->GetEntityInstance() || Actor != Selected(*this)
-		|| GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()
-		|| !FOLDInteraction::InReachFrom(Actor, Target, Actor->GetActorLocation(), FFOLDInteractionOption().Range)) return false;
-	if (const auto* Other = Cast<AFOLDCharacter>(Target))
-		return Other->GetEntityInstance() && (bBarter ? GetWorld()->GetSubsystem<UFOLDCommunity>()->CanTrade(*Other)
-			: Other->Health->bDead);
-	return !bBarter && Target->IsA<AFOLDStation>();
-}
-
-void UFOLDCharacterScreen::Exchange()
-{
-	if (!ExchangeAllowed()) return DeactivateWidget();
-	Rows->ClearChildren();
-	CommandBindings.Reset();
-	Button(TEXT("Закрыть"), [this] { DeactivateWidget(); });
-	if (auto* Cache = Cast<AFOLDStation>(Partner.Get()))
-	{
-		if (Cache->Goods.IsEmpty()) Label(*WidgetTree, *Rows, TEXT("Пусто"));
-		for (int32 Index = 0; Index < Cache->Goods.Num(); ++Index)
-		{
-			const auto& Entry = Cache->Goods[Index];
-			if (!Entry.Item) continue;
-			Button(FString::Printf(TEXT("%s   %s × %d"), Cache->OwnerFaction.IsValid() ? TEXT("Украсть") : TEXT("Взять"),
-				*Entry.Item->DisplayName.ToString(), Entry.Amount), [this, Index]
-			{
-				if (ExchangeAllowed()) CastChecked<AFOLDStation>(Partner.Get())->Take(*Customer.Get(), Index);
-				Exchange();
-			});
-		}
-		return;
-	}
-	auto* Vendor = CastChecked<AFOLDCharacter>(Partner.Get());
-	auto& BuyerItems = *Customer->CharacterExtension->GetCharacterInstance()->Inventory;
-	auto& Stock = *Vendor->CharacterExtension->GetCharacterInstance()->Inventory;
-	auto List = [this](const UFOLDInventory& Inventory)
-	{
-		TArray<UFOLDItemInstance*> Picked;
-		for (const auto& Item : Inventory.Items())
-		{
-			if (!Inventory.CanUse(Item)) continue;
-			const auto ID = Item->GetInstanceID();
-			if (Selection.Contains(ID)) Picked.Add(Item);
-			Button(FString::Printf(TEXT("%s %s × %d   [%lld]"), Selection.Contains(ID) ? TEXT("[+]") : TEXT("[ ]"),
-				*NameOf(Item), Item->GetQuantity(), static_cast<long long>(UFOLDEconomy::Price({Item.Get()}))), [this, ID]
-			{
-				if (!Selection.Remove(ID)) Selection.Add(ID);
-				Exchange();
-			});
-		}
-		return Picked;
-	};
-	Label(*WidgetTree, *Rows, Vendor->CharacterName());
-	const auto Goods = List(Stock);
-	TArray<UFOLDItemInstance*> Offer;
-	if (bBarter)
-	{
-		Label(*WidgetTree, *Rows, TEXT("ВАШЕ ПРЕДЛОЖЕНИЕ"));
-		Offer = List(BuyerItems);
-		Label(*WidgetTree, *Rows, FString::Printf(TEXT("Предложено %lld   Цена %lld"),
-			static_cast<long long>(UFOLDEconomy::Price(Offer)), static_cast<long long>(UFOLDEconomy::Price(Goods))));
-	}
-	if (Goods.IsEmpty()) return;
-	Button(bBarter ? TEXT("Обменять") : TEXT("Забрать"), [this]
-	{
-		if (!ExchangeAllowed()) return DeactivateWidget();
-		auto* Other = CastChecked<AFOLDCharacter>(Partner.Get());
-		auto* From = Other->CharacterExtension->GetCharacterInstance()->Inventory.Get();
-		auto* To = Customer->CharacterExtension->GetCharacterInstance()->Inventory.Get();
-		auto Chosen = [this](const UFOLDInventory& Items)
-		{
-			TArray<UFOLDItemInstance*> Result;
-			for (const auto& Item : Items.Items())
-				if (Selection.Contains(Item->GetInstanceID())) Result.Add(Item);
-			return Result;
-		};
-		auto Payment = Chosen(*To);
-		auto Requested = Chosen(*From);
-		const bool bValid = Payment.Num() + Requested.Num() == Selection.Num() && !Requested.IsEmpty();
-		if (bValid && (bBarter ? UFOLDEconomy::Trade(To, From, Payment, Requested)
-			: To->Exchange(From, {}, Requested)))
-		{
-			Selection.Reset();
-			Exchange();
-		}
-		else Label(*WidgetTree, *Rows, TEXT("Проверьте цену и доступность вещей"));
-	});
+	Label(*WidgetTree, *Rows, Value);
 }
 
 void UFOLDCharacterScreen::Creation()

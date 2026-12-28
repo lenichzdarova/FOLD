@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "Dialogue/FOLDDialogueHistory.h"
-#include "SaveGame/FOLDSaveParticipant.h"
+#include "Contracts/FOLDSaveParticipant.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "FOLDDialogueMemory.generated.h"
 

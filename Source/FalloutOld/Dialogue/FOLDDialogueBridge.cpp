@@ -52,8 +52,9 @@ bool FFOLDDialogueBridge::Commit(const FFOLDRuleContext& Before, const FFOLDRule
 	if (!Conversation.IsValid()) return false;
 	const auto& After = Plan.State;
 	const FGuid TargetID = NPC->GetInstanceID();
-	const auto Members = Party->GetMembers();
-	if (Before.bNPCInParty && !After.bNPCInParty && !Members.IsEmpty() && Members[0] == TargetID) return false;
+	// Reject an invalid recruit/dismiss before committing inventory, rewards or quest state.
+	if (Before.bNPCInParty != After.bNPCInParty && !Simulation->CanSetCompanion(NPC, After.bNPCInParty))
+		return false;
 
 	auto Progression = Hero->Progression;
 	const int32 Earned = After.Experience - Before.Experience;

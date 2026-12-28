@@ -1,8 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Actions/FOLDActionComponent.h"
-#include "Core/FOLDPlayModeSubsystem.h"
+#include "Combat/FOLDCombatTypes.h"
+#include "Contracts/FOLDActionResult.h"
+#include "Contracts/FOLDPlayMode.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Combat/FOLDEncounter.h"
 #include "Combat/FOLDCombatLog.h"

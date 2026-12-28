@@ -1,4 +1,8 @@
 #include "World/FOLDCommunity.h"
+#include "Core/FOLDCampaignSettings.h"
+#include "Travel/LevelTransitionSubsystem.h"
+#include "SaveGame/PersistentDataSubsystem.h"
+#include "Actions/FOLDActionComponent.h"
 
 #include "AIController.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -16,7 +20,7 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
-#include "UI/FOLDPrimaryGameLayout.h"
+#include "Contracts/FOLDInteractionView.h"
 #include "World/FOLDWorldState.h"
 
 namespace
@@ -45,7 +49,8 @@ const FFOLDShift* UFOLDCommunityFragment::Shift(int64 Minutes) const
 void UFOLDCommunity::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
-	if (SecondsPerMinute > 0.f)
+	const float SecondsPerMinute = GetDefault<UFOLDCampaignSettings>()->SecondsPerMinute;
+	if (FMath::IsFinite(SecondsPerMinute) && SecondsPerMinute > 0.f)
 		InWorld.GetTimerManager().SetTimer(Clock, this, &ThisClass::Pulse, SecondsPerMinute, true);
 }
 
@@ -102,7 +107,7 @@ void UFOLDCommunity::ReportTheft(AFOLDCharacter& Offender, FGameplayTag OwnerFac
 	auto* State = UGameInstance::GetSubsystem<UFOLDWorldStateSubsystem>(GetWorld()->GetGameInstance());
 	if (!State) return;
 	FFOLDConsequence Crime;
-	Crime.KarmaDelta = -FMath::Clamp(TheftPenalty, 0, 100);
+	Crime.KarmaDelta = -FMath::Clamp(GetDefault<UFOLDCampaignSettings>()->TheftPenalty, 0, 100);
 	for (const auto& Pair : Homes)
 	{
 		auto* Witness = Pair.Key.Get();
@@ -125,10 +130,15 @@ void UFOLDCommunity::Pulse()
 {
 	auto* World = GetWorld();
 	const auto* Experience = UFOLDExperienceManagerComponent::Find(World);
-	if (!Experience || !Experience->IsReady() || !Experience->GetExperience()->bUseCampaign
-		|| World->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat() || UFOLDDialogueSubsystem::IsTalking(World)
-		|| UFOLDPrimaryGameLayout::BlocksGameplay(World->GetFirstPlayerController())) return;
-	auto* State = World->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+	auto* GI = World->GetGameInstance();
+	const auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>();
+	if (!GI || !Experience || !Experience->IsReady() || !Experience->GetExperience()->bUseCampaign
+		|| !Modes || Modes->IsInCombat() || Modes->IsChangingMode() || UFOLDDialogueSubsystem::IsTalking(World)
+		|| IFOLDInteractionView::BlocksCommands(World)) return;
+	const auto* Travel = GI->GetSubsystem<ULevelTransitionSubsystem>();
+	const auto* Saves = GI->GetSubsystem<UPersistentDataSubsystem>();
+	if ((Travel && Travel->HasPendingTravel()) || (Saves && Saves->IsBusy())) return;
+	auto* State = GI->GetSubsystem<UFOLDWorldStateSubsystem>();
 	auto* Player = Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(World));
 	if (!State || !Player || Player->Health->bDead || !State->Advance(1)) return;
 
@@ -152,7 +162,7 @@ void UFOLDCommunity::Pulse()
 			&& CanSee(*Actor, *Player, Profile->SightRadius))
 		{
 			TArray<AFOLDCharacter*> Allies, Opponents;
-			if (GetDefault<UFOLDEncounterRoster>()->ResolveTeams(Player, Actor, Allies, Opponents))
+			if (UFOLDEncounterRoster::ForWorld(World).ResolveTeams(Player, Actor, Allies, Opponents))
 				World->GetSubsystem<UFOLDCombatSubsystem>()->TryStart(Allies, Opponents, [] { return true; }, Actor);
 			return;
 		}

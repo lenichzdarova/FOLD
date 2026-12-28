@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "SaveGame/FOLDSaveParticipant.h"
+#include "Contracts/FOLDSaveParticipant.h"
 #include "Rules/FOLDCondition.h"
 #include "World/FOLDWorldSnapshot.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -48,6 +48,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="World")
 	int32 Relation(FGameplayTag First, FGameplayTag Second) const;
+
+	UFUNCTION(BlueprintPure, Category="World")
+	bool CanSetCompanion(UFOLDCharacterInstance* Character, bool bRecruit) const;
 
 	UFUNCTION(BlueprintCallable, Category="World")
 	bool SetCompanion(UFOLDCharacterInstance* Character, bool bRecruit);

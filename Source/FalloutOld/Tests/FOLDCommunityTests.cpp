@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Character/FOLDCharacterInstance.h"
 #include "Core/FOLDGameplayTags.h"
+#include "Core/Misc/FOLDParty.h"
 #include "Engine/GameInstance.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Misc/AutomationTest.h"
@@ -64,6 +65,27 @@ bool FFOLDCreationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Stats without turn refresh"), Hero->Progression.Attributes.Strength == 10
 		&& Hero->Progression.TaggedSkills == Skills && Hero->Snapshot.ActionPoints <= PreviousAP);
 	TestFalse(TEXT("Only once"), Hero->FinalizeCreation(Stats, Skills));
+	return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDPartyCapacityTest, "FOLD.Character.PartyCapacity",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDPartyCapacityTest::RunTest(const FString& Parameters)
+{
+	auto* Party = NewObject<UFOLDParty>();
+	const FGuid Leader = FGuid::NewGuid();
+	const FGuid Medic = FGuid::NewGuid();
+	const FGuid Stranger = FGuid::NewGuid();
+	TestFalse(TEXT("Requires leader"), Party->CanChangeCompanion(Medic, true, 1));
+	Party->BindPlayer(Leader);
+	TestFalse(TEXT("Leader cannot be dismissed"), Party->CanChangeCompanion(Leader, false, 1));
+	TestFalse(TEXT("Zero capacity"), Party->CanChangeCompanion(Medic, true, 0));
+	TestTrue(TEXT("Free slot"), Party->CanChangeCompanion(Medic, true, 1));
+	Party->AddMember(Medic);
+	TestFalse(TEXT("No duplicate"), Party->CanChangeCompanion(Medic, true, 2));
+	TestFalse(TEXT("Full party"), Party->CanChangeCompanion(Stranger, true, 1));
+	TestTrue(TEXT("Can dismiss after charisma loss"), Party->CanChangeCompanion(Medic, false, 0));
+	TestTrue(TEXT("Checks preserve membership"), Party->GetMembers() == TArray<FGuid>{Leader, Medic});
 	return true;
 }
 #endif

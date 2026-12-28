@@ -172,7 +172,7 @@ bool UFOLDDialogueSubsystem::StartCombat(const FFOLDDialogueNode& ExitNode, FFOL
 	const FFOLDRuleContext& Before, const FFOLDRulePlan& Plan)
 {
 	const auto Player = Hero;
-	const auto* Roster = ExitNode.Roster ? ExitNode.Roster.Get() : GetDefault<UFOLDEncounterRoster>();
+	const auto* Roster = ExitNode.Roster ? ExitNode.Roster.Get() : &UFOLDEncounterRoster::ForWorld(GetWorld());
 	TArray<AFOLDCharacter*> Allies, Opponents;
 	if (!IsValid(Roster) || !Roster->ResolveTeams(Player.Get(), NPC.Get(), Allies, Opponents))
 	{

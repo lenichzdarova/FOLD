@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Core/FOLDPlayModeSubsystem.h"
+#include "Contracts/FOLDPlayMode.h"
 #include "GameFramework/HUD.h"
 #include "UIExtensionSystem.h"
 #include "FOLDHUD.generated.h"

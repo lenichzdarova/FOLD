@@ -1,4 +1,5 @@
 #include "Combat/FOLDCombatSubsystem.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 
 #include "AI/FOLDTactics.h"
 #include "Combat/FOLDCombatRules.h"

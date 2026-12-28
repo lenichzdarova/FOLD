@@ -5,7 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
-#include "SaveGame/StorableObject.h"
+#include "Contracts/StorableObject.h"
 #include "FOLDActor.generated.h"
 
 UCLASS(Abstract)

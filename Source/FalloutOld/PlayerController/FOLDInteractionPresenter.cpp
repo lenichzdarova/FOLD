@@ -1,4 +1,5 @@
 #include "PlayerController/FOLDInteractionPresenter.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 #include "Engine/World.h"
 #include "InputCoreTypes.h"
 

@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Rules/FOLDAttributes.h"
-#include "Character/FOLDAdvancement.h"
+#include "Rules/FOLDAdvancement.h"
 #include "Engine/DataAsset.h"
 #include "GameplayTagContainer.h"
 #include "FOLDRules.generated.h"

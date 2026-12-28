@@ -1,38 +1,37 @@
 #pragma once
 
-#include "CoreMinimal.h"
-#include "UI/PartySidePanel/CharacterPortraitViewModel.h"
 #include "Blueprint/UserWidget.h"
-#include "Components/Image.h"
-#include "Components/ProgressBar.h"
 #include "CharacterPortraitView.generated.h"
+
+class UAbilitySystemComponent;
+class UImage;
+class UProgressBar;
+class UFOLDCharacterInstance;
+struct FOnAttributeChangeData;
 
 UCLASS(Blueprintable, Abstract)
 class FALLOUTOLD_API UCharacterPortraitView : public UUserWidget
 {
 	GENERATED_BODY()
 
-protected:
-	UPROPERTY(meta = (BindWidget))
-	UImage* Portrait;
-	UPROPERTY(meta = (BindWidget))
-	UProgressBar* HealthBar;
-
-	virtual void NativeConstruct() override;
-
-private:
-	UPROPERTY()
-	UCharacterPortraitViewModel* ViewModel;
-
 public:
-	UCharacterPortraitViewModel* GetViewModel() { return ViewModel; }
-	virtual void RemoveFromParent() override;
+	void BindCharacter(UFOLDCharacterInstance& Character);
+
+protected:
+	virtual void NativeDestruct() override;
+
+	UPROPERTY(meta=(BindWidget))
+	TObjectPtr<UImage> Portrait;
+
+	UPROPERTY(meta=(BindWidget))
+	TObjectPtr<UProgressBar> HealthBar;
 
 private:
-	void SetPortrait() const;
+	void OnHealthChanged(const FOnAttributeChangeData& Change);
+	void UpdateHealth(float Current, float Maximum);
+	void Unbind();
 
-	void UpdateHealthBar() const;
-
-	void OnCurrentHealthUpdated();
-	void OnMaxHealthUpdated();
+	TWeakObjectPtr<UAbilitySystemComponent> AbilitySystem;
+	FDelegateHandle CurrentListener;
+	FDelegateHandle MaximumListener;
 };

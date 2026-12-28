@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "CommonLocalPlayer.h"
+#include "Contracts/FOLDInteractionView.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/FOLDGameInstance.h"
 #include "Core/FOLDGameMode.h"
@@ -18,6 +19,8 @@
 #include "UI/FOLDInteractionPopup.h"
 #include "UI/FOLDMenuScreen.h"
 #include "UI/FOLDNoticeWidget.h"
+#include "UI/PartySidePanel/CharacterPortraitView.h"
+#include "UI/PartySidePanel/PartyView.h"
 #include "UIExtensionSystem.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDUIBootstrapTest, "FOLD.UI.Bootstrap",
@@ -37,6 +40,13 @@ bool FFOLDUIBootstrapTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("Project GameMode"), Mode)) return false;
 	const auto& Controller = Mode->GetDefaultObject<AFOLDGameMode>()->PlayerControllerClass;
 	TestTrue(TEXT("Controller notifies CommonGame"), Controller && Controller->IsChildOf(AFOLDPlayerController::StaticClass()));
+
+	TestTrue(TEXT("Controller handles interaction requests"),
+		Controller && Controller->ImplementsInterface(UFOLDInteractionView::StaticClass()));
+	TestNotNull(TEXT("Load party panel with its native parent"), LoadClass<UPartyView>(nullptr,
+		TEXT("/Game/Blueprints/UI/PartySidePanel/WBP_PlayerPartyView.WBP_PlayerPartyView_C")));
+	TestNotNull(TEXT("Load portrait with its native parent"), LoadClass<UCharacterPortraitView>(nullptr,
+		TEXT("/Game/Blueprints/UI/PartySidePanel/WBP_CharacterPortraitView.WBP_CharacterPortraitView_C")));
 
 	const auto HUDInput = GetDefault<UFOLDHUDLayout>()->GetDesiredInputConfig();
 	const auto DialogueInput = GetDefault<UFOLDDialogueScreen>()->GetDesiredInputConfig();

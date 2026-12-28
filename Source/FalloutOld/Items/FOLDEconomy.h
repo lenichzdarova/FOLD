@@ -37,6 +37,16 @@ public:
 	UFOLDItemInstance* Roll(UFOLDInventory* Recipient, int32 Seed) const;
 };
 
+// A whole-stack offer records which side owns each item. Re-resolve when the player confirms.
+struct FALLOUTOLD_API FFOLDExchangeSelection
+{
+	TSet<FGuid> Payment;
+	TSet<FGuid> Goods;
+
+	bool CommitTrade(UFOLDInventory& Buyer, UFOLDInventory& Seller) const;
+	bool CollectLoot(UFOLDInventory& Recipient, UFOLDInventory& Source) const;
+};
+
 UCLASS()
 class FALLOUTOLD_API UFOLDEconomy : public UBlueprintFunctionLibrary
 {

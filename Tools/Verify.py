@@ -33,6 +33,7 @@ EXPECTED_TESTS = {
     "FOLD.World.Routines",
     "FOLD.Progression.Creation",
     "FOLD.Settlement.Delivery",
+    "FOLD.Settlement.Restore",
     "FOLD.Story.Branch",
     "FOLD.Save.RoundTrip",
     "FOLD.Save.WorldRestore",
@@ -53,6 +54,7 @@ EXPECTED_TESTS = {
     "FOLD.Abilities.CostConfiguration",
     "FOLD.Abilities.TagRelationships",
     "FOLD.Character.PartyIdentity",
+    "FOLD.Character.PartyCapacity",
     "FOLD.Character.Registry",
     "FOLD.Campaign.Lifetime",
     "FOLD.Entity.Identity",
@@ -82,7 +84,7 @@ EXPECTED_TESTS = {
 }
 
 
-def commands(engine, report, system, *, setup_only=False, validate_only=False):
+def commands(engine, report, system, *, setup_only=False, validate_only=False, no_unity=False):
     target, script, binary = {
         "Windows": ("Win64", "Build.bat", "UnrealEditor-Cmd.exe"),
         "Linux": ("Linux", "Linux/Build.sh", "UnrealEditor"),
@@ -93,16 +95,20 @@ def commands(engine, report, system, *, setup_only=False, validate_only=False):
     steps = [
         [str(build), "FalloutOldEditor", target, "Development", f"-Project={PROJECT}", "-WaitMutex", "-NoHotReloadFromIDE"],
     ]
+    steps[0].append(f"-Log={report / 'Build.log'}")
+    if no_unity:
+        steps[0].append("-DisableUnity")
     launch = [str(editor), str(PROJECT), "-unattended", "-nop4", "-nosplash", "-NullRHI", "-nosound"]
     foundation = [*launch, "-run=FOLDFoundation", "-stdout", "-FullStdOutLogOutput"]
     if not validate_only:
-        steps.append(foundation)
+        steps.append([*foundation, f"-abslog={report / 'Foundation.log'}"])
     # Reload serialized packages in a fresh process, including on first install.
-    steps.append([*foundation, "-ValidateOnly"])
+    steps.append([*foundation, "-ValidateOnly", f"-abslog={report / 'Validate.log'}"])
     if not setup_only:
         steps.append([
             *launch, "-ExecCmds=Automation RunTests FOLD.", "-TestExit=Automation Test Queue Empty",
             "-stdout", "-FullStdOutLogOutput", f"-ReportExportPath={report}",
+            f"-abslog={report / 'Automation.log'}",
         ])
     return steps
 
@@ -122,7 +128,13 @@ def main():
     parser.add_argument("--ue", default=os.environ.get("UE_ROOT"), help="UE installation, e.g. C:/Epic/UE_5.8")
     parser.add_argument("--setup-only", action="store_true", help="Build and check startup assets, skip automation")
     parser.add_argument("--validate-only", action="store_true", help="Never generate missing packages")
+    parser.add_argument("--source-only", action="store_true", help="Check project sources without the engine")
+    parser.add_argument("--no-unity", action="store_true", help="Compile individual translation units")
     args = parser.parse_args()
+    from VerifySource import check_source
+    check_source(PROJECT.parent / "Source", EXPECTED_TESTS)
+    if args.source_only:
+        return
     if not args.ue:
         parser.error("Set UE_ROOT or supply --ue with the UE 5.8 installation path")
     engine = Path(args.ue).resolve() / "Engine"
@@ -135,8 +147,9 @@ def main():
     root = PROJECT.parent / "Saved/Automation"
     root.mkdir(exist_ok=True, parents=True)
     report = Path(tempfile.mkdtemp(prefix="FOLD-", dir=root))
-    for command in commands(engine, report, platform.system(),
-                            setup_only=args.setup_only, validate_only=args.validate_only):
+    print(f"Build and editor logs in {report}", flush=True)
+    for command in commands(engine, report, platform.system(), setup_only=args.setup_only,
+                            validate_only=args.validate_only, no_unity=args.no_unity):
         if not Path(command[0]).is_file():
             parser.error(f"Missing tool {command[0]}")
         subprocess.run(command, cwd=PROJECT.parent, check=True, timeout=3600)

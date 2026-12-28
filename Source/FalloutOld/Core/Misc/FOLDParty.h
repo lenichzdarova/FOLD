@@ -12,6 +12,8 @@ class FALLOUTOLD_API UFOLDParty : public UObject
 
 public:
 	void BindPlayer(FGuid ID);
+	FGuid GetLeaderID() const { return PlayerID; }
+	bool CanChangeCompanion(FGuid ID, bool bRecruit, int32 Limit) const;
 
 	UFUNCTION(BlueprintCallable, Category="Party")
 	void AddMember(FGuid ID);

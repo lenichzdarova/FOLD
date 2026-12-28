@@ -62,7 +62,7 @@ public:
 	static const UFOLDCommunityFragment* Find(const AFOLDCharacter& Actor);
 };
 
-UCLASS(Config=Game)
+UCLASS()
 class FALLOUTOLD_API UFOLDCommunity : public UWorldSubsystem
 {
 	GENERATED_BODY()
@@ -81,10 +81,4 @@ private:
 	bool CanSee(const AFOLDCharacter& Witness, const AFOLDCharacter& Other, float Radius) const;
 	TMap<TWeakObjectPtr<AFOLDCharacter>, FVector> Homes;
 	FTimerHandle Clock;
-
-	UPROPERTY(Config, Category="Simulation")
-	float SecondsPerMinute = 6.f;
-
-	UPROPERTY(Config, Category="Simulation")
-	int32 TheftPenalty = 15;
 };

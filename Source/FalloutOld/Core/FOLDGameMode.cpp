@@ -1,4 +1,5 @@
 #include "Core/FOLDGameMode.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"

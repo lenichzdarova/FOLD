@@ -7,7 +7,7 @@
 #include "Character/FOLDCharacterExtensionComponent.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
-#include "SaveGame/StorableObject.h"
+#include "Contracts/StorableObject.h"
 #include "GameFramework/Character.h"
 #include "Mechanics/Interaction/InteractableActorComponent.h"
 #include "Actions/FOLDActionComponent.h"
@@ -62,6 +62,7 @@ private:
 protected:
 	virtual void PreInitializeComponents() override;
 	virtual void BeginPlay() override;
+	virtual void ApplyAppearance(const UFOLDCharacterDefinition& Definition) {}
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Destroyed() override;
 

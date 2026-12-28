@@ -1,4 +1,5 @@
 #include "World/FOLDWorldState.h"
+#include "GameplayActors/FOLDCharacter.h"
 
 #include "Character/FOLDCharacterInstance.h"
 #include "SaveGame/FOLDSaveGame.h"
@@ -46,20 +47,23 @@ int32 UFOLDWorldStateSubsystem::Relation(FGameplayTag First, FGameplayTag Second
 	return 0;
 }
 
+bool UFOLDWorldStateSubsystem::CanSetCompanion(UFOLDCharacterInstance* Character, bool bRecruit) const
+{
+	const auto* Party = UFOLDStatics::GetPlayerParty(GetWorld());
+	const auto* Registry = GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>();
+	if (!Party || !Registry || !Registry->Owns(Character)) return false;
+	const auto* Actor = Cast<AFOLDCharacter>(Character->GetRepresentation());
+	if (!IsValid(Actor) || Actor->GetWorld() != GetWorld() || (bRecruit && Actor->Health->bDead)) return false;
+	const auto* Leader = Registry->FindCharacter(Party->GetLeaderID());
+	return Leader && Party->CanChangeCompanion(Character->GetInstanceID(), bRecruit,
+		bRecruit ? Leader->ReadStats().CompanionLimit : 0);
+}
+
 bool UFOLDWorldStateSubsystem::SetCompanion(UFOLDCharacterInstance* Character, bool bRecruit)
 {
+	if (!CanSetCompanion(Character, bRecruit)) return false;
 	auto* Party = UFOLDStatics::GetPlayerParty(this);
-	const auto* Registry = GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>();
-	if (!Party || !Registry || !Registry->Owns(Character) || !IsValid(Character->GetRepresentation())
-		|| Character->GetRepresentation()->GetWorld() != GetWorld()) return false;
 	const FGuid ID = Character->GetInstanceID();
-	if (Party->ContainsMember(ID) == bRecruit) return false;
-	if (bRecruit)
-	{
-		const auto Members = Party->GetMembers();
-		const auto* Leader = Members.IsEmpty() ? nullptr : Registry->FindCharacter(Members[0]);
-		if (!Leader || Members.Num() - 1 >= Leader->ReadStats().CompanionLimit) return false;
-	}
 	if (bRecruit) Party->AddMember(ID);
 	else Party->RemoveMember(ID);
 	return Party->ContainsMember(ID) == bRecruit;

@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Actions/FOLDActionComponent.h"
+#include "Combat/FOLDCombatTypes.h"
+#include "Contracts/FOLDActionResult.h"
 #include "Combat/FOLDCombatMath.h"
 
 class AFOLDCharacter;

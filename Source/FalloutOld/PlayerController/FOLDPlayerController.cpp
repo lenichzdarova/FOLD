@@ -1,4 +1,7 @@
 #include "PlayerController/FOLDPlayerController.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "UI/FOLDPrimaryGameLayout.h"
+#include "UI/FOLDCharacterConsole.h"
 
 #include "EnhancedInputComponent.h"
 #include "UI/FOLDPresentation.h"
@@ -19,6 +22,18 @@ AFOLDPlayerController::AFOLDPlayerController()
 	CreateDefaultSubobject<UFOLDNavigationPreview>(TEXT("NavigationPreview"));
 	CreateDefaultSubobject<UFOLDSelectionComponent>(TEXT("Selection"));
 	CreateDefaultSubobject<UFOLDInteractionPresenter>(TEXT("InteractionPresenter"));
+}
+
+bool AFOLDPlayerController::IsInteractionBlocked()
+{
+	return UFOLDPrimaryGameLayout::BlocksGameplay(this);
+}
+
+bool AFOLDPlayerController::RequestExchange(AFOLDCharacter& Actor, AActor& Target, bool bTrade)
+{
+	const auto* Selection = FindComponentByClass<UFOLDSelectionComponent>();
+	return IsLocalController() && Selection && Selection->GetSelected() == &Actor && !IsInteractionBlocked()
+		&& UFOLDCharacterScreen::OpenExchange(*this, Actor, Target, bTrade);
 }
 
 void AFOLDPlayerController::BeginPlay()

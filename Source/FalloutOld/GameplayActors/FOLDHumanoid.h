@@ -17,8 +17,5 @@ public:
 #endif
 
 protected:
-	virtual void BeginPlay() override;
-
-private:
-	void ApplyAppearance(const UFOLDCharacterDefinition& Definition);
+	virtual void ApplyAppearance(const UFOLDCharacterDefinition& Definition) override;
 };
