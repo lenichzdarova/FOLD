@@ -124,7 +124,7 @@ bool UFOLDCombatSubsystem::Join(AFOLDCharacter* Character, bool bOpponent)
 	if (!Encounter || !IsCombatant(Character) || !Nav->ApplyCombatEntry(Placement)
 		|| !Encounter || !IsCombatant(Character)) return false;
 	Encounter->Order.Add({Character, bOpponent});
-	Journal->Record({EFOLDCombatEvent::Join, GetRound(), Character->GetName(), {}});
+	Journal->Record({EFOLDCombatEvent::Join, GetRound(), Character->CharacterName(), {}});
 	return true;
 }
 
@@ -162,7 +162,8 @@ bool UFOLDCombatSubsystem::BothSidesAlive() const
 
 bool UFOLDCombatSubsystem::CanAct(const AActor* Actor) const
 {
-	return !bChanging && !bAttacking && (!Encounter || (GetActive() == Actor && IsCombatant(GetActive()) && GetActive()->Combat->IsTakingTurn()));
+	return !bChanging && !bAttacking && (!Encounter || (GetActive() == Actor
+		&& IsCombatant(GetActive()) && GetActive()->Combat->IsTakingTurn()));
 }
 
 void UFOLDCombatSubsystem::NextTurn()
@@ -187,12 +188,12 @@ void UFOLDCombatSubsystem::NextTurn()
 	auto* Active = GetActive();
 	if (!Active->Combat->BeginTurn() || GetActive() != Active || !IsCombatant(Active))
 	{
-		if (GetActive() == Active) Journal->Record({EFOLDCombatEvent::Skip, GetRound(), Active->GetName(), {}});
+		if (GetActive() == Active) Journal->Record({EFOLDCombatEvent::Skip, GetRound(), Active->CharacterName(), {}});
 		return;
 	}
 	Active->Combat->bTakingTurn = true;
 	UFOLDActionPointSet::Refill(*Active->GetAbilitySystemComponent());
-	if (GetActive() == Active) Journal->Record({EFOLDCombatEvent::Turn, GetRound(), Active->GetName(), {}});
+	if (GetActive() == Active) Journal->Record({EFOLDCombatEvent::Turn, GetRound(), Active->CharacterName(), {}});
 	if (GetActive() == Active) OnTurnChanged.Broadcast(Active);
 }
 

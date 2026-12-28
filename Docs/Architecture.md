@@ -4,6 +4,8 @@
 
 [Аудит по Lyra 5.8](Architecture/LyraAudit.md) · [Интерфейс](Architecture/UI.md) · [Диалоги и правила](Architecture/Dialogue.md) · [План работ](Roadmap.md) · [Системы кампании](Architecture/Campaign.md) · [Правила разработки](CodingStandards.md) · [Сущности](Architecture/Entities.md) · [Персонаж и предметы](Architecture/Character.md) · [Взаимодействия](Architecture/Interaction.md) · [Навигация](Architecture/Navigation.md)
 
+[Отдельный тестовый уровень и стартовые предметы](Range.md)
+
 ## Кто отвечает за состояние
 
 | Время жизни | Владелец | Что хранит или делает |
@@ -55,7 +57,7 @@ GameDataAsset=/Game/Core/DA_FOLDGameData.DA_FOLDGameData
 
 Параметр Experience принимает имя зарегистрированного Primary Asset типа FOLDExperienceDefinition. Неизвестное имя, пустая запись в Map Experiences и недоступная явная ссылка прерывают запуск. Имена ассетов одного типа должны быть уникальны. Asset Manager сканирует /Game/Core, /Game/Core/Experiences и прежний каталог /Game/Data. Для GameData и Experience действует AlwaysCook.
 
-На служебной карте выключите Use Campaign и Enable Player Controls. Карта пропустит восстановление кампании и создание игрового ввода. Экран меню и его управление создаются отдельно. Для тестовой боевой карты задайте Initial Mode = Combat. Этот параметр включает клеточное перемещение. Для очереди ходов вызовите UFOLDEncounter::Start с двумя сторонами.
+На служебной карте выключите Use Campaign и Enable Player Controls. Карта пропустит восстановление кампании и создание игрового ввода. Экран меню и его управление создаются отдельно. Для тестовой боевой карты задайте Initial Mode = Combat. Этот параметр включает клеточное перемещение. Для очереди ходов вызовите UFOLDCombatSubsystem::Start с двумя сторонами.
 
 ## Зависимости сценария
 

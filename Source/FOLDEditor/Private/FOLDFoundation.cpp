@@ -1,4 +1,5 @@
 #include "FOLDFoundation.h"
+#include "FOLDAssetSetup.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
@@ -47,71 +48,7 @@ namespace
 		{TEXT("/Game/Core/Experiences/EXP_MainMenu"), false, EFOLDPlayMode::Exploration}
 	};
 
-	// Keep dependencies alive across package saves. Never replace existing or unsaved content.
-	class FAssetSetup
-	{
-	public:
-		FAssetSetup(FOLDFoundation::EMode InMode, FString& OutError) : Mode(InMode), Error(OutError) {}
-
-		template<typename T, typename TInitialize>
-		T* Resolve(const FString& PackageName, TInitialize Initialize)
-		{
-			const FString AssetName = FPackageName::GetLongPackageAssetName(PackageName);
-			const FString ObjectPath = PackageName + TEXT(".") + AssetName;
-			if (FPackageName::DoesPackageExist(PackageName))
-			{
-				auto* Existing = LoadObject<T>(nullptr, *ObjectPath);
-				if (!Existing || Existing->GetPathName() != ObjectPath)
-				{
-					Error = FString::Printf(TEXT("Expected %s at %s. Check asset type and redirectors."),
-						*T::StaticClass()->GetName(), *ObjectPath);
-					return nullptr;
-				}
-				Assets.Emplace(Existing);
-				return Existing;
-			}
-			if (Mode == FOLDFoundation::EMode::ValidateOnly || FindPackage(nullptr, *PackageName))
-			{
-				Error = FString::Printf(TEXT("Missing or unsaved package %s"), *PackageName);
-				return nullptr;
-			}
-
-			const FString Filename = FPackageName::LongPackageNameToFilename(PackageName,
-				FPackageName::GetAssetPackageExtension());
-			if (!IFileManager::Get().MakeDirectory(*FPaths::GetPath(Filename), true)
-				|| IFileManager::Get().FileExists(*Filename))
-			{
-				Error = FString::Printf(TEXT("Cannot safely create %s"), *Filename);
-				return nullptr;
-			}
-			UPackage* Package = CreatePackage(*PackageName);
-			Package->FullyLoad();
-			T* Asset = NewObject<T>(Package, FName(*AssetName), RF_Public | RF_Standalone | RF_Transactional);
-			Assets.Emplace(Asset);
-			if (!Initialize(*Asset))
-			{
-				Asset->ClearFlags(RF_Public | RF_Standalone);
-				Asset->MarkAsGarbage();
-				return nullptr;
-			}
-			FSavePackageArgs Args;
-			Args.TopLevelFlags = RF_Public | RF_Standalone;
-			if (!UPackage::SavePackage(Package, Asset, *Filename, Args))
-			{
-				Asset->ClearFlags(RF_Public | RF_Standalone);
-				Asset->MarkAsGarbage();
-				Error = FString::Printf(TEXT("Failed to save %s"), *Filename);
-				return nullptr;
-			}
-			FAssetRegistryModule::AssetCreated(Asset);
-			return Asset;
-		}
-
-	private:
-		FOLDFoundation::EMode Mode;
-		FString& Error;
-		TArray<TStrongObjectPtr<UObject>> Assets;
-	};
+	using FOLDFoundation::FAssetSetup;
 
 	bool ValidateScenario(const UFOLDExperienceDefinition& Experience, const FScenario& Spec, FString& Error)
 	{
@@ -171,7 +108,7 @@ bool FOLDFoundation::NeedsSetup()
 {
 	const auto* Manager = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());
 	return Manager && Manager->GetGameDataAsset().ToSoftObjectPath().GetLongPackageName() == ProjectPackage
-		&& !FPackageName::DoesPackageExist(ProjectPackage);
+		&& (!FPackageName::DoesPackageExist(ProjectPackage) || !FPackageName::DoesPackageExist(SandboxMap));
 }
 
 bool FOLDFoundation::Run(EMode Mode, FString& Error)
@@ -277,7 +214,7 @@ bool FOLDFoundation::Run(EMode Mode, FString& Error)
 		Error = TEXT("NewGameMap must select a playable campaign experience");
 		return false;
 	}
-	return true;
+	return PrepareSandbox(Mode, Error);
 }
 
 #if WITH_DEV_AUTOMATION_TESTS

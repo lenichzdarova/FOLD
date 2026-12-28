@@ -22,6 +22,7 @@ bool UFOLDDialogueSubsystem::IsTalking(const UWorld* World)
 const UFOLDDialogueFragment* UFOLDDialogueSubsystem::FindOfferSource(AFOLDCharacter* Player, AFOLDCharacter* Target) const
 {
 	if (Definition || bBusy || !IsValid(Player) || !IsValid(Target) || Player == Target
+		|| Player->Health->bDead || Target->Health->bDead
 		|| Player->GetWorld() != GetWorld() || Target->GetWorld() != GetWorld()) return nullptr;
 	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
 	if (!Modes || Modes->IsInCombat() || Modes->IsChangingMode()) return nullptr;

@@ -3,6 +3,7 @@
 #include "Character/FOLDCharacterInstance.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Items/FOLDItem.h"
+#include "Items/FOLDLoadout.h"
 #include "Entities/FOLDEntityExtensionComponent.h"
 
 UFOLDEntityFragment* UFOLDEntityDefinition::FindFragment(TSubclassOf<UFOLDEntityFragment> Type) const
@@ -81,6 +82,12 @@ UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveCharacter(FGuid ID, UFOLDCh
 	State.Health = State.MaxHealth = bDerive ? Stats.StartingHealth : FMath::Max(1, Definition->InitialHealth);
 	State.ActionPoints = State.MaxActionPoints = bDerive ? Stats.ActionPoints : FMath::Max(0, Definition->InitialActionPoints);
 	Instances.Add(ID, Instance);
+	const auto* Loadout = Definition ? Cast<UFOLDLoadoutFragment>(Definition->FindFragment(UFOLDLoadoutFragment::StaticClass())) : nullptr;
+	if (Loadout && !Loadout->Initialize(*this, *Instance))
+	{
+		Instances.Remove(ID);
+		return nullptr;
+	}
 	return Instance;
 }
 

@@ -37,6 +37,7 @@ EXPECTED_TESTS = {
     "FOLD.Travel.Arrival",
     "FOLD.Combat.Guards",
     "FOLD.Combat.Equipment",
+    "FOLD.Range.Progression",
     "FOLD.Combat.Rules",
     "FOLD.UI.Bootstrap",
     "FOLD.UI.Experience",

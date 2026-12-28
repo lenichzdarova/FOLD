@@ -72,6 +72,7 @@ private:
 
 	friend class UFOLDEntitySpawnSubsystem;
 	friend class UPersistentDataSubsystem;
+	friend class UFOLDLoadoutFragment;
 	friend struct FFOLDCostPlan;
 
 	bool FitsSlot(const UFOLDItemInstance* Item, FGameplayTag Slot) const;

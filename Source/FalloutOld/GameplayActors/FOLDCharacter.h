@@ -44,6 +44,7 @@ public:
 
 	AFOLDCharacter(const FObjectInitializer& ObjectInitializer);
 	virtual UFOLDEntityInstance* GetEntityInstance() const override;
+	FString CharacterName() const;
 
 private:
 	friend class UFOLDEntitySpawnSubsystem;

@@ -7,6 +7,7 @@
 #include "FOLDCharacterDefinition.generated.h"
 
 class UFOLDPerkCatalog;
+class UAnimInstance;
 class UAttributeListConfig;
 class USkillListConfig;
 
@@ -33,6 +34,10 @@ public:
 	TSoftObjectPtr<UTexture2D> Portrait;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	TSoftObjectPtr<USkeletalMesh> Mesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	TSubclassOf<UAnimInstance> Animation;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	FText Name;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")

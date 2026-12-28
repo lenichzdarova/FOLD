@@ -80,6 +80,7 @@ private:
 	friend class AFOLDItemActor;
 	friend class UFOLDInventory;
 	friend class UPersistentDataSubsystem;
+	friend class UFOLDLoadoutFragment;
 	friend class UFOLDEntitySubsystem;
 	friend class UFOLDEntitySpawnSubsystem;
 

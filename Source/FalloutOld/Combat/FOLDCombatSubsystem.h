@@ -100,7 +100,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UFOLDTactics> Tactics;
 
-
 	FTimerHandle Timer;
 	bool bChanging = false;
 	bool bAttacking = false;

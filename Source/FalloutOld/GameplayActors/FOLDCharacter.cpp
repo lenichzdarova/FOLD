@@ -32,6 +32,13 @@ UFOLDEntityInstance* AFOLDCharacter::GetEntityInstance() const
 	return EntityExtension->GetEntityInstance();
 }
 
+FString AFOLDCharacter::CharacterName() const
+{
+	const auto* Instance = GetEntityInstance();
+	const auto* Type = Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr;
+	return Type && !Type->Name.IsEmpty() ? Type->Name.ToString() : GetName();
+}
+
 void AFOLDCharacter::BeginPlay()
 {
 	auto* GI = GetGameInstance();

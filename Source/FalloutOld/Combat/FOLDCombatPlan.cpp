@@ -6,6 +6,7 @@
 #include "Core/FOLDGameplayTags.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "Items/FOLDItem.h"
+#include "Items/FOLDLoadout.h"
 #include "Items/FOLDItemFragments.h"
 #include "Navigation/FOLDNavigationSubsystem.h"
 #include "Rules/FOLDRuleScope.h"
@@ -205,7 +206,7 @@ bool FFOLDCombatPlan::ResolveAttack(AFOLDCharacter& Source, AFOLDCharacter& Targ
 bool FFOLDCombatPlan::Apply(AFOLDCharacter& Source, AFOLDCharacter* Target, UFOLDCombatLog* Journal, int32 Round) const
 {
 	auto& Inventory = *Source.CharacterExtension->GetCharacterInstance()->Inventory;
-	FFOLDCombatEvent Event{EFOLDCombatEvent::Equip, Round, Source.GetName(), {}};
+	FFOLDCombatEvent Event{EFOLDCombatEvent::Equip, Round, Source.CharacterName(), {}};
 	switch (Command.Action)
 	{
 	case EPlanAction::Equip:
@@ -235,12 +236,21 @@ bool FFOLDCombatPlan::Apply(AFOLDCharacter& Source, AFOLDCharacter* Target, UFOL
 		break;
 	}
 	default:
-		Event.Target = GetNameSafe(Target);
-		if (!Target || !ResolveAttack(Source, *Target, Event)) return false;
+		if (!IsValid(Target)) return false;
+		Event.Target = Target->CharacterName();
+		if (!ResolveAttack(Source, *Target, Event)) return false;
 	}
 	if (Journal)
 	{
-		const bool bKilled = IsValid(Target) && Target->Health->bDead;
+		const bool bKilled = !Event.Target.IsEmpty() && IsValid(Target) && Target->Health->bDead;
+		if (bKilled && IsValid(&Source))
+		{
+			auto* Defeated = Target->CharacterExtension->GetCharacterInstance();
+			auto* Victor = Source.CharacterExtension->GetCharacterInstance();
+			const auto* Type = Defeated ? Defeated->GetDefinition() : nullptr;
+			const auto* Reward = Type ? Cast<UFOLDDefeatRewardFragment>(Type->FindFragment(UFOLDDefeatRewardFragment::StaticClass())) : nullptr;
+			if (Victor && Reward) Reward->Grant(*Victor, *Defeated);
+		}
 		Journal->Record(Event);
 		if (bKilled) Journal->Record({EFOLDCombatEvent::Death, Round, Event.Target, {}});
 	}

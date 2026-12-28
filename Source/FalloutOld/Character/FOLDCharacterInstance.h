@@ -23,6 +23,9 @@ struct FALLOUTOLD_API FFOLDCharacterState
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
 	TArray<FFOLDConditionState> Conditions;
 
+	UPROPERTY(SaveGame)
+	bool bRewardClaimed = false;
+
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
 	float MaxHealth = 30.f;
 

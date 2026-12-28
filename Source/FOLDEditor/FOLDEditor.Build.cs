@@ -9,7 +9,7 @@ public class FOLDEditor : ModuleRules
 		{
 			"Core", "CoreUObject", "Engine", "EngineSettings", "AssetRegistry", "FalloutOld",
 			"GameplayAbilities", "GameplayTags", "GameplayTasks", "UMG", "CommonUI",
-			"UIExtension", "EnhancedInput", "SlateCore", "InputCore", "UnrealEd"
+			"UIExtension", "EnhancedInput", "SlateCore", "InputCore", "UnrealEd", "NavigationSystem", "AIModule", "DeveloperSettings"
 		});
 	}
 }

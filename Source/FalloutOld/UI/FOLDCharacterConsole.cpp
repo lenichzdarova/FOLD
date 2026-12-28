@@ -80,7 +80,7 @@ namespace
 
 	FString NameOf(const UFOLDItemInstance* Item)
 	{
-		const auto* Type = Item ? Cast<UFOLDItemDefinition>(Item->GetDefinition()) : nullptr;
+		const auto* Type = IsValid(Item) ? Cast<UFOLDItemDefinition>(Item->GetDefinition()) : nullptr;
 		return Type ? Type->DisplayName.ToString() : TEXT("Без оружия");
 	}
 }
@@ -144,7 +144,8 @@ void UFOLDCharacterConsole::Refresh()
 	const auto* Weapon = Item ? Item->Fragment<UFOLDWeaponFragment>() : nullptr;
 	const auto* ASC = Actor->GetAbilitySystemComponent();
 	const auto* Fight = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
-	FString Line = FString::Printf(TEXT("ОЗ %.0f / %.0f"), ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute()),
+	FString Line = FString::Printf(TEXT("%s   ОЗ %.0f / %.0f"), *Actor->CharacterName(),
+		ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute()),
 		ASC->GetNumericAttribute(UFOLDHealthSet::GetMaxHealthAttribute()));
 	if (GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat())
 	{
@@ -215,7 +216,10 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 	{
 		const auto GearSlot = Items.Gear().SlotOf(Item);
 		FString Description = FString::Printf(TEXT("%s   × %d"), *NameOf(Item), Item->GetQuantity());
-		if (GearSlot.IsValid()) Description += TEXT("   ") + GearSlot.ToString();
+		if (GearSlot == FOLDTags::MainHand) Description += TEXT("   [I]");
+		else if (GearSlot == FOLDTags::OffHand) Description += TEXT("   [II]");
+		else if (GearSlot == FOLDTags::BodyArmor) Description += TEXT("   [Броня]");
+		else if (GearSlot.IsValid()) Description += TEXT("   ") + GearSlot.ToString();
 		Label(*WidgetTree, *Rows, Description);
 		auto Option = [&](EFOLDCombatAction Kind, const TCHAR* Caption)
 		{
@@ -225,9 +229,14 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 			Choice.Slot = GearSlot;
 			const auto View = Combat->Preview(&Actor, nullptr, Choice);
 			if (View.Result != EFOLDActionResult::Success) return;
-			Button(FString::Printf(TEXT("%s   %d ОД"), Caption, View.Cost), [this, Choice]
+			const FString Title = View.Cost > 0 ? FString::Printf(TEXT("%s   %d ОД"), Caption, View.Cost) : FString(Caption);
+			const TWeakObjectPtr<UFOLDItemInstance> WeakItem(Item.Get());
+			Choice.Item = nullptr;
+			Button(Title, [this, Choice, WeakItem]
 			{
-				Submit(Selected(*this), Choice);
+				auto Command = Choice;
+				Command.Item = WeakItem.Get();
+				if (Command.Item) Submit(Selected(*this), Command);
 				DeactivateWidget();
 			});
 		};
@@ -266,7 +275,7 @@ void UFOLDCharacterScreen::Targeting(AFOLDCharacter& Actor)
 	if (Targets.IsEmpty()) Label(*WidgetTree, *Rows, TEXT("Нет противников"));
 	for (auto* Target : Targets)
 	{
-		Label(*WidgetTree, *Rows, GetNameSafe(Target));
+		Label(*WidgetTree, *Rows, Target->CharacterName());
 		auto Offer = [&](EFOLDCombatAction Kind, EFOLDBodyPart Part)
 		{
 			FFOLDCombatChoice Choice;
