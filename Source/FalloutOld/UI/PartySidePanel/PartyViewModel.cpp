@@ -1,4 +1,5 @@
 #include "UI/PartySidePanel/PartyViewModel.h"
+#include "Core/Misc/FOLDParty.h"
 
 void UPartyViewModel::SetPlayerParty(UFOLDParty* PlayerParty)
 {

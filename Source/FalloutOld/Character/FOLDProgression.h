@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
 #include "Rules/FOLDAttributes.h"
-#include "Character/FOLDAdvancement.h"
+#include "Rules/FOLDAdvancement.h"
 #include "FOLDProgression.generated.h"
 
 USTRUCT(BlueprintType)

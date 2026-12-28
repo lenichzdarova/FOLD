@@ -74,3 +74,5 @@ FalloutOld.slnx
 Automation_FalloutOld.slnx
 .vsconfig
 .vsconfig
+
+/Tools/__pycache__/

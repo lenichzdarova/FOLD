@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "Core/FOLDPlayModeSubsystem.h"
+#include "Contracts/FOLDPlayMode.h"
 #include "Mechanics/Interaction/FOLDInteraction.h"
 #include "FOLDInteractionPresenter.generated.h"
 

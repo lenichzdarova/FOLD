@@ -7,7 +7,7 @@
 #include "Character/FOLDCharacterExtensionComponent.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
-#include "SaveGame/StorableObject.h"
+#include "Contracts/StorableObject.h"
 #include "GameFramework/Character.h"
 #include "Mechanics/Interaction/InteractableActorComponent.h"
 #include "Actions/FOLDActionComponent.h"

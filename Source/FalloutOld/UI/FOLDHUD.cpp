@@ -1,4 +1,5 @@
 #include "UI/FOLDHUD.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 #include "UI/FOLDCharacterConsole.h"
 
 #include "Core/Experience/FOLDExperienceDefinition.h"
@@ -13,7 +14,6 @@
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "PlayerController/FOLDNavigationPreview.h"
 #include "PlayerController/FOLDCursorComponent.h"
-#include "GameFramework/PlayerController.h"
 
 void AFOLDHUD::DrawHUD()
 {

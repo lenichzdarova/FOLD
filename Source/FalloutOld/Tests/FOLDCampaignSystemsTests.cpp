@@ -1,4 +1,5 @@
 #include "CoreMinimal.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Combat/FOLDCombatSubsystem.h"

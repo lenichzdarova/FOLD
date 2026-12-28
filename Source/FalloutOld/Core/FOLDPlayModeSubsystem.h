@@ -1,19 +1,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Contracts/FOLDPlayMode.h"
 #include "GameplayTagContainer.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "FOLDPlayModeSubsystem.generated.h"
 
 class APawn;
 struct FFOLDCombatPlacement;
-
-UENUM(BlueprintType)
-enum class EFOLDPlayMode : uint8
-{
-	Exploration,
-	Combat
-};
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FFOLDPlayModeChanged, EFOLDPlayMode, PreviousMode, EFOLDPlayMode, NewMode);
 

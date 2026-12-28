@@ -1,9 +1,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Core/Misc/FOLDParty.h"
 #include "UObject/Object.h"
 #include "PartyViewModel.generated.h"
+
+class UFOLDParty;
 
 DECLARE_MULTICAST_DELEGATE(FOnPlayerPartyUpdated);
 UCLASS()
@@ -16,7 +17,7 @@ private:
 	TWeakObjectPtr<UFOLDParty> Party = nullptr;
 	FDelegateHandle DelegateHandle;
 
-	public:
+public:
 	TArray<FString> CharactersID;
 	void SetPlayerParty(UFOLDParty* PlayerParty);
 	FOnPlayerPartyUpdated OnPlayerPartyUpdated;

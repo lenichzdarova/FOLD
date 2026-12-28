@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Contracts/FOLDActionResult.h"
 #include "Character/FOLDFeatureComponent.h"
 #include "Rules/FOLDCondition.h"
 #include "Rules/FOLDConsequence.h"
@@ -12,13 +13,6 @@
 class UAbilitySystemComponent;
 class FFOLDRuleScope;
 struct FAbilityEndedData;
-
-UENUM(BlueprintType)
-enum class EFOLDActionResult : uint8
-{
-	Success, Cancelled, NotReady, InvalidTarget, OutOfRange, NotEnoughActionPoints,
-	RequirementsNotMet, PathNotFound, Failed
-};
 
 USTRUCT(BlueprintType)
 struct FFOLDActionRule

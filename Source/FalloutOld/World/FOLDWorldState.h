@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "SaveGame/FOLDSaveParticipant.h"
+#include "Contracts/FOLDSaveParticipant.h"
 #include "Rules/FOLDCondition.h"
 #include "World/FOLDWorldSnapshot.h"
 #include "Subsystems/GameInstanceSubsystem.h"

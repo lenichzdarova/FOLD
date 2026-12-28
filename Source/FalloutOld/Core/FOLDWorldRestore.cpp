@@ -15,7 +15,7 @@
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "Items/FOLDItem.h"
 #include "SaveGame/Serializer.h"
-#include "SaveGame/StorableObject.h"
+#include "Contracts/StorableObject.h"
 #include "SaveGame/WorldPreset.h"
 
 bool FFOLDWorldRestore::Apply(UWorld& InWorld, const FWorldPreset* Preset, const TSet<FGuid>& Travellers,

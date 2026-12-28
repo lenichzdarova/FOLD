@@ -1,4 +1,6 @@
 #include "UI/FOLDCharacterConsole.h"
+#include "Actions/FOLDActionComponent.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Character/FOLDCharacterInstance.h"

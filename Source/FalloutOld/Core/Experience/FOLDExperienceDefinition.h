@@ -1,7 +1,8 @@
 #pragma once
+#include "GameplayTagContainer.h"
 
 #include "CoreMinimal.h"
-#include "Core/FOLDPlayModeSubsystem.h"
+#include "Contracts/FOLDPlayMode.h"
 #include "Engine/DataAsset.h"
 #include "FOLDExperienceDefinition.generated.h"
 

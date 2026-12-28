@@ -122,7 +122,13 @@ def main():
     parser.add_argument("--ue", default=os.environ.get("UE_ROOT"), help="UE installation, e.g. C:/Epic/UE_5.8")
     parser.add_argument("--setup-only", action="store_true", help="Build and check startup assets, skip automation")
     parser.add_argument("--validate-only", action="store_true", help="Never generate missing packages")
+    parser.add_argument("--source-only", action="store_true", help="Check project sources without the engine")
+    parser.add_argument("--no-unity", action="store_true", help="Compile individual translation units")
     args = parser.parse_args()
+    from VerifySource import check_source
+    check_source(PROJECT.parent / "Source", EXPECTED_TESTS)
+    if args.source_only:
+        return
     if not args.ue:
         parser.error("Set UE_ROOT or supply --ue with the UE 5.8 installation path")
     engine = Path(args.ue).resolve() / "Engine"
@@ -135,8 +141,18 @@ def main():
     root = PROJECT.parent / "Saved/Automation"
     root.mkdir(exist_ok=True, parents=True)
     report = Path(tempfile.mkdtemp(prefix="FOLD-", dir=root))
-    for command in commands(engine, report, platform.system(),
-                            setup_only=args.setup_only, validate_only=args.validate_only):
+    steps = commands(engine, report, platform.system(),
+                     setup_only=args.setup_only, validate_only=args.validate_only)
+    if args.no_unity:
+        steps[0].append("-DisableUnity")
+    print(f"Build and editor logs in {report}", flush=True)
+    for index, command in enumerate(steps):
+        if index == 0:
+            command.append(f"-Log={report / 'Build.log'}")
+        else:
+            stage = "Validate" if "-ValidateOnly" in command else (
+                "Foundation" if "-run=FOLDFoundation" in command else "Automation")
+            command.append(f"-abslog={report / (stage + '.log')}")
         if not Path(command[0]).is_file():
             parser.error(f"Missing tool {command[0]}")
         subprocess.run(command, cwd=PROJECT.parent, check=True, timeout=3600)

@@ -1,4 +1,5 @@
 #include "AI/FOLDTactics.h"
+#include "Actions/FOLDActionComponent.h"
 
 #include "AIController.h"
 #include "Character/FOLDCharacterInstance.h"
