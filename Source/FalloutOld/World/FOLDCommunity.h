@@ -82,9 +82,9 @@ private:
 	TMap<TWeakObjectPtr<AFOLDCharacter>, FVector> Homes;
 	FTimerHandle Clock;
 
-	UPROPERTY(Config, Category="Simulation")
+	UPROPERTY(Config)
 	float SecondsPerMinute = 6.f;
 
-	UPROPERTY(Config, Category="Simulation")
+	UPROPERTY(Config)
 	int32 TheftPenalty = 15;
 };
