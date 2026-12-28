@@ -84,7 +84,7 @@ EXPECTED_TESTS = {
 }
 
 
-def commands(engine, report, system, *, setup_only=False, validate_only=False):
+def commands(engine, report, system, *, setup_only=False, validate_only=False, no_unity=False):
     target, script, binary = {
         "Windows": ("Win64", "Build.bat", "UnrealEditor-Cmd.exe"),
         "Linux": ("Linux", "Linux/Build.sh", "UnrealEditor"),
@@ -95,16 +95,20 @@ def commands(engine, report, system, *, setup_only=False, validate_only=False):
     steps = [
         [str(build), "FalloutOldEditor", target, "Development", f"-Project={PROJECT}", "-WaitMutex", "-NoHotReloadFromIDE"],
     ]
+    steps[0].append(f"-Log={report / 'Build.log'}")
+    if no_unity:
+        steps[0].append("-DisableUnity")
     launch = [str(editor), str(PROJECT), "-unattended", "-nop4", "-nosplash", "-NullRHI", "-nosound"]
     foundation = [*launch, "-run=FOLDFoundation", "-stdout", "-FullStdOutLogOutput"]
     if not validate_only:
-        steps.append(foundation)
+        steps.append([*foundation, f"-abslog={report / 'Foundation.log'}"])
     # Reload serialized packages in a fresh process, including on first install.
-    steps.append([*foundation, "-ValidateOnly"])
+    steps.append([*foundation, "-ValidateOnly", f"-abslog={report / 'Validate.log'}"])
     if not setup_only:
         steps.append([
             *launch, "-ExecCmds=Automation RunTests FOLD.", "-TestExit=Automation Test Queue Empty",
             "-stdout", "-FullStdOutLogOutput", f"-ReportExportPath={report}",
+            f"-abslog={report / 'Automation.log'}",
         ])
     return steps
 
@@ -143,18 +147,9 @@ def main():
     root = PROJECT.parent / "Saved/Automation"
     root.mkdir(exist_ok=True, parents=True)
     report = Path(tempfile.mkdtemp(prefix="FOLD-", dir=root))
-    steps = commands(engine, report, platform.system(),
-                     setup_only=args.setup_only, validate_only=args.validate_only)
-    if args.no_unity:
-        steps[0].append("-DisableUnity")
     print(f"Build and editor logs in {report}", flush=True)
-    for index, command in enumerate(steps):
-        if index == 0:
-            command.append(f"-Log={report / 'Build.log'}")
-        else:
-            stage = "Validate" if "-ValidateOnly" in command else (
-                "Foundation" if "-run=FOLDFoundation" in command else "Automation")
-            command.append(f"-abslog={report / (stage + '.log')}")
+    for command in commands(engine, report, platform.system(), setup_only=args.setup_only,
+                            validate_only=args.validate_only, no_unity=args.no_unity):
         if not Path(command[0]).is_file():
             parser.error(f"Missing tool {command[0]}")
         subprocess.run(command, cwd=PROJECT.parent, check=True, timeout=3600)

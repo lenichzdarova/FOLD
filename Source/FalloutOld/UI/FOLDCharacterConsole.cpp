@@ -1,4 +1,5 @@
 #include "UI/FOLDCharacterConsole.h"
+#include "Core/FOLDCampaignSettings.h"
 #include "Actions/FOLDActionComponent.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 
@@ -384,15 +385,16 @@ void UFOLDCharacterScreen::Journal()
 		}
 	}
 	if (GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) return;
-	auto QuickSlot = [this](bool bSave)
+	const FString SlotName = GetDefault<UFOLDCampaignSettings>()->QuickSlotName;
+	auto QuickSlot = [this, SlotName](bool bSave)
 	{
 		auto* Saves = GetWorld()->GetGameInstance()->GetSubsystem<UPersistentDataSubsystem>();
 		if (!Saves) return;
-		const auto Result = bSave ? Saves->SaveGame(TEXT("Quick")) : Saves->LoadGame(TEXT("Quick"));
+		const auto Result = bSave ? Saves->SaveGame(SlotName) : Saves->LoadGame(SlotName);
 		Label(*WidgetTree, *Rows, StaticEnum<EFOLDSlotResult>()->GetDisplayNameTextByValue(int64(Result)).ToString());
 	};
-	Button(TEXT("Сохранить в Quick"), [QuickSlot] { QuickSlot(true); });
-	Button(TEXT("Загрузить Quick"), [QuickSlot] { QuickSlot(false); });
+	Button(FString::Printf(TEXT("Сохранить в %s"), *SlotName), [QuickSlot] { QuickSlot(true); });
+	Button(FString::Printf(TEXT("Загрузить %s"), *SlotName), [QuickSlot] { QuickSlot(false); });
 }
 
 AFOLDCharacter* UFOLDCharacterScreen::SelectedActor() const

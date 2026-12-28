@@ -1,4 +1,5 @@
 #include "World/FOLDCommunity.h"
+#include "Core/FOLDCampaignSettings.h"
 #include "Travel/LevelTransitionSubsystem.h"
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "Actions/FOLDActionComponent.h"
@@ -48,7 +49,8 @@ const FFOLDShift* UFOLDCommunityFragment::Shift(int64 Minutes) const
 void UFOLDCommunity::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
-	if (SecondsPerMinute > 0.f)
+	const float SecondsPerMinute = GetDefault<UFOLDCampaignSettings>()->SecondsPerMinute;
+	if (FMath::IsFinite(SecondsPerMinute) && SecondsPerMinute > 0.f)
 		InWorld.GetTimerManager().SetTimer(Clock, this, &ThisClass::Pulse, SecondsPerMinute, true);
 }
 
@@ -105,7 +107,7 @@ void UFOLDCommunity::ReportTheft(AFOLDCharacter& Offender, FGameplayTag OwnerFac
 	auto* State = UGameInstance::GetSubsystem<UFOLDWorldStateSubsystem>(GetWorld()->GetGameInstance());
 	if (!State) return;
 	FFOLDConsequence Crime;
-	Crime.KarmaDelta = -FMath::Clamp(TheftPenalty, 0, 100);
+	Crime.KarmaDelta = -FMath::Clamp(GetDefault<UFOLDCampaignSettings>()->TheftPenalty, 0, 100);
 	for (const auto& Pair : Homes)
 	{
 		auto* Witness = Pair.Key.Get();
