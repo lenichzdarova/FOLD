@@ -22,7 +22,7 @@ TArray<FFOLDInteractionOption> ADoorBase::GatherInteractionOptions_Implementatio
 	const FFOLDInteractionQuery& Query) const
 {
 	TArray<FFOLDInteractionOption> Options;
-	if (!IsMoving())
+	if (!IsMoving() && (bIsOpened || CanOpen(Query.Interactor)))
 	{
 		auto& Toggle = Options.AddDefaulted_GetRef();
 		Toggle.Action = bIsOpened ? FOLDTags::CloseDoor.GetTag() : FOLDTags::OpenDoor.GetTag();
@@ -92,5 +92,5 @@ void ADoorBase::PostLoadInit_Implementation()
 
 void ADoorBase::Interact_Implementation(const AActor* InInstigator)
 {
-	Animate(!bIsOpened);
+	if (bIsOpened || CanOpen(InInstigator)) Animate(!bIsOpened);
 }

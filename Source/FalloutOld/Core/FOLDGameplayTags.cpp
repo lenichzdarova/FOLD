@@ -2,6 +2,17 @@
 
 namespace FOLDTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Cleared, "Quest.Supplies.Clearance");
+	UE_DEFINE_GAMEPLAY_TAG(SupplyDelivery, "Quest.Supplies.Delivered");
+	UE_DEFINE_GAMEPLAY_TAG(Travellers, "Faction.Travellers");
+	UE_DEFINE_GAMEPLAY_TAG(Settlers, "Faction.Settlers");
+	UE_DEFINE_GAMEPLAY_TAG(Wait, "Interaction.Type.Wait");
+	UE_DEFINE_GAMEPLAY_TAG(Travel, "Interaction.Type.Travel");
+	UE_DEFINE_GAMEPLAY_TAG(LeaveParty, "Interaction.Type.Dismiss");
+	UE_DEFINE_GAMEPLAY_TAG(JoinParty, "Interaction.Type.Recruit");
+	UE_DEFINE_GAMEPLAY_TAG(Trade, "Interaction.Type.Trade");
+	UE_DEFINE_GAMEPLAY_TAG(Loot, "Interaction.Type.Loot");
+	UE_DEFINE_GAMEPLAY_TAG(PickUp, "Interaction.Type.PickUp");
 	UE_DEFINE_GAMEPLAY_TAG(CheckpointReward, "Dialogue.Reward.Checkpoint");
 	UE_DEFINE_GAMEPLAY_TAG(Physical, "Damage.Physical");
 	UE_DEFINE_GAMEPLAY_TAG(BodyArmor, "Equipment.Armor");

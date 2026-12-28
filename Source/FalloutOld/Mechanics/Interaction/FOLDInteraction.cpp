@@ -10,6 +10,7 @@
 #include "Mechanics/Interaction/Interactable.h"
 #include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
 #include "Core/FOLDGameplayTags.h"
+#include "World/FOLDWorldObjects.h"
 
 namespace
 {
@@ -69,6 +70,7 @@ TArray<FFOLDInteractionOption> FOLDInteraction::Gather(const FFOLDInteractionQue
 	if (!SourceASC) return Options;
 
 	Collect(Target, Query, Options);
+	UFOLDWorldInteraction::Gather(Query, Options);
 	TInlineComponentArray<UActorComponent*> Components(Target);
 	for (auto* Component : Components) Collect(Component, Query, Options);
 

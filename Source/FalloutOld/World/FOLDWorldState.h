@@ -23,6 +23,12 @@ public:
 	int64 GetMinutes() const { return State.Minutes; }
 
 	UFUNCTION(BlueprintPure, Category="World")
+	int32 Reputation(FGameplayTag Faction) const { return State.Reputation.FindRef(Faction); }
+
+	UFUNCTION(BlueprintPure, Category="World")
+	int32 Karma() const { return State.Karma; }
+
+	UFUNCTION(BlueprintPure, Category="World")
 	bool Meets(const FFOLDCondition& Condition, const UFOLDCharacterInstance* Subject) const;
 
 	UFUNCTION(BlueprintCallable, Category="World")

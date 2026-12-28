@@ -54,7 +54,8 @@ bool UFOLDDoorInteraction::PrepareExecution(const FGameplayEventData* Event)
 	auto* Door = Cast<ADoorBase>(GetAvatarActorFromActorInfo());
 	if (!Event || !Door || Event->Target.Get() != Door || Door->IsMoving()) return false;
 	bOpen = Event->EventTag == FOLDTags::OpenDoor.GetTag();
-	return (bOpen || Event->EventTag == FOLDTags::CloseDoor.GetTag()) && bOpen != Door->IsOpen();
+	return (bOpen || Event->EventTag == FOLDTags::CloseDoor.GetTag()) && bOpen != Door->IsOpen()
+		&& (!bOpen || Door->CanOpen(Event->Instigator.Get()));
 }
 
 void UFOLDDoorInteraction::ExecuteAbility()

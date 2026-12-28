@@ -18,7 +18,7 @@ enum class EFOLDValue : uint8
 {
 	Intelligence, Strength, Perception, Endurance, Charisma, Agility, Luck, Level, Health,
 	Skill, Perk, Trait, Item, Equipped, Reputation, Companion, QuestStarted, QuestStage,
-	QuestCompleted, Fact, Memory, Local, Rewarded, Hour, InParty, Parameter, Custom, PerkRank
+	QuestCompleted, Fact, Memory, Local, Rewarded, Hour, InParty, Parameter, Custom, PerkRank, Karma
 };
 
 UENUM(BlueprintType)
@@ -105,6 +105,9 @@ struct FALLOUTOLD_API FFOLDRuleContext
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
 	TMap<FGameplayTag, int32> Reputation;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
+	int32 Karma = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
 	TMap<TObjectPtr<UFOLDStoryDefinition>, FName> Quests;

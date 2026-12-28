@@ -50,6 +50,9 @@ struct FALLOUTOLD_API FFOLDWorldState
 	int64 Minutes = 0;
 
 	UPROPERTY()
+	int32 Karma = 0;
+
+	UPROPERTY()
 	FGameplayTagContainer Facts;
 
 	UPROPERTY()

@@ -9,7 +9,7 @@ bool FFOLDFactionRelation::Matches(FGameplayTag A, FGameplayTag B) const
 
 bool FFOLDWorldState::IsValid() const
 {
-	if (Minutes < 0) return false;
+	if (Minutes < 0 || !FMath::IsWithinInclusive(Karma, -1000, 1000)) return false;
 	int64 Previous = Minutes;
 	TSet<FGuid> Seen;
 	for (const auto& Event : Events)
@@ -41,6 +41,7 @@ bool FFOLDWorldState::Apply(const FFOLDConsequence& Effect)
 	if (!Effect.IsValid()) return false;
 	Facts.RemoveTags(Effect.Remove);
 	Facts.AppendTags(Effect.Add);
+	Karma = int32(FMath::Clamp<int64>(int64(Karma) + Effect.KarmaDelta, -1000, 1000));
 	if (Effect.ReputationDelta)
 	{
 		auto& Value = Reputation.FindOrAdd(Effect.Faction);

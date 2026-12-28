@@ -17,6 +17,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Door")
 	virtual void Open();
+	virtual bool CanOpen(const AActor* User) const { return true; }
 
 	UFUNCTION(BlueprintCallable, Category="Door")
 	virtual void Close();

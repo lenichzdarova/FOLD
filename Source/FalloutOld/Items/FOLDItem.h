@@ -9,6 +9,7 @@
 #include "FOLDItem.generated.h"
 
 class AFOLDItemActor;
+class UStaticMeshComponent;
 class UFOLDAbilitySet;
 class UFOLDIdentityComponent;
 class FFOLDRuleScope;
@@ -107,6 +108,9 @@ class FALLOUTOLD_API AFOLDItemActor : public AActor, public IFOLDEntityProvider
 
 public:
 	AFOLDItemActor();
+
+	UPROPERTY(VisibleAnywhere, Category="Item")
+	TObjectPtr<UStaticMeshComponent> DisplayMesh;
 
 	virtual UFOLDEntityInstance* GetEntityInstance() const override;
 

@@ -46,6 +46,9 @@ class FALLOUTOLD_API UFOLDStoryDefinition : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Story")
+	FText Title;
+
 	// Retained to read legacy data. New conversations use UFOLDDialogueDefinition.
 	UPROPERTY()
 	bool bDialogue = false;

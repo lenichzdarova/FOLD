@@ -26,6 +26,15 @@ struct FALLOUTOLD_API FFOLDCharacterState
 	UPROPERTY(SaveGame)
 	bool bRewardClaimed = false;
 
+	UPROPERTY(SaveGame)
+	bool bCreated = false;
+
+	UPROPERTY(SaveGame)
+	FVector Home = FVector::ZeroVector;
+
+	UPROPERTY(SaveGame)
+	bool bHasHome = false;
+
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
 	float MaxHealth = 30.f;
 
@@ -67,6 +76,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Progression")
 	FFOLDCharacterStats ReadStats() const;
+
+	int32 CreationBudget() const;
+	bool FinalizeCreation(const FFOLDAttributes& Attributes, const FGameplayTagContainer& TaggedSkills);
 
 	UFUNCTION(BlueprintPure, Category="Progression")
 	int32 TrainingPrice(FGameplayTag Skill) const { return Progression.TrainingPrice(Skill); }

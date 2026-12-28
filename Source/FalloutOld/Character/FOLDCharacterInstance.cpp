@@ -97,6 +97,46 @@ FFOLDCharacterStats UFOLDCharacterInstance::EvaluateStats(const UAbilitySystemCo
 	return Result;
 }
 
+int32 UFOLDCharacterInstance::CreationBudget() const
+{
+	const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition());
+	return Type && !Snapshot.bCreated && !Progression.Experience && Progression.PerkRanks.IsEmpty()
+		? Type->CreationBudget : 0;
+}
+
+bool UFOLDCharacterInstance::FinalizeCreation(const FFOLDAttributes& Attributes, const FGameplayTagContainer& TaggedSkills)
+{
+	const int32 Budget = CreationBudget();
+	if (Budget <= 0 || !Attributes.IsValid() || Attributes.Strength + Attributes.Perception + Attributes.Endurance
+		+ Attributes.Charisma + Attributes.Intelligence + Attributes.Agility + Attributes.Luck != Budget) return false;
+	const auto* Type = CastChecked<UFOLDCharacterDefinition>(GetDefinition());
+	FFOLDProgression Draft;
+	Draft.Attributes = Attributes;
+	Draft.TaggedSkills = TaggedSkills;
+	if (!GetDefault<UFOLDProgressionSettings>()->Initialize(Draft)) return false;
+	for (const auto& Rank : Type->StartingRanks)
+	{
+		Draft.StartingSkills.Add(Rank.Key, Rank.Value);
+		Draft.Skills.Add(Rank.Key, Rank.Value);
+	}
+	if (!Draft.IsValid()) return false;
+	auto* ASC = FindLiveASC();
+	if (ASC) Capture(*ASC);
+	if (Snapshot.Health <= 0.f) return false;
+	Progression = MoveTemp(Draft);
+	Snapshot.bCreated = true;
+	if (Type->bDeriveResources)
+	{
+		const auto Stats = EvaluateStats(nullptr);
+		Snapshot.Health = FMath::Max(1.f, Snapshot.Health + Stats.StartingHealth - Snapshot.MaxHealth);
+		Snapshot.MaxHealth = Stats.StartingHealth;
+		Snapshot.MaxActionPoints = Stats.ActionPoints;
+		Snapshot.ActionPoints = FMath::Min(Snapshot.ActionPoints, Snapshot.MaxActionPoints);
+	}
+	if (ASC) Apply(*ASC);
+	return true;
+}
+
 bool UFOLDCharacterInstance::GainExperience(int32 Amount)
 {
 	auto Updated = Progression;

@@ -86,6 +86,7 @@ TOptional<int64> FFOLDValueSource::Read(const FFOLDRuleContext& Context) const
 	{
 	case EFOLDValue::Reputation: return Available(Context.bHasWorld, Context.Reputation.FindRef(Tag));
 	case EFOLDValue::Fact: return Available(Context.bHasWorld, Context.Facts.HasTagExact(Tag));
+	case EFOLDValue::Karma: return Available(Context.bHasWorld, Context.Karma);
 	case EFOLDValue::Hour: return Available(Context.bHasWorld, Context.Minutes / 60 % 24);
 	case EFOLDValue::Companion: return Available(Context.bHasParty, Context.Companions.Contains(Companion));
 	case EFOLDValue::InParty: return Available(Context.bHasParty && Context.NPC.bPresent, Context.bNPCInParty);

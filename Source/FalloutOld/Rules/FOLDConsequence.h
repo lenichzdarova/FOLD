@@ -21,5 +21,8 @@ struct FALLOUTOLD_API FFOLDConsequence
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Consequences")
 	int32 ReputationDelta = 0;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Consequences")
+	int32 KarmaDelta = 0;
+
 	bool IsValid() const;
 };

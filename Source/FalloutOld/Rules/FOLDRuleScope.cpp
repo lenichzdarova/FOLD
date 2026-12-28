@@ -117,6 +117,7 @@ void FFOLDRuleScope::Capture(FFOLDRuleContext& Out) const
 		Out.Facts = State->Facts;
 		Out.Minutes = State->Minutes;
 		Out.Reputation = State->Reputation;
+		Out.Karma = State->Karma;
 	}
 
 	const auto* Memory = Instance ? Instance->GetSubsystem<UFOLDDialogueMemory>() : nullptr;

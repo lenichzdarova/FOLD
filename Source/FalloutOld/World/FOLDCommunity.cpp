@@ -1,0 +1,164 @@
+#include "World/FOLDCommunity.h"
+
+#include "AIController.h"
+#include "Character/FOLDCharacterInstance.h"
+#include "Combat/FOLDCombatSubsystem.h"
+#include "Core/Experience/FOLDExperienceManagerComponent.h"
+#include "Core/Experience/FOLDExperienceDefinition.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Core/Misc/FOLDParty.h"
+#include "Core/Misc/FOLDStatics.h"
+#include "Dialogue/FOLDDialogueSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "GameFramework/PlayerController.h"
+#include "TimerManager.h"
+#include "UI/FOLDPrimaryGameLayout.h"
+#include "World/FOLDWorldState.h"
+
+namespace
+{
+	FGameplayTag FactionOf(const AFOLDCharacter& Actor)
+	{
+		const auto* Instance = Actor.GetEntityInstance();
+		const auto* Type = Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr;
+		return Type ? Type->Faction : FGameplayTag();
+	}
+}
+
+const UFOLDCommunityFragment* UFOLDCommunityFragment::Find(const AFOLDCharacter& Actor)
+{
+	const auto* Instance = Actor.GetEntityInstance();
+	const auto* Type = Instance ? Instance->GetDefinition() : nullptr;
+	return Type ? Cast<UFOLDCommunityFragment>(Type->FindFragment(StaticClass())) : nullptr;
+}
+
+const FFOLDShift* UFOLDCommunityFragment::Shift(int64 Minutes) const
+{
+	const int32 Hour = int32((Minutes / 60) % 24);
+	return Schedule.FindByPredicate([Hour](const FFOLDShift& Entry) { return Entry.Covers(Hour); });
+}
+
+void UFOLDCommunity::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (SecondsPerMinute > 0.f)
+		InWorld.GetTimerManager().SetTimer(Clock, this, &ThisClass::Pulse, SecondsPerMinute, true);
+}
+
+void UFOLDCommunity::Deinitialize()
+{
+	GetWorld()->GetTimerManager().ClearTimer(Clock);
+	Homes.Reset();
+	Super::Deinitialize();
+}
+
+void UFOLDCommunity::Register(AFOLDCharacter& Actor)
+{
+	if (UFOLDCommunityFragment::Find(Actor))
+	{
+		auto* Instance = Actor.CharacterExtension->GetCharacterInstance();
+		auto& Snapshot = Instance->Snapshot;
+		if (!Snapshot.bHasHome)
+		{
+			Snapshot.Home = Actor.GetActorLocation();
+			Snapshot.bHasHome = true;
+		}
+		Homes.Add(&Actor, Snapshot.Home);
+	}
+}
+
+bool UFOLDCommunity::CanSee(const AFOLDCharacter& Witness, const AFOLDCharacter& Other, float Radius) const
+{
+	auto* Controller = Cast<AAIController>(Witness.GetController());
+	return &Witness != &Other && !Witness.Health->bDead && !Witness.Combat->Severity(EFOLDConditionType::Unconscious)
+		&& !Witness.Combat->Severity(EFOLDConditionType::Blind) && Witness.GetDistanceTo(&Other) <= Radius
+		&& Controller && Controller->LineOfSightTo(&Other);
+}
+
+bool UFOLDCommunity::IsCompanion(const AFOLDCharacter& Actor) const
+{
+	const auto* Party = UFOLDStatics::GetPlayerParty(GetWorld());
+	return Party && Actor.GetEntityInstance() && Party->ContainsMember(Actor.GetEntityInstance()->GetInstanceID());
+}
+
+bool UFOLDCommunity::CanTrade(const AFOLDCharacter& Merchant) const
+{
+	const auto* Profile = UFOLDCommunityFragment::Find(Merchant);
+	const auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+	if (!Profile || !State || !Profile->bMerchant || Merchant.Health->bDead) return false;
+	const auto* Current = Profile->Shift(State->GetMinutes());
+	return State->Reputation(FactionOf(Merchant)) > Profile->HostileBelow
+		&& (Profile->Schedule.IsEmpty() || (Current && Current->bTrading));
+}
+
+void UFOLDCommunity::ReportTheft(AFOLDCharacter& Offender, FGameplayTag OwnerFaction)
+{
+	if (!OwnerFaction.IsValid()) return;
+	auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+	FFOLDConsequence Crime;
+	Crime.KarmaDelta = -FMath::Clamp(TheftPenalty, 0, 100);
+	for (const auto& Pair : Homes)
+	{
+		auto* Witness = Pair.Key.Get();
+		const auto* Profile = Witness ? UFOLDCommunityFragment::Find(*Witness) : nullptr;
+		if (Profile && !IsCompanion(*Witness) && FactionOf(*Witness) == OwnerFaction
+			&& CanSee(*Witness, Offender, Profile->SightRadius))
+		{
+			Crime.Faction = OwnerFaction;
+			Crime.ReputationDelta = Crime.KarmaDelta;
+			break;
+		}
+	}
+	State->Apply(Crime);
+	Offender.Hero->OnNotice.Broadcast(Crime.Faction.IsValid()
+		? NSLOCTEXT("FOLD", "Caught", "Кражу заметили. Репутация снизилась.")
+		: NSLOCTEXT("FOLD", "Theft", "Кража. Карма снизилась."));
+}
+
+void UFOLDCommunity::Pulse()
+{
+	auto* World = GetWorld();
+	const auto* Experience = UFOLDExperienceManagerComponent::Find(World);
+	if (!Experience || !Experience->IsReady() || !Experience->GetExperience()->bUseCampaign
+		|| World->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat() || UFOLDDialogueSubsystem::IsTalking(World)
+		|| UFOLDPrimaryGameLayout::BlocksGameplay(World->GetFirstPlayerController())) return;
+	auto* State = World->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+	auto* Player = Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(World));
+	if (!State || !Player || Player->Health->bDead || !State->Advance(1)) return;
+
+	// Commands may create or destroy residents during callbacks.
+	TArray<TWeakObjectPtr<AFOLDCharacter>> Residents;
+	for (auto It = Homes.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid()) It.RemoveCurrent();
+		else Residents.Add(It.Key());
+	}
+	for (const auto& Weak : Residents)
+	{
+		auto* Actor = Weak.Get();
+		if (!Actor || Actor->Health->bDead || Actor == Player || !IsValid(Player)) continue;
+		const auto* Profile = UFOLDCommunityFragment::Find(*Actor);
+		if (!Profile) continue;
+		const bool bFollower = IsCompanion(*Actor);
+		const auto Faction = FactionOf(*Actor);
+		const auto Attitude = State->Relation(Faction, FactionOf(*Player)) + State->Reputation(Faction);
+		if (!bFollower && Profile->bGuard && Attitude <= Profile->HostileBelow
+			&& CanSee(*Actor, *Player, Profile->SightRadius))
+		{
+			World->GetSubsystem<UFOLDCombatSubsystem>()->TryStart({Player}, {Actor}, [] { return true; }, Actor);
+			return;
+		}
+		if (Actor->Actions->GetActiveID().IsValid()) continue;
+		const auto* Current = Profile->Shift(State->GetMinutes());
+		if (!bFollower && !Current) continue;
+		const FVector Goal = bFollower ? Player->GetActorLocation() - Player->GetActorForwardVector() * Profile->FollowRange
+			: Homes.FindRef(Weak) + Current->Offset;
+		if (FVector::Dist2D(Goal, Actor->GetActorLocation()) < Profile->FollowRange * 0.5f) continue;
+		FFOLDActionRequest Move;
+		Move.ActionTag = FOLDTags::MoveToLocation;
+		Move.Hit.Location = Goal;
+		Actor->Actions->Submit(Move);
+	}
+}

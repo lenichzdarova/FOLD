@@ -24,6 +24,14 @@
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "TimerManager.h"
 #include "UI/FOLDPrimaryGameLayout.h"
+#include "UI/FOLDInventoryTile.h"
+#include "World/FOLDWorldObjects.h"
+#include "World/FOLDWorldState.h"
+#include "Story/FOLDJournal.h"
+#include "Items/FOLDEconomy.h"
+#include "Core/Misc/FOLDStatics.h"
+#include "Core/Misc/FOLDParty.h"
+#include "Travel/LevelTransitionSubsystem.h"
 
 namespace
 {
@@ -202,6 +210,12 @@ void UFOLDCharacterScreen::ShowPage(EFOLDConsolePage Page)
 	{
 	case EFOLDConsolePage::Inventory: Inventory(*Actor); break;
 	case EFOLDConsolePage::Sheet: Sheet(*Actor); break;
+	case EFOLDConsolePage::Creation:
+		Customer = Actor;
+		Draft = Actor->CharacterExtension->GetCharacterInstance()->Progression.Attributes;
+		DraftSkills = Actor->CharacterExtension->GetCharacterInstance()->Progression.TaggedSkills;
+		Creation();
+		break;
 	case EFOLDConsolePage::Targeting: Targeting(*Actor); break;
 	case EFOLDConsolePage::Journal: Journal(); break;
 	}
@@ -211,7 +225,32 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 {
 	const auto& Items = *Actor.CharacterExtension->GetCharacterInstance()->Inventory;
 	const auto* Combat = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
-	Label(*WidgetTree, *Rows, TEXT("СНАРЯЖЕНИЕ"));
+	Label(*WidgetTree, *Rows, TEXT("СНАРЯЖЕНИЕ • Перетащите предмет в свободный слот"));
+	auto Destination = [this](const TCHAR* Caption, FGameplayTag SlotTag)
+	{
+		auto* Tile = CreateWidget<UFOLDInventoryTile>(GetOwningPlayer());
+		Tile->Configure(FText::FromString(Caption), nullptr, SlotTag);
+		Tile->Accept = [this](UFOLDItemInstance* Item, FGameplayTag Where)
+		{
+			auto* Hero = Selected(*this);
+			const auto* Instance = Hero ? Hero->CharacterExtension->GetCharacterInstance() : nullptr;
+			if (!Instance || !Instance->Inventory->Items().Contains(Item)) return false;
+			FFOLDCombatChoice Choice;
+			Choice.Action = Where.IsValid() ? EFOLDCombatAction::Equip : EFOLDCombatAction::Unequip;
+			Choice.Slot = Where.IsValid() ? Where : Instance->Inventory->Gear().SlotOf(Item);
+			Choice.Item = Item;
+			const auto View = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>()->Preview(Hero, nullptr, Choice);
+			if (View.Result != EFOLDActionResult::Success) return false;
+			Submit(Hero, Choice);
+			DeactivateWidget();
+			return true;
+		};
+		Rows->AddChild(Tile);
+	};
+	Destination(TEXT("[ I ]   Основная рука"), FOLDTags::MainHand);
+	Destination(TEXT("[ II ]  Вторая рука"), FOLDTags::OffHand);
+	Destination(TEXT("[ + ]   Броня"), FOLDTags::BodyArmor);
+	Destination(TEXT("[ ↓ ]   Рюкзак"), {});
 	for (const auto& Item : Items.Items())
 	{
 		const auto GearSlot = Items.Gear().SlotOf(Item);
@@ -220,7 +259,9 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 		else if (GearSlot == FOLDTags::OffHand) Description += TEXT("   [II]");
 		else if (GearSlot == FOLDTags::BodyArmor) Description += TEXT("   [Броня]");
 		else if (GearSlot.IsValid()) Description += TEXT("   ") + GearSlot.ToString();
-		Label(*WidgetTree, *Rows, Description);
+		auto* Tile = CreateWidget<UFOLDInventoryTile>(GetOwningPlayer());
+		Tile->Configure(FText::FromString(Description), Item);
+		Rows->AddChild(Tile);
 		auto Option = [&](EFOLDCombatAction Kind, const TCHAR* Caption)
 		{
 			FFOLDCombatChoice Choice;
@@ -255,6 +296,9 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter& Actor)
 	const auto Stats = Instance->ReadStats();
 	const auto& A = Stats.Attributes;
 	const auto& P = Instance->Progression;
+	if (Instance->CreationBudget() && !GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()
+		&& UFOLDStatics::GetPlayerCharacter(GetWorld()) == &Actor)
+		Button(TEXT("Создать персонажа"), [this] { ShowPage(EFOLDConsolePage::Creation); });
 	Label(*WidgetTree, *Rows, FString::Printf(TEXT("УРОВЕНЬ %d    ОПЫТ %d    ОЧКИ НАВЫКОВ %d\n"
 		"СЛ %d   ВС %d   ВН %d   ХР %d   ИН %d   ЛВ %d   УД %d\nБроня %d     Инициатива %d"),
 		P.Level(), P.Experience, P.SkillPoints, A.Strength, A.Perception, A.Endurance, A.Charisma,
@@ -315,6 +359,20 @@ void UFOLDCharacterScreen::Journal()
 {
 	auto* Fight = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 	const auto* Log = Fight->Journal.Get();
+	auto* GI = GetWorld()->GetGameInstance();
+	const auto* State = GI->GetSubsystem<UFOLDWorldStateSubsystem>();
+	const auto Time = State->GetMinutes();
+	Label(*WidgetTree, *Rows, FString::Printf(TEXT("День %lld   %02d:%02d    Карма %d"),
+		static_cast<long long>(Time / 1440 + 1), int32(Time / 60 % 24), int32(Time % 60), State->Karma()));
+	Label(*WidgetTree, *Rows, TEXT("ЗАДАНИЯ"));
+	for (const auto& Pair : GI->GetSubsystem<UFOLDJournal>()->Entries)
+	{
+		const auto& Entry = Pair.Value;
+		if (!Entry.Definition) continue;
+		const auto* Node = Entry.Definition->Nodes.Find(Entry.Current);
+		Label(*WidgetTree, *Rows, Entry.Definition->Title.ToString() + TEXT("   ")
+			+ (Node ? Node->Text.ToString() : FString(TEXT("Завершено"))));
+	}
 	Label(*WidgetTree, *Rows, TEXT("БОЕВОЙ ЖУРНАЛ"));
 	if (Log)
 	{
@@ -336,4 +394,175 @@ void UFOLDCharacterScreen::Journal()
 	};
 	Button(TEXT("Сохранить в Quick"), [QuickSlot] { QuickSlot(true); });
 	Button(TEXT("Загрузить Quick"), [QuickSlot] { QuickSlot(false); });
+}
+
+bool UFOLDCharacterScreen::OpenExchange(AFOLDCharacter& Actor, AActor& Target, bool bTrade)
+{
+	auto* PC = Actor.GetWorld()->GetFirstPlayerController();
+	auto* Root = PC ? UPrimaryGameLayout::GetPrimaryGameLayout(PC) : nullptr;
+	if (!Root || UFOLDPrimaryGameLayout::BlocksGameplay(PC)) return false;
+	auto* Screen = Root->PushWidgetToLayerStack<UFOLDCharacterScreen>(FOLDTags::LayerGameMenu,
+		UFOLDCharacterScreen::StaticClass());
+	if (!Screen) return false;
+	Screen->Customer = &Actor;
+	Screen->Partner = &Target;
+	Screen->bBarter = bTrade;
+	Screen->Selection.Reset();
+	if (!Screen->ExchangeAllowed())
+	{
+		Screen->DeactivateWidget();
+		return false;
+	}
+	Screen->Exchange();
+	return true;
+}
+
+bool UFOLDCharacterScreen::ExchangeAllowed() const
+{
+	auto* Actor = Customer.Get();
+	auto* Target = Partner.Get();
+	if (!Actor || !Target || Actor->Health->bDead || !Actor->GetEntityInstance() || Actor != Selected(*this)
+		|| GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()
+		|| !FOLDInteraction::InReachFrom(Actor, Target, Actor->GetActorLocation(), FFOLDInteractionOption().Range)) return false;
+	if (const auto* Other = Cast<AFOLDCharacter>(Target))
+		return Other->GetEntityInstance() && (bBarter ? GetWorld()->GetSubsystem<UFOLDCommunity>()->CanTrade(*Other)
+			: Other->Health->bDead);
+	return !bBarter && Target->IsA<AFOLDStation>();
+}
+
+void UFOLDCharacterScreen::Exchange()
+{
+	if (!ExchangeAllowed()) return DeactivateWidget();
+	Rows->ClearChildren();
+	CommandBindings.Reset();
+	Button(TEXT("Закрыть"), [this] { DeactivateWidget(); });
+	if (auto* Cache = Cast<AFOLDStation>(Partner.Get()))
+	{
+		if (Cache->Goods.IsEmpty()) Label(*WidgetTree, *Rows, TEXT("Пусто"));
+		for (int32 Index = 0; Index < Cache->Goods.Num(); ++Index)
+		{
+			const auto& Entry = Cache->Goods[Index];
+			if (!Entry.Item) continue;
+			Button(FString::Printf(TEXT("%s   %s × %d"), Cache->OwnerFaction.IsValid() ? TEXT("Украсть") : TEXT("Взять"),
+				*Entry.Item->DisplayName.ToString(), Entry.Amount), [this, Index]
+			{
+				if (ExchangeAllowed()) CastChecked<AFOLDStation>(Partner.Get())->Take(*Customer.Get(), Index);
+				Exchange();
+			});
+		}
+		return;
+	}
+	auto* Vendor = CastChecked<AFOLDCharacter>(Partner.Get());
+	auto& BuyerItems = *Customer->CharacterExtension->GetCharacterInstance()->Inventory;
+	auto& Stock = *Vendor->CharacterExtension->GetCharacterInstance()->Inventory;
+	auto List = [this](const UFOLDInventory& Inventory)
+	{
+		TArray<UFOLDItemInstance*> Picked;
+		for (const auto& Item : Inventory.Items())
+		{
+			if (!Inventory.CanUse(Item)) continue;
+			const auto ID = Item->GetInstanceID();
+			if (Selection.Contains(ID)) Picked.Add(Item);
+			Button(FString::Printf(TEXT("%s %s × %d   [%lld]"), Selection.Contains(ID) ? TEXT("[+]") : TEXT("[ ]"),
+				*NameOf(Item), Item->GetQuantity(), static_cast<long long>(UFOLDEconomy::Price({Item.Get()}))), [this, ID]
+			{
+				if (!Selection.Remove(ID)) Selection.Add(ID);
+				Exchange();
+			});
+		}
+		return Picked;
+	};
+	Label(*WidgetTree, *Rows, Vendor->CharacterName());
+	const auto Goods = List(Stock);
+	TArray<UFOLDItemInstance*> Offer;
+	if (bBarter)
+	{
+		Label(*WidgetTree, *Rows, TEXT("ВАШЕ ПРЕДЛОЖЕНИЕ"));
+		Offer = List(BuyerItems);
+		Label(*WidgetTree, *Rows, FString::Printf(TEXT("Предложено %lld   Цена %lld"),
+			static_cast<long long>(UFOLDEconomy::Price(Offer)), static_cast<long long>(UFOLDEconomy::Price(Goods))));
+	}
+	if (Goods.IsEmpty()) return;
+	Button(bBarter ? TEXT("Обменять") : TEXT("Забрать"), [this]
+	{
+		if (!ExchangeAllowed()) return DeactivateWidget();
+		auto* Other = CastChecked<AFOLDCharacter>(Partner.Get());
+		auto* From = Other->CharacterExtension->GetCharacterInstance()->Inventory.Get();
+		auto* To = Customer->CharacterExtension->GetCharacterInstance()->Inventory.Get();
+		auto Chosen = [this](const UFOLDInventory& Items)
+		{
+			TArray<UFOLDItemInstance*> Result;
+			for (const auto& Item : Items.Items())
+				if (Selection.Contains(Item->GetInstanceID())) Result.Add(Item);
+			return Result;
+		};
+		auto Payment = Chosen(*To);
+		auto Requested = Chosen(*From);
+		const bool bValid = Payment.Num() + Requested.Num() == Selection.Num() && !Requested.IsEmpty();
+		if (bValid && (bBarter ? UFOLDEconomy::Trade(To, From, Payment, Requested)
+			: To->Exchange(From, {}, Requested)))
+		{
+			Selection.Reset();
+			Exchange();
+		}
+		else Label(*WidgetTree, *Rows, TEXT("Проверьте цену и доступность вещей"));
+	});
+}
+
+void UFOLDCharacterScreen::Creation()
+{
+	auto* Actor = Customer.Get();
+	const auto* Instance = Actor ? Actor->CharacterExtension->GetCharacterInstance() : nullptr;
+	if (!Instance || !Instance->CreationBudget() || GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat())
+		return DeactivateWidget();
+	Rows->ClearChildren();
+	CommandBindings.Reset();
+	const int32 Remaining = Instance->CreationBudget() - Draft.Strength - Draft.Perception - Draft.Endurance
+		- Draft.Charisma - Draft.Intelligence - Draft.Agility - Draft.Luck;
+	Button(TEXT("Отмена"), [this] { DeactivateWidget(); });
+	Label(*WidgetTree, *Rows, FString::Printf(TEXT("SPECIAL   Свободно очков %d"), Remaining));
+	auto Attribute = [this, Remaining](const TCHAR* Caption, int32 FFOLDAttributes::* Field)
+	{
+		auto* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
+		Rows->AddChild(Line);
+		auto Change = [&](int32 Step)
+		{
+			AddCommand(*WidgetTree, *Line, CommandBindings, Step > 0 ? TEXT(" + ") : TEXT(" − "), [this, Field, Step, Remaining]
+			{
+				if ((Step > 0 && Step > Remaining) || !FMath::IsWithinInclusive(Draft.*Field + Step, 1, 10)) return;
+				Draft.*Field += Step;
+				Creation();
+			});
+		};
+		Change(-1);
+		Label(*WidgetTree, *Line, FString::Printf(TEXT("   %s   %d   "), Caption, Draft.*Field));
+		Change(1);
+	};
+	Attribute(TEXT("Сила"), &FFOLDAttributes::Strength);
+	Attribute(TEXT("Восприятие"), &FFOLDAttributes::Perception);
+	Attribute(TEXT("Выносливость"), &FFOLDAttributes::Endurance);
+	Attribute(TEXT("Харизма"), &FFOLDAttributes::Charisma);
+	Attribute(TEXT("Интеллект"), &FFOLDAttributes::Intelligence);
+	Attribute(TEXT("Ловкость"), &FFOLDAttributes::Agility);
+	Attribute(TEXT("Удача"), &FFOLDAttributes::Luck);
+	const auto* Rules = GetDefault<UFOLDProgressionSettings>();
+	const int32 Limit = Rules->Advancement.MaxTaggedSkills;
+	Label(*WidgetTree, *Rows, FString::Printf(TEXT("Ключевые навыки   %d / %d"), DraftSkills.Num(), Limit));
+	for (const auto& Formula : Rules->Skills)
+	{
+		const auto Tag = Formula.Skill;
+		Button((DraftSkills.HasTagExact(Tag) ? TEXT("[+] ") : TEXT("[ ] ")) + Tag.ToString(), [this, Tag, Limit]
+		{
+			if (DraftSkills.HasTagExact(Tag)) DraftSkills.RemoveTag(Tag);
+			else if (DraftSkills.Num() < Limit) DraftSkills.AddTag(Tag);
+			Creation();
+		});
+	}
+	if (!Remaining) Button(TEXT("Завершить создание"), [this]
+	{
+		auto* Player = Customer.Get();
+		auto* Hero = Player ? Player->CharacterExtension->GetCharacterInstance() : nullptr;
+		if (Hero && Player == Selected(*this) && !GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()
+			&& Hero->FinalizeCreation(Draft, DraftSkills)) DeactivateWidget();
+	});
 }

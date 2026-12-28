@@ -2,6 +2,8 @@
 #include "Items/FOLDItem.h"
 #include "TimerManager.h"
 #include "Dialogue/FOLDDialogueSubsystem.h"
+#include "UI/FOLDPrimaryGameLayout.h"
+#include "Travel/LevelTransitionSubsystem.h"
 #include "GameFramework/Actor.h"
 #include "AIController.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -205,7 +207,10 @@ void UFOLDActionComponent::Notify(FGuid ID, EFOLDActionResult Result)
 void UFOLDActionComponent::ContinueQueue()
 {
 	if (Queue.IsEmpty() || GetActiveID().IsValid()) return;
-	if (bStopping || UFOLDDialogueSubsystem::IsTalking(GetWorld())) return FlushQueue();
+	auto* World = GetWorld();
+	const auto* Travel = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<ULevelTransitionSubsystem>() : nullptr;
+	if (bStopping || UFOLDDialogueSubsystem::IsTalking(World) || (Travel && Travel->HasPendingTravel())
+		|| UFOLDPrimaryGameLayout::BlocksGameplay(World->GetFirstPlayerController())) return FlushQueue();
 	auto Request = MoveTemp(Queue[0]);
 	Queue.RemoveAt(0);
 	Dispatch(MoveTemp(Request));

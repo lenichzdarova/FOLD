@@ -1,0 +1,170 @@
+#include "World/FOLDWorldObjects.h"
+
+#include "Character/FOLDCharacterInstance.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Core/FOLDPlayModeSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Entities/FOLDEntitySpawnSubsystem.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "Items/FOLDItem.h"
+#include "Travel/LevelTransitionSubsystem.h"
+#include "UI/FOLDCharacterConsole.h"
+#include "World/FOLDWorldState.h"
+
+#define LOCTEXT_NAMESPACE "FOLDWorldObjects"
+
+AFOLDGate::AFOLDGate()
+{
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Hinge")));
+	Panel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Panel"));
+	Panel->SetupAttachment(GetRootComponent());
+	Panel->SetCanEverAffectNavigation(false);
+}
+
+bool AFOLDGate::CanOpen(const AActor* User) const
+{
+	if (!Key && !BypassSkill.IsValid()) return true;
+	const auto* Actor = Cast<AFOLDCharacter>(User);
+	const auto* Instance = Actor ? Actor->CharacterExtension->GetCharacterInstance() : nullptr;
+	return Instance && ((Key && Instance->CountItems(Key) > 0) || (BypassSkill.IsValid()
+		&& Instance->ReadStats().Skills.FindRef(BypassSkill) >= Difficulty));
+}
+
+void AFOLDGate::SetDoorState(bool bOpened)
+{
+	Super::SetDoorState(bOpened);
+	Panel->SetCollisionEnabled(bOpened ? ECollisionEnabled::QueryOnly : ECollisionEnabled::QueryAndPhysics);
+	Panel->SetCollisionResponseToChannel(ECC_Pawn, bOpened ? ECR_Ignore : ECR_Block);
+	Panel->SetRelativeRotation(FRotator(0, bOpened ? 90 : 0, 0));
+	Panel->SetRelativeLocation(bOpened ? OpenOffset : FVector::ZeroVector);
+}
+
+void AFOLDGate::Open() { SetDoorState(true); }
+void AFOLDGate::Close() { SetDoorState(false); }
+
+void AFOLDGate::Interact_Implementation(const AActor* InInstigator)
+{
+	if (IsOpen()) Close();
+	else if (CanOpen(InInstigator)) Open();
+}
+
+AFOLDStation::AFOLDStation()
+{
+	Model = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Station"));
+	SetRootComponent(Model);
+}
+
+TArray<FFOLDInteractionOption> AFOLDStation::GatherInteractionOptions_Implementation(const FFOLDInteractionQuery& Query) const
+{
+	TArray<FFOLDInteractionOption> Options;
+	if (!GetWorld() || GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) return Options;
+	if (!Goods.IsEmpty()) UFOLDWorldInteraction::Offer(Options, FOLDTags::Loot,
+		OwnerFaction.IsValid() ? LOCTEXT("Steal", "Чужой ящик — обыскать") : LOCTEXT("Open", "Обыскать ящик"));
+	if (!Destination.IsNull()) UFOLDWorldInteraction::Offer(Options, FOLDTags::Travel, LOCTEXT("Travel", "Перейти в другую локацию"));
+	else if (Minutes > 0) UFOLDWorldInteraction::Offer(Options, FOLDTags::Wait,
+		FText::Format(LOCTEXT("Wait", "Подождать {0} мин."), Minutes));
+	return Options;
+}
+
+bool AFOLDStation::Take(AFOLDCharacter& Actor, int32 Index)
+{
+	auto* Instance = Actor.CharacterExtension->GetCharacterInstance();
+	auto* Registry = GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>();
+	if (!Instance || !Registry || !Goods.IsValidIndex(Index) || Actor.Health->bDead
+		|| GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()
+		|| !FOLDInteraction::InReachFrom(&Actor, this, Actor.GetActorLocation(), FFOLDInteractionOption().Range)) return false;
+	const auto Entry = Goods[Index];
+	auto* Item = Registry->CreateItem(Entry.Item, Entry.Amount);
+	if (!Item) return false;
+	if (!Instance->Inventory->Add(Item))
+	{
+		Registry->ReleaseItem(Item);
+		return false;
+	}
+	Goods.RemoveAt(Index);
+	GetWorld()->GetSubsystem<UFOLDCommunity>()->ReportTheft(Actor, OwnerFaction);
+	return true;
+}
+
+void UFOLDWorldInteraction::Offer(TArray<FFOLDInteractionOption>& Options, FGameplayTag Tag, const FText& Text)
+{
+	auto& Option = Options.AddDefaulted_GetRef();
+	Option.Action = Tag;
+	Option.Label = Text;
+	Option.Ability = StaticClass();
+}
+
+void UFOLDWorldInteraction::Gather(const FFOLDInteractionQuery& Query, TArray<FFOLDInteractionOption>& Options)
+{
+	auto* Source = Cast<AFOLDCharacter>(Query.Interactor.Get());
+	auto* World = Source ? Source->GetWorld() : nullptr;
+	if (!World || World->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) return;
+	if (auto* Pickup = Cast<AFOLDItemActor>(Query.Hit.GetActor()))
+	{
+		if (World->GetSubsystem<UFOLDEntitySpawnSubsystem>()->CanPickUpItem(Pickup, Source->CharacterExtension->GetCharacterInstance()))
+			Offer(Options, FOLDTags::PickUp, LOCTEXT("PickUp", "Подобрать"));
+		return;
+	}
+	auto* Other = Cast<AFOLDCharacter>(Query.Hit.GetActor());
+	if (!Other || !Other->CharacterExtension->GetCharacterInstance()) return;
+	if (Other->Health->bDead)
+	{
+		Offer(Options, FOLDTags::Loot, LOCTEXT("Loot", "Обыскать тело"));
+		return;
+	}
+	const auto* Society = World->GetSubsystem<UFOLDCommunity>();
+	if (Society->CanTrade(*Other)) Offer(Options, FOLDTags::Trade, LOCTEXT("Trade", "Торговать"));
+	const auto* Profile = UFOLDCommunityFragment::Find(*Other);
+	if (Profile && Profile->bRecruitable)
+	{
+		if (Society->IsCompanion(*Other)) Offer(Options, FOLDTags::LeaveParty, LOCTEXT("Dismiss", "Расстаться"));
+		else Offer(Options, FOLDTags::JoinParty, LOCTEXT("Recruit", "Взять в отряд"));
+	}
+}
+
+bool UFOLDWorldInteraction::PrepareExecution(const FGameplayEventData* Event)
+{
+	const auto* Hit = GetTargetHit(Event);
+	if (!Hit || !Event || !IsValid(Hit->GetActor())) return false;
+	Subject = Hit->GetActor();
+	Operation = Event->EventTag;
+	return true;
+}
+
+void UFOLDWorldInteraction::ExecuteAbility()
+{
+	auto* Actor = Cast<AFOLDCharacter>(GetAvatarActorFromActorInfo());
+	auto* Target = Subject.Get();
+	FinishExecution(Actor && Target && !Actor->Health->bDead
+		&& !GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()
+		&& FOLDInteraction::InReachFrom(Actor, Target, Actor->GetActorLocation(), FFOLDInteractionOption().Range)
+		&& Execute(*Actor, *Target));
+}
+
+bool UFOLDWorldInteraction::Execute(AFOLDCharacter& Actor, AActor& Target)
+{
+	auto* GI = GetWorld()->GetGameInstance();
+	auto* Instance = Actor.CharacterExtension->GetCharacterInstance();
+	if (!GI || !Instance) return false;
+	if (Operation == FOLDTags::PickUp)
+		return GetWorld()->GetSubsystem<UFOLDEntitySpawnSubsystem>()->PickUpItem(Cast<AFOLDItemActor>(&Target), Instance);
+	if (Operation == FOLDTags::Trade || Operation == FOLDTags::Loot)
+		return UFOLDCharacterScreen::OpenExchange(Actor, Target, Operation == FOLDTags::Trade);
+	if (auto* Station = Cast<AFOLDStation>(&Target))
+	{
+		if (Operation == FOLDTags::Travel)
+			return GI->GetSubsystem<ULevelTransitionSubsystem>()->RequestTransitionToGameLevel(
+				Station->Destination, {}, true, FString(), Station->Minutes);
+		if (Operation == FOLDTags::Wait) return GI->GetSubsystem<UFOLDWorldStateSubsystem>()->Advance(Station->Minutes);
+	}
+	auto* Other = Cast<AFOLDCharacter>(&Target);
+	const auto* Profile = Other ? UFOLDCommunityFragment::Find(*Other) : nullptr;
+	if (!Profile || !Profile->bRecruitable || Other->Health->bDead) return false;
+	if (Operation != FOLDTags::JoinParty && Operation != FOLDTags::LeaveParty) return false;
+	return GI->GetSubsystem<UFOLDWorldStateSubsystem>()->SetCompanion(Other->CharacterExtension->GetCharacterInstance(),
+		Operation == FOLDTags::JoinParty);
+}
+
+#undef LOCTEXT_NAMESPACE

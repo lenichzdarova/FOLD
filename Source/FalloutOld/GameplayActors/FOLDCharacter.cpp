@@ -3,6 +3,8 @@
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDLog.h"
+#include "World/FOLDCommunity.h"
+#include "Engine/World.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Engine/GameInstance.h"
 #include "Entities/FOLDEntityExtensionComponent.h"
@@ -80,6 +82,7 @@ void AFOLDCharacter::OnActionsReady(const FActorInitStateChangedParams& Params)
 	if (bReadySent || IsActorBeingDestroyed()) return;
 	bReadySent = true;
 	Presentation->Refresh();
+	if (auto* Community = GetWorld()->GetSubsystem<UFOLDCommunity>()) Community->Register(*this);
 	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(
 		this, UGameFrameworkComponentManager::NAME_GameActorReady);
 }

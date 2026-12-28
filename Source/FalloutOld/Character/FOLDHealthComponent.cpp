@@ -4,6 +4,8 @@
 #include "Actions/FOLDActionComponent.h"
 #include "GameplayAbilities/Attributes/FOLDHealthSet.h"
 #include "Core/FOLDGameplayTags.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "Character/FOLDCharacterInstance.h"
 
 void UFOLDHealthComponent::Bind(UAbilitySystemComponent& Component)
 {
@@ -28,6 +30,20 @@ void UFOLDHealthComponent::UpdateDeath(bool bNewDead)
 	{
 		AbilitySystem->AddLooseGameplayTag(FOLDTags::Dead);
 		if (auto* Actions = GetOwner()->FindComponentByClass<UFOLDActionComponent>()) Actions->CancelActive();
+		if (auto* Actor = Cast<AFOLDCharacter>(GetOwner()))
+		{
+			if (auto* Instance = Actor->CharacterExtension->GetCharacterInstance())
+			{
+				auto& Inventory = *Instance->Inventory;
+				const auto Items = Inventory.Items();
+				for (const auto& Item : Items)
+				{
+					const auto Slot = Inventory.Gear().SlotOf(Item);
+					if (Slot.IsValid()) Inventory.Unequip(Slot);
+				}
+				Actor->Presentation->Refresh();
+			}
+		}
 	}
 	else AbilitySystem->RemoveLooseGameplayTag(FOLDTags::Dead);
 	OnDeathChanged.Broadcast(bDead);

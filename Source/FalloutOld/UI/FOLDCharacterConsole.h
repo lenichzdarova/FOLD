@@ -2,13 +2,15 @@
 
 #include "Blueprint/UserWidget.h"
 #include "UI/FOLDMenuScreen.h"
+#include "Rules/FOLDAttributes.h"
+#include "GameplayTagContainer.h"
 #include "FOLDCharacterConsole.generated.h"
 
 class UTextBlock;
 class UVerticalBox;
 class AFOLDCharacter;
 
-enum class EFOLDConsolePage : uint8 { Inventory, Sheet, Targeting, Journal };
+enum class EFOLDConsolePage : uint8 { Inventory, Sheet, Targeting, Journal, Creation };
 
 UCLASS()
 class UFOLDConsoleBinding : public UObject
@@ -51,6 +53,7 @@ class FALLOUTOLD_API UFOLDCharacterScreen : public UFOLDMenuScreen
 
 public:
 	void ShowPage(EFOLDConsolePage Page);
+	static bool OpenExchange(AFOLDCharacter& Actor, AActor& Target, bool bTrade);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -58,8 +61,17 @@ protected:
 private:
 	void Inventory(AFOLDCharacter& Actor);
 	void Sheet(AFOLDCharacter& Actor);
+	void Creation();
+	FFOLDAttributes Draft;
+	FGameplayTagContainer DraftSkills;
 	void Targeting(AFOLDCharacter& Actor);
 	void Journal();
+	void Exchange();
+	bool ExchangeAllowed() const;
+	TWeakObjectPtr<AFOLDCharacter> Customer;
+	TWeakObjectPtr<AActor> Partner;
+	bool bBarter = false;
+	TSet<FGuid> Selection;
 	void Button(const FString& Label, TFunction<void()> Action);
 
 	UPROPERTY(Transient)

@@ -58,6 +58,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	bool bDeriveResources = true;
 
+	// Opt in only on playable templates. Zero keeps authored SPECIAL fixed.
+	UPROPERTY(EditDefaultsOnly, Category="Creation", meta=(ClampMin="0", ClampMax="70"))
+	int32 CreationBudget = 0;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character", meta=(Categories="Character.Skills"))
 	FGameplayTagContainer TaggedSkills;
 

@@ -1,6 +1,7 @@
 #include "Items/FOLDItem.h"
 
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/FOLDLog.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Engine/GameInstance.h"
@@ -27,6 +28,12 @@ bool UFOLDItemInstance::SetQuantity(int32 NewQuantity)
 AFOLDItemActor::AFOLDItemActor()
 {
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	DisplayMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DisplayMesh"));
+	DisplayMesh->SetupAttachment(GetRootComponent());
+	DisplayMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	DisplayMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+	DisplayMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	DisplayMesh->SetCanEverAffectNavigation(false);
 	IDComponent = CreateDefaultSubobject<UFOLDIdentityComponent>(TEXT("IDComponent"));
 	EntityExtension = CreateDefaultSubobject<UFOLDEntityExtensionComponent>(TEXT("EntityExtension"));
 }
