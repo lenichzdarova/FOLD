@@ -1,0 +1,330 @@
+#include "UI/FOLDCharacterConsole.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Character/FOLDCharacterInstance.h"
+#include "Combat/FOLDCombatRules.h"
+#include "Combat/FOLDCombatSubsystem.h"
+#include "Components/Border.h"
+#include "Components/Button.h"
+#include "Components/HorizontalBox.h"
+#include "Components/ScrollBox.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameplayAbilities/Attributes/FOLDHealthSet.h"
+#include "GameplayAbilities/Costs/FOLDAbilityCost.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "Items/FOLDItem.h"
+#include "Items/FOLDItemFragments.h"
+#include "PlayerController/FOLDSelectionComponent.h"
+#include "SaveGame/PersistentDataSubsystem.h"
+#include "TimerManager.h"
+#include "UI/FOLDPrimaryGameLayout.h"
+
+namespace
+{
+	AFOLDCharacter* Selected(const UUserWidget& Widget)
+	{
+		auto* PC = Widget.GetOwningPlayer();
+		const auto* Selection = PC ? PC->FindComponentByClass<UFOLDSelectionComponent>() : nullptr;
+		return Selection ? Cast<AFOLDCharacter>(Selection->GetSelected()) : nullptr;
+	}
+
+	UTextBlock* Label(UWidgetTree& Tree, UPanelWidget& Panel, const FString& Value)
+	{
+		auto* Text = Tree.ConstructWidget<UTextBlock>();
+		Text->SetText(FText::FromString(Value));
+		Text->SetColorAndOpacity(FSlateColor(FLinearColor(0.64f, 0.88f, 0.42f)));
+		auto Font = Text->GetFont();
+		Font.Size = 12;
+		Text->SetFont(Font);
+		Panel.AddChild(Text);
+		return Text;
+	}
+
+	UBorder* Frame(UWidgetTree& Tree)
+	{
+		auto* Border = Tree.ConstructWidget<UBorder>();
+		Border->SetBrushColor(FLinearColor(0.028f, 0.042f, 0.033f, 0.97f));
+		Border->SetPadding(FMargin(14.f));
+		Tree.RootWidget = Border;
+		return Border;
+	}
+
+	void AddCommand(UWidgetTree& Tree, UPanelWidget& Panel, TArray<TObjectPtr<UFOLDConsoleBinding>>& CommandBindings,
+		const FString& Value, TFunction<void()> Callback)
+	{
+		auto* Button = Tree.ConstructWidget<UButton>();
+		Button->SetBackgroundColor(FLinearColor(0.15f, 0.16f, 0.10f));
+		Label(Tree, *Button, Value);
+		auto* Handler = NewObject<UFOLDConsoleBinding>(&Tree);
+		Handler->Callback = MoveTemp(Callback);
+		CommandBindings.Add(Handler);
+		Button->OnClicked.AddDynamic(Handler, &UFOLDConsoleBinding::Invoke);
+		Panel.AddChild(Button);
+	}
+
+	void Submit(AFOLDCharacter* Actor, const FFOLDCombatChoice& Choice, AFOLDCharacter* Target = nullptr)
+	{
+		if (!IsValid(Actor)) return;
+		FFOLDActionRequest Request;
+		Request.ActionTag = FOLDTags::Attack;
+		Request.Combat = Choice;
+		if (IsValid(Target)) Request.Hit = FHitResult(Target, nullptr, Target->GetActorLocation(), FVector::UpVector);
+		Actor->Hero->Submit(Request);
+	}
+
+	FString NameOf(const UFOLDItemInstance* Item)
+	{
+		const auto* Type = Item ? Cast<UFOLDItemDefinition>(Item->GetDefinition()) : nullptr;
+		return Type ? Type->DisplayName.ToString() : TEXT("Без оружия");
+	}
+}
+
+void UFOLDCharacterConsole::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	auto* Column = WidgetTree->ConstructWidget<UVerticalBox>();
+	Frame(*WidgetTree)->SetContent(Column);
+	Readout = Label(*WidgetTree, *Column, TEXT(""));
+	auto* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>();
+	Column->AddChild(Tabs);
+	auto Tab = [&](const TCHAR* Caption, EFOLDConsolePage Page)
+	{
+		AddCommand(*WidgetTree, *Tabs, CommandBindings, Caption, [this, Page] { Open(Page); });
+	};
+	Tab(TEXT("Вещи"), EFOLDConsolePage::Inventory);
+	Tab(TEXT("Персонаж"), EFOLDConsolePage::Sheet);
+	Tab(TEXT("Прицел"), EFOLDConsolePage::Targeting);
+	Tab(TEXT("Журнал"), EFOLDConsolePage::Journal);
+	auto* Actions = WidgetTree->ConstructWidget<UHorizontalBox>();
+	Column->AddChild(Actions);
+	auto Action = [&](const TCHAR* Caption, EFOLDCombatAction Kind)
+	{
+		AddCommand(*WidgetTree, *Actions, CommandBindings, Caption, [this, Kind]
+		{
+			FFOLDCombatChoice Choice;
+			Choice.Action = Kind;
+			Submit(Selected(*this), Choice);
+		});
+	};
+	Action(TEXT("Сменить руку"), EFOLDCombatAction::SwitchHand);
+	Action(TEXT("Зарядить"), EFOLDCombatAction::Reload);
+	AddCommand(*WidgetTree, *Actions, CommandBindings, TEXT("Конец хода"), [this]
+	{
+		if (auto* Combat = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>()) Combat->EndTurn(Selected(*this));
+	});
+}
+
+void UFOLDCharacterConsole::NativeConstruct()
+{
+	Super::NativeConstruct();
+	Refresh();
+	GetWorld()->GetTimerManager().SetTimer(RefreshTimer, this, &ThisClass::Refresh, 0.25f, true);
+}
+
+void UFOLDCharacterConsole::NativeDestruct()
+{
+	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(RefreshTimer);
+	Super::NativeDestruct();
+}
+
+void UFOLDCharacterConsole::Refresh()
+{
+	auto* Actor = Selected(*this);
+	const auto* Instance = Actor ? Actor->CharacterExtension->GetCharacterInstance() : nullptr;
+	SetVisibility(Instance ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (!Instance) return;
+	const auto& Gear = Instance->Inventory->Gear();
+	auto* Item = Gear.Weapon();
+	const auto* Weapon = Item ? Item->Fragment<UFOLDWeaponFragment>() : nullptr;
+	const auto* ASC = Actor->GetAbilitySystemComponent();
+	const auto* Fight = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+	FString Line = FString::Printf(TEXT("ОЗ %.0f / %.0f"), ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute()),
+		ASC->GetNumericAttribute(UFOLDHealthSet::GetMaxHealthAttribute()));
+	if (GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat())
+	{
+		if (Fight->HasEncounter()) Line += FString::Printf(TEXT("   РАУНД %d"), Fight->GetRound());
+		Line += Fight->CanAct(Actor) ? FString::Printf(TEXT("   ОД %d"), FFOLDCostPlan::AvailableActionPoints(*ASC))
+			: FString(TEXT("   ОЖИДАНИЕ"));
+	}
+	Line += Gear.ActiveHand() == FOLDTags::MainHand ? TEXT("\nI   ") : TEXT("\nII  ");
+	Line += NameOf(Item);
+	if (Weapon && Weapon->Capacity > 0) Line += FString::Printf(TEXT("   %d/%d"), Item->GetRounds(), Weapon->Capacity);
+	if (Weapon && !Weapon->Modes.IsEmpty()) Line += TEXT("   ") + StaticEnum<EFOLDCombatAction>()->GetDisplayNameTextByValue(
+		int64(Weapon->Modes[0].Action)).ToString();
+	if (Readout->GetText().ToString() != Line) Readout->SetText(FText::FromString(Line));
+}
+
+void UFOLDCharacterConsole::Open(EFOLDConsolePage Page)
+{
+	auto* Root = UPrimaryGameLayout::GetPrimaryGameLayout(GetOwningPlayer());
+	if (!Root || UFOLDPrimaryGameLayout::BlocksGameplay(GetOwningPlayer())) return;
+	auto* Screen = Root->PushWidgetToLayerStack<UFOLDCharacterScreen>(FOLDTags::LayerGameMenu,
+		UFOLDCharacterScreen::StaticClass());
+	if (Screen) Screen->ShowPage(Page);
+}
+
+void UFOLDCharacterScreen::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	auto* Backdrop = Frame(*WidgetTree);
+	Backdrop->SetHorizontalAlignment(HAlign_Center);
+	Backdrop->SetVerticalAlignment(VAlign_Center);
+	auto* Size = WidgetTree->ConstructWidget<USizeBox>();
+	Size->SetWidthOverride(560.f);
+	Size->SetMaxDesiredHeight(480.f);
+	Backdrop->SetContent(Size);
+	auto* Scroll = WidgetTree->ConstructWidget<UScrollBox>();
+	Size->SetContent(Scroll);
+	Rows = WidgetTree->ConstructWidget<UVerticalBox>();
+	Scroll->AddChild(Rows);
+}
+
+void UFOLDCharacterScreen::Button(const FString& Caption, TFunction<void()> Action)
+{
+	AddCommand(*WidgetTree, *Rows, CommandBindings, Caption, MoveTemp(Action));
+}
+
+void UFOLDCharacterScreen::ShowPage(EFOLDConsolePage Page)
+{
+	Rows->ClearChildren();
+	CommandBindings.Reset();
+	Button(TEXT("Вернуться"), [this] { DeactivateWidget(); });
+	auto* Actor = Selected(*this);
+	if (!Actor || !Actor->CharacterExtension->GetCharacterInstance()) return;
+	switch (Page)
+	{
+	case EFOLDConsolePage::Inventory: Inventory(*Actor); break;
+	case EFOLDConsolePage::Sheet: Sheet(*Actor); break;
+	case EFOLDConsolePage::Targeting: Targeting(*Actor); break;
+	case EFOLDConsolePage::Journal: Journal(); break;
+	}
+}
+
+void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
+{
+	const auto& Items = *Actor.CharacterExtension->GetCharacterInstance()->Inventory;
+	const auto* Combat = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+	Label(*WidgetTree, *Rows, TEXT("СНАРЯЖЕНИЕ"));
+	for (const auto& Item : Items.Items())
+	{
+		const auto GearSlot = Items.Gear().SlotOf(Item);
+		FString Description = FString::Printf(TEXT("%s   × %d"), *NameOf(Item), Item->GetQuantity());
+		if (GearSlot.IsValid()) Description += TEXT("   ") + GearSlot.ToString();
+		Label(*WidgetTree, *Rows, Description);
+		auto Option = [&](EFOLDCombatAction Kind, const TCHAR* Caption)
+		{
+			FFOLDCombatChoice Choice;
+			Choice.Action = Kind;
+			Choice.Item = Item;
+			Choice.Slot = GearSlot;
+			const auto View = Combat->Preview(&Actor, nullptr, Choice);
+			if (View.Result != EFOLDActionResult::Success) return;
+			Button(FString::Printf(TEXT("%s   %d ОД"), Caption, View.Cost), [this, Choice]
+			{
+				Submit(Selected(*this), Choice);
+				DeactivateWidget();
+			});
+		};
+		if (GearSlot.IsValid()) Option(EFOLDCombatAction::Unequip, TEXT("Снять"));
+		else
+		{
+			Option(EFOLDCombatAction::Equip, TEXT("Экипировать"));
+			Option(EFOLDCombatAction::Use, TEXT("Использовать"));
+		}
+	}
+}
+
+void UFOLDCharacterScreen::Sheet(AFOLDCharacter& Actor)
+{
+	const auto* Instance = Actor.CharacterExtension->GetCharacterInstance();
+	const auto Stats = Instance->ReadStats();
+	const auto& A = Stats.Attributes;
+	const auto& P = Instance->Progression;
+	Label(*WidgetTree, *Rows, FString::Printf(TEXT("УРОВЕНЬ %d    ОПЫТ %d    ОЧКИ НАВЫКОВ %d\n"
+		"СЛ %d   ВС %d   ВН %d   ХР %d   ИН %d   ЛВ %d   УД %d\nБроня %d     Инициатива %d"),
+		P.Level(), P.Experience, P.SkillPoints, A.Strength, A.Perception, A.Endurance, A.Charisma,
+		A.Intelligence, A.Agility, A.Luck, Stats.ArmorClass, Stats.Sequence));
+	for (const auto& Effect : Instance->Snapshot.Conditions)
+		Label(*WidgetTree, *Rows, StaticEnum<EFOLDConditionType>()->GetDisplayNameTextByValue(int64(Effect.Type)).ToString()
+			+ TEXT("   ") + StaticEnum<EFOLDBodyPart>()->GetDisplayNameTextByValue(int64(Effect.Part)).ToString());
+	for (const auto& Pair : Stats.Skills)
+		Label(*WidgetTree, *Rows, FString::Printf(TEXT("%s   %d%%"), *Pair.Key.ToString(), Pair.Value));
+}
+
+void UFOLDCharacterScreen::Targeting(AFOLDCharacter& Actor)
+{
+	const auto* Fight = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+	const auto* Held = Actor.CharacterExtension->GetCharacterInstance()->Inventory->Gear().Weapon();
+	const auto* Weapon = Held ? Held->Fragment<UFOLDWeaponFragment>() : nullptr;
+	const auto Targets = Fight->EnemiesOf(&Actor);
+	if (Targets.IsEmpty()) Label(*WidgetTree, *Rows, TEXT("Нет противников"));
+	for (auto* Target : Targets)
+	{
+		Label(*WidgetTree, *Rows, GetNameSafe(Target));
+		auto Offer = [&](EFOLDCombatAction Kind, EFOLDBodyPart Part)
+		{
+			FFOLDCombatChoice Choice;
+			Choice.Action = Kind;
+			Choice.Part = Part;
+			const auto View = Fight->Preview(&Actor, Target, Choice);
+			FString Caption = StaticEnum<EFOLDCombatAction>()->GetDisplayNameTextByValue(int64(Kind)).ToString();
+			if (Kind == EFOLDCombatAction::Aimed)
+				Caption += TEXT(" / ") + StaticEnum<EFOLDBodyPart>()->GetDisplayNameTextByValue(int64(Part)).ToString();
+			if (View.Result != EFOLDActionResult::Success)
+			{
+				Label(*WidgetTree, *Rows, Caption + TEXT("   —   ")
+					+ StaticEnum<EFOLDActionResult>()->GetDisplayNameTextByValue(int64(View.Result)).ToString());
+				return;
+			}
+			Caption += FString::Printf(TEXT("   %d ОД    %d%%    ~%d урона"), View.Cost, View.Chance, View.DamageOnHit);
+			Button(Caption, [this, Choice, Weak = TWeakObjectPtr<AFOLDCharacter>(Target)]
+			{
+				if (Weak.IsValid()) Submit(Selected(*this), Choice, Weak.Get());
+				DeactivateWidget();
+			});
+		};
+		Offer(EFOLDCombatAction::Unarmed, EFOLDBodyPart::Torso);
+		if (!Weapon) continue;
+		for (const auto& Mode : Weapon->Modes)
+		{
+			if (Mode.Action == EFOLDCombatAction::Aimed)
+			{
+				for (const auto& Zone : GetDefault<UFOLDCombatRules>()->Zones) Offer(Mode.Action, Zone.Key);
+			}
+			else Offer(Mode.Action, EFOLDBodyPart::Torso);
+		}
+	}
+}
+
+void UFOLDCharacterScreen::Journal()
+{
+	auto* Fight = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+	const auto* Log = Fight->Journal.Get();
+	Label(*WidgetTree, *Rows, TEXT("БОЕВОЙ ЖУРНАЛ"));
+	if (Log)
+	{
+		for (int32 Index = Log->History.Num() - 1; Index >= 0; --Index)
+		{
+			const auto& Entry = Log->History[Index];
+			const auto Kind = StaticEnum<EFOLDCombatEvent>()->GetDisplayNameTextByValue(int64(Entry.Kind));
+			Label(*WidgetTree, *Rows, FString::Printf(TEXT("%02d   %s   %s   %s   %d %s"), Entry.Round,
+				*Entry.Source, *Kind.ToString(), *Entry.Target, Entry.Amount, Entry.bCritical ? TEXT("!") : TEXT("")));
+		}
+	}
+	if (GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) return;
+	auto QuickSlot = [this](bool bSave)
+	{
+		auto* Saves = GetWorld()->GetGameInstance()->GetSubsystem<UPersistentDataSubsystem>();
+		if (!Saves) return;
+		const auto Result = bSave ? Saves->SaveGame(TEXT("Quick")) : Saves->LoadGame(TEXT("Quick"));
+		Label(*WidgetTree, *Rows, StaticEnum<EFOLDSlotResult>()->GetDisplayNameTextByValue(int64(Result)).ToString());
+	};
+	Button(TEXT("Сохранить в Quick"), [QuickSlot] { QuickSlot(true); });
+	Button(TEXT("Загрузить Quick"), [QuickSlot] { QuickSlot(false); });
+}

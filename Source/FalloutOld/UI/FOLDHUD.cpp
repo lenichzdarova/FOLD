@@ -1,4 +1,5 @@
 #include "UI/FOLDHUD.h"
+#include "UI/FOLDCharacterConsole.h"
 
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
@@ -56,6 +57,12 @@ void AFOLDHUD::StartUI(const UFOLDExperienceDefinition& Experience)
 	{
 		UE_LOG(LogFOLDWorld, Error, TEXT("Missing UI.Layer.Game for %s"), *GetNameSafe(LayoutClass));
 		return;
+	}
+	if (Experience.bEnablePlayerControls && Experience.bShowCharacterConsole)
+	{
+		auto Handle = Extensions->RegisterExtensionAsWidgetForContext(FOLDTags::HUDActions,
+			PlayerOwner->GetLocalPlayer(), UFOLDCharacterConsole::StaticClass(), -1);
+		if (Handle.IsValid()) WidgetHandles.Add(INDEX_NONE, Handle);
 	}
 	Modes->OnModeChanged.AddUniqueDynamic(this, &ThisClass::OnModeChanged);
 	RefreshWidgets(Modes->GetMode());

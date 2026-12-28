@@ -76,6 +76,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="Characters")
 	bool bEnableCombatCommands = true;
 
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	bool bShowCharacterConsole = true;
+
 	// Empty selects the built-in point-and-click layout.
 	UPROPERTY(EditDefaultsOnly, Category="UI")
 	TSubclassOf<UFOLDHUDLayout> HUDLayout;

@@ -135,6 +135,18 @@ bool UFOLDCombatSubsystem::IsHostile(const AActor* First, const AActor* Second) 
 	return A && B && A->bNPC != B->bNPC;
 }
 
+TArray<AFOLDCharacter*> UFOLDCombatSubsystem::EnemiesOf(const AFOLDCharacter* Source) const
+{
+	TArray<AFOLDCharacter*> Result;
+	if (!Encounter) return Result;
+	for (const auto& Entry : Encounter->Order)
+	{
+		auto* Member = Entry.Character.Get();
+		if (IsCombatant(Member) && IsHostile(Source, Member)) Result.Add(Member);
+	}
+	return Result;
+}
+
 bool UFOLDCombatSubsystem::BothSidesAlive() const
 {
 	bool bAlly = false;
@@ -169,7 +181,8 @@ void UFOLDCombatSubsystem::NextTurn()
 		return;
 	}
 	do { Encounter->Advance(); } while (!IsCombatant(GetActive()));
-	bNPCActed = false;
+	Decisions = 0;
+	LastBudget = INDEX_NONE;
 	TurnStarted = GetWorld()->GetTimeSeconds();
 	auto* Active = GetActive();
 	if (!Active->Combat->BeginTurn() || GetActive() != Active || !IsCombatant(Active))
@@ -200,20 +213,28 @@ void UFOLDCombatSubsystem::UpdateTurn()
 		return;
 	}
 	if (!Find(Active)->bNPC) return;
-	// Never let an interrupted path task hold the encounter indefinitely.
-	if (Active->Actions->GetActiveID().IsValid() && GetWorld()->GetTimeSeconds() - TurnStarted < GetDefault<UFOLDCombatRules>()->ActionTimeout) return;
-	if (bNPCActed)
+	const auto* Rules = GetDefault<UFOLDCombatRules>();
+	if (Active->Actions->GetActiveID().IsValid())
+	{
+		if (GetWorld()->GetTimeSeconds() - TurnStarted >= Rules->ActionTimeout) NextTurn();
+		return;
+	}
+	const int32 Budget = FFOLDCostPlan::AvailableActionPoints(*Active->GetAbilitySystemComponent());
+	if (Budget <= 0 || Budget == LastBudget || Decisions >= Rules->MaxDecisions)
 	{
 		NextTurn();
 		return;
 	}
-	TArray<AFOLDCharacter*> Candidates;
+	TArray<AFOLDCharacter*> Allies;
+	TArray<AFOLDCharacter*> Enemies;
 	for (const auto& Entry : Encounter->Order)
 	{
-		if (!Entry.bNPC && IsCombatant(Entry.Character.Get())) Candidates.Add(Entry.Character.Get());
+		if (IsCombatant(Entry.Character.Get())) (Entry.bNPC ? Allies : Enemies).Add(Entry.Character.Get());
 	}
-	bNPCActed = true;
-	Tactics->Act(*Active, Candidates);
+	LastBudget = Budget;
+	++Decisions;
+	TurnStarted = GetWorld()->GetTimeSeconds();
+	if (!Tactics->Act(*Active, Enemies, Allies) && Active == GetActive()) NextTurn();
 }
 
 FFOLDCombatPreview UFOLDCombatSubsystem::Preview(AFOLDCharacter* Source, AFOLDCharacter* Target,

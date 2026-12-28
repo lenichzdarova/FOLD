@@ -74,6 +74,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category="Combat")
 	FFOLDTurnChanged OnTurnChanged;
 
+	TArray<AFOLDCharacter*> EnemiesOf(const AFOLDCharacter* Source) const;
 	bool CanAct(const AActor* Actor) const;
 	UFUNCTION(BlueprintPure, Category="Combat")
 	FFOLDCombatPreview Preview(AFOLDCharacter* Source, AFOLDCharacter* Target, const FFOLDCombatChoice& Choice) const;
@@ -103,6 +104,7 @@ private:
 	FTimerHandle Timer;
 	bool bChanging = false;
 	bool bAttacking = false;
-	bool bNPCActed = false;
+	int32 Decisions = 0;
+	int32 LastBudget = INDEX_NONE;
 	double TurnStarted = 0.;
 };
