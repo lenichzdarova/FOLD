@@ -13,7 +13,7 @@ public:
 	explicit AFOLDHumanoid(const FObjectInitializer& Initializer);
 
 #if WITH_EDITOR
-	void ConfigurePlacement(UFOLDCharacterDefinition& Definition, FGameplayTag Role);
+	void ConfigurePlacement(UFOLDCharacterDefinition& Definition, FGameplayTag InRoleTag);
 #endif
 
 protected:

@@ -25,10 +25,10 @@ AFOLDPartyArrival::AFOLDPartyArrival()
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Entrance")));
 }
 
-void AFOLDPartyArrival::ConfigureEntrance(FGameplayTag Role)
+void AFOLDPartyArrival::ConfigureEntrance(FGameplayTag InRoleTag)
 {
 	check(!HasActorBegunPlay());
-	IDComponent->Tag = Role;
+	IDComponent->Tag = InRoleTag;
 }
 
 void AFOLDPartyArrival::MovePlayerActorsToSpawnZone()

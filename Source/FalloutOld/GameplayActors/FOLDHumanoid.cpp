@@ -22,10 +22,10 @@ void AFOLDHumanoid::ApplyAppearance(const UFOLDCharacterDefinition& Definition)
 }
 
 #if WITH_EDITOR
-void AFOLDHumanoid::ConfigurePlacement(UFOLDCharacterDefinition& Definition, FGameplayTag Role)
+void AFOLDHumanoid::ConfigurePlacement(UFOLDCharacterDefinition& Definition, FGameplayTag InRoleTag)
 {
 	Template = &Definition;
-	IDComponent->Tag = Role;
+	IDComponent->Tag = InRoleTag;
 	ApplyAppearance(Definition);
 }
 #endif

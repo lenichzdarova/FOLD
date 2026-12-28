@@ -28,7 +28,7 @@ class FALLOUTOLD_API AFOLDPartyArrival : public APlayerSpawnZone
 
 public:
 	AFOLDPartyArrival();
-	void ConfigureEntrance(FGameplayTag Role);
+	void ConfigureEntrance(FGameplayTag InRoleTag);
 	virtual void MovePlayerActorsToSpawnZone() override;
 
 	UPROPERTY(EditAnywhere, Category="Arrival")
