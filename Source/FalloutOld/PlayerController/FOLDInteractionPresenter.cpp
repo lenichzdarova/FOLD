@@ -93,10 +93,8 @@ void UFOLDInteractionPresenter::SendCommand(const FFOLDInteractionOption* Choice
 		Request.ActionTag = FOLDTags::Attack;
 	if (Choice) Request.Choice = *Choice;
 	const auto* PC = Cast<APlayerController>(GetOwner());
-	auto* Actions = Hero->GetOwner()->FindComponentByClass<UFOLDActionComponent>();
-	if (PC && Actions && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift)))
-		Actions->Enqueue(Request);
-	else Hero->Submit(Request);
+	const bool bQueue = PC && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
+	Hero->Submit(Request, bQueue);
 }
 
 void UFOLDInteractionPresenter::ShowNotice(const FText& Message)

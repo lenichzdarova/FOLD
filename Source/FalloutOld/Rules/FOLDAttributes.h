@@ -29,5 +29,10 @@ struct FALLOUTOLD_API FFOLDAttributes
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attributes", meta=(ClampMin="1", ClampMax="10"))
 	int32 Luck = 5;
 
+	int32 Total() const
+	{
+		return Strength + Perception + Endurance + Charisma + Intelligence + Agility + Luck;
+	}
+
 	bool IsValid() const;
 };

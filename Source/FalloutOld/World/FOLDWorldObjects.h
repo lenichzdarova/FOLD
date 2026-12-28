@@ -2,10 +2,9 @@
 
 #include "GameplayActors/Doors/DoorBase.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbility.h"
-#include "World/FOLDCommunity.h"
 #include "FOLDWorldObjects.generated.h"
 
-class UFOLDStoryDefinition;
+class AFOLDCharacter;
 class UFOLDItemDefinition;
 class UStaticMeshComponent;
 
@@ -69,6 +68,9 @@ public:
 
 	UPROPERTY(EditAnywhere, Category="Travel")
 	TSoftObjectPtr<UWorld> Destination;
+
+	UPROPERTY(EditAnywhere, Category="Travel")
+	FGameplayTag Arrival;
 
 	UPROPERTY(EditAnywhere, Category="Travel")
 	int32 Minutes = 0;

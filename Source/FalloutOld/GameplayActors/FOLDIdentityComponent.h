@@ -28,6 +28,7 @@ private:
 	friend class UFOLDEntitySpawnSubsystem;
 	friend class AFOLDItemActor;
 	friend class AFOLDHumanoid;
+	friend class AFOLDPartyArrival;
 	void SetID(const FGuid& NewID) { Guid = NewID; }
 
 	// The GUID is the key of the world snapshot. Component bytes must never overwrite it.

@@ -25,6 +25,7 @@
 #include "TimerManager.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "UI/FOLDInventoryTile.h"
+#include "World/FOLDCommunity.h"
 #include "World/FOLDWorldObjects.h"
 #include "World/FOLDWorldState.h"
 #include "Story/FOLDJournal.h"
@@ -517,8 +518,7 @@ void UFOLDCharacterScreen::Creation()
 		return DeactivateWidget();
 	Rows->ClearChildren();
 	CommandBindings.Reset();
-	const int32 Remaining = Instance->CreationBudget() - Draft.Strength - Draft.Perception - Draft.Endurance
-		- Draft.Charisma - Draft.Intelligence - Draft.Agility - Draft.Luck;
+	const int32 Remaining = Instance->CreationBudget() - Draft.Total();
 	Button(TEXT("Отмена"), [this] { DeactivateWidget(); });
 	Label(*WidgetTree, *Rows, FString::Printf(TEXT("SPECIAL   Свободно очков %d"), Remaining));
 	auto Attribute = [this, Remaining](const TCHAR* Caption, int32 FFOLDAttributes::* Field)

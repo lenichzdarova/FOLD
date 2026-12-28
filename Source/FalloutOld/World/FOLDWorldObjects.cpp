@@ -11,6 +11,7 @@
 #include "Items/FOLDItem.h"
 #include "Travel/LevelTransitionSubsystem.h"
 #include "UI/FOLDCharacterConsole.h"
+#include "World/FOLDCommunity.h"
 #include "World/FOLDWorldState.h"
 
 #define LOCTEXT_NAMESPACE "FOLDWorldObjects"
@@ -59,7 +60,8 @@ AFOLDStation::AFOLDStation()
 TArray<FFOLDInteractionOption> AFOLDStation::GatherInteractionOptions_Implementation(const FFOLDInteractionQuery& Query) const
 {
 	TArray<FFOLDInteractionOption> Options;
-	if (!GetWorld() || GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) return Options;
+	const auto* Modes = GetWorld() ? GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr;
+	if (!Modes || Modes->IsInCombat()) return Options;
 	if (!Goods.IsEmpty()) UFOLDWorldInteraction::Offer(Options, FOLDTags::Loot,
 		OwnerFaction.IsValid() ? LOCTEXT("Steal", "Чужой ящик — обыскать") : LOCTEXT("Open", "Обыскать ящик"));
 	if (!Destination.IsNull()) UFOLDWorldInteraction::Offer(Options, FOLDTags::Travel, LOCTEXT("Travel", "Перейти в другую локацию"));
@@ -100,10 +102,12 @@ void UFOLDWorldInteraction::Gather(const FFOLDInteractionQuery& Query, TArray<FF
 {
 	auto* Source = Cast<AFOLDCharacter>(Query.Interactor.Get());
 	auto* World = Source ? Source->GetWorld() : nullptr;
-	if (!World || World->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) return;
+	const auto* Modes = World ? World->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr;
+	if (!Modes || Modes->IsInCombat()) return;
 	if (auto* Pickup = Cast<AFOLDItemActor>(Query.Hit.GetActor()))
 	{
-		if (World->GetSubsystem<UFOLDEntitySpawnSubsystem>()->CanPickUpItem(Pickup, Source->CharacterExtension->GetCharacterInstance()))
+		auto* Spawns = World->GetSubsystem<UFOLDEntitySpawnSubsystem>();
+		if (Spawns && Spawns->CanPickUpItem(Pickup, Source->CharacterExtension->GetCharacterInstance()))
 			Offer(Options, FOLDTags::PickUp, LOCTEXT("PickUp", "Подобрать"));
 		return;
 	}
@@ -115,6 +119,7 @@ void UFOLDWorldInteraction::Gather(const FFOLDInteractionQuery& Query, TArray<FF
 		return;
 	}
 	const auto* Society = World->GetSubsystem<UFOLDCommunity>();
+	if (!Society) return;
 	if (Society->CanTrade(*Other)) Offer(Options, FOLDTags::Trade, LOCTEXT("Trade", "Торговать"));
 	const auto* Profile = UFOLDCommunityFragment::Find(*Other);
 	if (Profile && Profile->bRecruitable)
@@ -156,7 +161,7 @@ bool UFOLDWorldInteraction::Execute(AFOLDCharacter& Actor, AActor& Target)
 	{
 		if (Operation == FOLDTags::Travel)
 			return GI->GetSubsystem<ULevelTransitionSubsystem>()->RequestTransitionToGameLevel(
-				Station->Destination, {}, true, FString(), Station->Minutes);
+				Station->Destination, Station->Arrival, true, FString(), Station->Minutes);
 		if (Operation == FOLDTags::Wait) return GI->GetSubsystem<UFOLDWorldStateSubsystem>()->Advance(Station->Minutes);
 	}
 	auto* Other = Cast<AFOLDCharacter>(&Target);

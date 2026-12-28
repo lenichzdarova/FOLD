@@ -13,6 +13,9 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameplayActors/FOLDHumanoid.h"
+#include "World/FOLDWorldObjects.h"
+#include "Travel/PlayerSpawnZone.h"
+#include "Items/FOLDItem.h"
 #include "NavigationSystem.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 
@@ -23,6 +26,12 @@ namespace
 		if (!World || !World->PersistentLevel) return false;
 		const auto* Settings = Cast<AFOLDWorldSettings>(World->GetWorldSettings());
 		if (!Settings || Settings->DefaultExperience.ToSoftObjectPath() != FSoftObjectPath(&Experience)) return false;
+		bool bExit = Characters.Exit.IsEmpty();
+		bool bEntrance = bExit;
+		bool bTrader = !Characters.Trader;
+		bool bCache = !Characters.Medicine;
+		bool bGate = !Characters.Key;
+		bool bKey = !Characters.Key;
 		bool bHero = false;
 		bool bGuard = false;
 		bool bMedic = false;
@@ -30,6 +39,19 @@ namespace
 		for (const auto& Entry : World->PersistentLevel->Actors)
 		{
 			if (Cast<ANavMeshBoundsVolume>(Entry)) bBounds = true;
+			if (const auto* Zone = Cast<AFOLDPartyArrival>(Entry))
+				bEntrance |= Zone->IDComponent->GetTag() == FOLDTags::Arrival && !Zone->CompanionOffsets.IsEmpty();
+			if (const auto* Station = Cast<AFOLDStation>(Entry))
+			{
+				bExit |= !Characters.Exit.IsEmpty() && Station->Arrival == FOLDTags::Arrival
+					&& Station->Destination.ToSoftObjectPath().GetLongPackageName() == Characters.Exit;
+				bCache |= Station->Goods.ContainsByPredicate([&Characters](const FFOLDStoredGoods& Goods)
+				{
+					return Goods.Item == Characters.Medicine && Goods.Amount > 0;
+				});
+			}
+			if (const auto* Pickup = Cast<AFOLDItemActor>(Entry)) bKey |= Pickup->ItemDefinition == Characters.Key;
+			if (const auto* Gate = Cast<AFOLDGate>(Entry)) bGate |= Gate->Key == Characters.Key;
 			const auto* Pawn = Cast<AFOLDHumanoid>(Entry);
 			if (!Pawn) continue;
 			const auto* Identity = Pawn->FindComponentByClass<UFOLDIdentityComponent>();
@@ -38,8 +60,56 @@ namespace
 			bHero |= Path == FSoftObjectPath(Characters.Hero) && Identity->GetTag() == FOLDTags::Player;
 			bGuard |= Path == FSoftObjectPath(Characters.Guard);
 			bMedic |= Path == FSoftObjectPath(Characters.Medic);
+			if (Characters.Trader) bTrader |= Path == FSoftObjectPath(Characters.Trader);
 		}
-		return bHero && bGuard && bMedic && bBounds;
+		return bExit && bEntrance && bTrader && bCache && bGate && bKey && bBounds
+			&& (!Characters.Hero || (bHero && bGuard && bMedic));
+	}
+
+	bool AddProps(UWorld& World, UStaticMesh* Cube, const FOLDFoundation::FRangeCast& Spec)
+	{
+		auto Station = [&](const FVector& Position, const FVector& Scale, const TCHAR* Label)
+		{
+			auto* Object = World.SpawnActor<AFOLDStation>(Position, FRotator::ZeroRotator);
+			if (!Object) return Object;
+			Object->SetActorLabel(Label);
+			Object->Model->SetStaticMesh(Cube);
+			Object->Model->SetWorldScale3D(Scale);
+			return Object;
+		};
+		auto* Exit = Station(Spec.Hero ? FVector(850, 0, 60) : FVector(-800, 0, 60), {0.6, 1.8, 1.2}, TEXT("Переход"));
+		if (!Exit) return false;
+		Exit->Destination = TSoftObjectPtr<UWorld>(FSoftObjectPath(Spec.Exit + TEXT(".") + FPackageName::GetLongPackageAssetName(Spec.Exit)));
+		Exit->Arrival = FOLDTags::Arrival;
+		Exit->Minutes = 30;
+		auto* Entrance = World.SpawnActor<AFOLDPartyArrival>(FVector(Spec.Hero ? 650 : -600, 0, 98),
+			FRotator(0, Spec.Hero ? 180 : 0, 0));
+		if (!Entrance) return false;
+		Entrance->ConfigureEntrance(Exit->Arrival);
+		Entrance->CompanionOffsets = {{0, 120, 0}, {0, -120, 0}, {0, 240, 0}, {0, -240, 0}, {120, 0, 0}};
+		auto* Crate = Station(Spec.Hero ? FVector(0, -250, 40) : FVector(0, 300, 40), {1, 1, 0.8}, TEXT("Ящик с лекарствами"));
+		if (!Crate) return false;
+		Crate->Goods.Add({Spec.Medicine, 1});
+		if (!Spec.Hero) return true;
+		Crate->OwnerFaction = FOLDTags::Settlers;
+		auto* Rest = Station({-450, 200, 25}, {1.6, 0.5, 0.5}, TEXT("Скамья"));
+		if (!Rest) return false;
+		Rest->Minutes = 360;
+		auto* Gate = World.SpawnActor<AFOLDGate>(FVector(350, 0, 95), FRotator::ZeroRotator);
+		if (!Gate) return false;
+		Gate->Panel->SetStaticMesh(Cube);
+		Gate->Panel->SetRelativeScale3D(FVector(0.25, 3, 1.9));
+		Gate->OpenOffset = FVector(150, 150, 0);
+		Gate->Key = Spec.Key;
+		Gate->BypassSkill = FGameplayTag::RequestGameplayTag(TEXT("Character.Skills.Miscellaneous.Lockpick"));
+		Gate->Difficulty = 35;
+		auto* Pickup = World.SpawnActor<AFOLDItemActor>(FVector(-350, -150, 15), FRotator::ZeroRotator);
+		if (!Pickup) return false;
+		Pickup->SetActorLabel(TEXT("Ключ от ворот"));
+		Pickup->ItemDefinition = Spec.Key;
+		Pickup->DisplayMesh->SetStaticMesh(Cube);
+		Pickup->DisplayMesh->SetRelativeScale3D(FVector(0.45, 0.25, 0.3));
+		return true;
 	}
 
 	bool BuildRange(UWorld& World, const FOLDFoundation::FRangeCast& Characters, UFOLDExperienceDefinition& Experience)
@@ -63,6 +133,9 @@ namespace
 		};
 		if (!Block({0, 0, -50}, {24, 24, 1}) || !Block({350, -300, 75}, {1, 3, 1.5})
 			|| !Block({350, 300, 75}, {1, 3, 1.5})) return false;
+		if (!Characters.Exit.IsEmpty() && !AddProps(World, Cube, Characters)) return false;
+		if (Characters.Trader && (!Block({350, -825, 75}, {1, 7.5, 1.5})
+			|| !Block({350, 825, 75}, {1, 7.5, 1.5}))) return false;
 		auto* Sun = World.SpawnActor<ADirectionalLight>(FVector(0, 0, 800), FRotator(-50, 30, 0));
 		if (!Sun) return false;
 		Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
@@ -93,6 +166,8 @@ namespace
 			Pawn->SetActorLabel(Type->Name.ToString());
 			return true;
 		};
+		if (!Characters.Hero) return true;
+		if (Characters.Trader && !Place(Characters.Trader, {-350, -400, 98}, 60, {})) return false;
 		return Place(Characters.Hero, {-200, 0, 98}, 0, FOLDTags::Player)
 			&& Place(Characters.Guard, {200, 0, 98}, 180, {})
 			&& Place(Characters.Medic, {-200, 300, 98}, -90, {});
@@ -102,19 +177,19 @@ namespace
 bool FOLDFoundation::PrepareRangeMap(EMode Mode, const FRangeCast& Characters, UFOLDExperienceDefinition& Experience,
 	FString& Error)
 {
-	const FString PackageName(SandboxMap);
+	const FString PackageName = Characters.Map;
 	const FString Name = FPackageName::GetLongPackageAssetName(PackageName);
 	if (FPackageName::DoesPackageExist(PackageName))
 	{
 		auto* Existing = LoadObject<UWorld>(nullptr, *(PackageName + TEXT(".") + Name));
 		if (CheckRange(Existing, Characters, Experience)) return true;
-		Error = TEXT("L_FOLDRange needs its experience, navigation bounds and three character templates");
+		Error = FString::Printf(TEXT("Check the experience, navigation bounds and placed objects on %s"), *PackageName);
 		return false;
 	}
 	const FString Filename = FPackageName::LongPackageNameToFilename(PackageName, FPackageName::GetMapPackageExtension());
 	if (Mode == EMode::ValidateOnly || FindPackage(nullptr, *PackageName) || IFileManager::Get().FileExists(*Filename))
 	{
-		Error = TEXT("Missing or unsaved L_FOLDRange");
+		Error = FString::Printf(TEXT("Missing or unsaved map %s"), *PackageName);
 		return false;
 	}
 	auto* Package = CreatePackage(*PackageName);
@@ -123,14 +198,14 @@ bool FOLDFoundation::PrepareRangeMap(EMode Mode, const FRangeCast& Characters, U
 	TStrongObjectPtr<UWorld> World(UWorld::CreateWorld(EWorldType::Editor, false, FName(*Name), Package, false));
 	if (!World.IsValid() || !BuildRange(*World.Get(), Characters, Experience) || !CheckRange(World.Get(), Characters, Experience))
 	{
-		Error = TEXT("Failed to prepare L_FOLDRange. Check FOLDWorldSettings, mannequin placements and navigation");
+		Error = FString::Printf(TEXT("Failed to prepare %s. Check FOLDWorldSettings, mannequin placements and navigation"), *PackageName);
 		return false;
 	}
 	FSavePackageArgs Args;
 	Args.TopLevelFlags = RF_Public | RF_Standalone;
 	if (!UPackage::SavePackage(Package, World.Get(), *Filename, Args))
 	{
-		Error = TEXT("Cannot save L_FOLDRange");
+		Error = FString::Printf(TEXT("Cannot save %s"), *PackageName);
 		return false;
 	}
 	FAssetRegistryModule::AssetCreated(World.Get());

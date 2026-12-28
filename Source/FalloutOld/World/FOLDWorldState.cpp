@@ -54,6 +54,12 @@ bool UFOLDWorldStateSubsystem::SetCompanion(UFOLDCharacterInstance* Character, b
 		|| Character->GetRepresentation()->GetWorld() != GetWorld()) return false;
 	const FGuid ID = Character->GetInstanceID();
 	if (Party->ContainsMember(ID) == bRecruit) return false;
+	if (bRecruit)
+	{
+		const auto Members = Party->GetMembers();
+		const auto* Leader = Members.IsEmpty() ? nullptr : Registry->FindCharacter(Members[0]);
+		if (!Leader || Members.Num() - 1 >= Leader->ReadStats().CompanionLimit) return false;
+	}
 	if (bRecruit) Party->AddMember(ID);
 	else Party->RemoveMember(ID);
 	return Party->ContainsMember(ID) == bRecruit;

@@ -3,9 +3,11 @@
 #include "AIController.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Combat/FOLDCombatSubsystem.h"
+#include "Combat/FOLDEncounterRoster.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/FOLDGameplayTags.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 #include "Core/Misc/FOLDParty.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Dialogue/FOLDDialogueSubsystem.h"
@@ -59,6 +61,7 @@ void UFOLDCommunity::Register(AFOLDCharacter& Actor)
 	if (UFOLDCommunityFragment::Find(Actor))
 	{
 		auto* Instance = Actor.CharacterExtension->GetCharacterInstance();
+		if (!Instance) return;
 		auto& Snapshot = Instance->Snapshot;
 		if (!Snapshot.bHasHome)
 		{
@@ -86,7 +89,7 @@ bool UFOLDCommunity::IsCompanion(const AFOLDCharacter& Actor) const
 bool UFOLDCommunity::CanTrade(const AFOLDCharacter& Merchant) const
 {
 	const auto* Profile = UFOLDCommunityFragment::Find(Merchant);
-	const auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+	const auto* State = UGameInstance::GetSubsystem<UFOLDWorldStateSubsystem>(GetWorld()->GetGameInstance());
 	if (!Profile || !State || !Profile->bMerchant || Merchant.Health->bDead) return false;
 	const auto* Current = Profile->Shift(State->GetMinutes());
 	return State->Reputation(FactionOf(Merchant)) > Profile->HostileBelow
@@ -96,7 +99,8 @@ bool UFOLDCommunity::CanTrade(const AFOLDCharacter& Merchant) const
 void UFOLDCommunity::ReportTheft(AFOLDCharacter& Offender, FGameplayTag OwnerFaction)
 {
 	if (!OwnerFaction.IsValid()) return;
-	auto* State = GetWorld()->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+	auto* State = UGameInstance::GetSubsystem<UFOLDWorldStateSubsystem>(GetWorld()->GetGameInstance());
+	if (!State) return;
 	FFOLDConsequence Crime;
 	Crime.KarmaDelta = -FMath::Clamp(TheftPenalty, 0, 100);
 	for (const auto& Pair : Homes)
@@ -147,7 +151,9 @@ void UFOLDCommunity::Pulse()
 		if (!bFollower && Profile->bGuard && Attitude <= Profile->HostileBelow
 			&& CanSee(*Actor, *Player, Profile->SightRadius))
 		{
-			World->GetSubsystem<UFOLDCombatSubsystem>()->TryStart({Player}, {Actor}, [] { return true; }, Actor);
+			TArray<AFOLDCharacter*> Allies, Opponents;
+			if (GetDefault<UFOLDEncounterRoster>()->ResolveTeams(Player, Actor, Allies, Opponents))
+				World->GetSubsystem<UFOLDCombatSubsystem>()->TryStart(Allies, Opponents, [] { return true; }, Actor);
 			return;
 		}
 		if (Actor->Actions->GetActiveID().IsValid()) continue;

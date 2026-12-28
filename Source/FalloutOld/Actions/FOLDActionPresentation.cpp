@@ -1,5 +1,6 @@
 #include "Actions/FOLDActionPresentation.h"
 
+#include "AbilitySystemComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -17,6 +18,11 @@ namespace
 		const auto* Type = Instance ? Instance->GetDefinition() : nullptr;
 		return Type ? Cast<UFOLDActionVisuals>(Type->FindFragment(UFOLDActionVisuals::StaticClass())) : nullptr;
 	}
+}
+
+bool UFOLDActionPresentation::OwnsVisual(const UActorComponent* Component) const
+{
+	return Attachment && Attachment.Get() == Component;
 }
 
 void UFOLDActionPresentation::ClearEquipment()
@@ -43,7 +49,7 @@ void UFOLDActionPresentation::Refresh()
 	auto* Body = Actor->GetMesh();
 	if (Visuals->Mesh)
 	{
-		Attachment = NewObject<UStaticMeshComponent>(Actor);
+		Attachment = NewObject<UStaticMeshComponent>(Actor, NAME_None, RF_Transient);
 		Attachment->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Attachment->SetCanEverAffectNavigation(false);
 		Attachment->SetStaticMesh(Visuals->Mesh);

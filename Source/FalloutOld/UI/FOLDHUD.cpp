@@ -26,7 +26,7 @@ void AFOLDHUD::DrawHUD()
 		{
 			float W = 0.f;
 			float H = 0.f;
-			GetTextSize(Cursor->GetHint(), W, H);
+			GetTextSize(Cursor->GetHint(), W, H, nullptr, 1.f);
 			DrawRect(FLinearColor(0.02f, 0.03f, 0.02f, 0.92f), MouseX + 14, MouseY + 18, W + 16, H + 10);
 			DrawText(Cursor->GetHint(), FLinearColor(0.72f, 0.95f, 0.47f), MouseX + 22, MouseY + 23);
 		}

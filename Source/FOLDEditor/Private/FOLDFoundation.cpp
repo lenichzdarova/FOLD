@@ -1,5 +1,5 @@
 #include "FOLDFoundation.h"
-#include "FOLDAssetSetup.h"
+#include "FOLDRangeAssets.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
@@ -108,7 +108,8 @@ bool FOLDFoundation::NeedsSetup()
 {
 	const auto* Manager = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());
 	return Manager && Manager->GetGameDataAsset().ToSoftObjectPath().GetLongPackageName() == ProjectPackage
-		&& (!FPackageName::DoesPackageExist(ProjectPackage) || !FPackageName::DoesPackageExist(SandboxMap));
+		&& (!FPackageName::DoesPackageExist(ProjectPackage) || !FPackageName::DoesPackageExist(SandboxMap)
+			|| !FPackageName::DoesPackageExist(Settlement) || !FPackageName::DoesPackageExist(Depot));
 }
 
 bool FOLDFoundation::Run(EMode Mode, FString& Error)

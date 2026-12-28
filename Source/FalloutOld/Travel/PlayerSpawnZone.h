@@ -17,5 +17,20 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "ID", meta=(AllowPrivateAccess = "true"))
 	TObjectPtr<UFOLDIdentityComponent> IDComponent;
 
-	void MovePlayerActorsToSpawnZone();
+	virtual void MovePlayerActorsToSpawnZone();
+};
+
+// Placement is authored per entrance. Members are assigned slots in party order.
+UCLASS()
+class FALLOUTOLD_API AFOLDPartyArrival : public APlayerSpawnZone
+{
+	GENERATED_BODY()
+
+public:
+	AFOLDPartyArrival();
+	void ConfigureEntrance(FGameplayTag Role);
+	virtual void MovePlayerActorsToSpawnZone() override;
+
+	UPROPERTY(EditAnywhere, Category="Arrival")
+	TArray<FVector> CompanionOffsets;
 };

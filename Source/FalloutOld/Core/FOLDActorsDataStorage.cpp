@@ -28,10 +28,12 @@ bool UFOLDActorsDataStorage::StoreActors(const TMap<FGuid, TWeakObjectPtr<AActor
 		Data.ActorSubtype = Actor->GetClass();
 		if (!Serializer::SerializeObject(Actor, Data.SerializedData) || !IsValid(Actor)) return false;
 		// Component serialization can remove other components.
+		const auto* Visuals = Actor->FindComponentByClass<UFOLDActionPresentation>();
 		TInlineComponentArray<UActorComponent*> Components(Actor);
 		for (UActorComponent* Component : Components)
 		{
 			if (!IsValid(Component)) return false;
+			if (Visuals && Visuals->OwnsVisual(Component)) continue;
 			auto& Record = Data.Components.AddDefaulted_GetRef();
 			Record.ComponentSubtype = Component->GetClass();
 			Record.ComponentName = Component->GetFName();

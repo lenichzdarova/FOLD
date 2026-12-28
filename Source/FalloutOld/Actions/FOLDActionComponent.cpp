@@ -157,7 +157,7 @@ void UFOLDActionComponent::CommitCombat()
 		return Notify(ID, Result == EFOLDActionResult::Success ? EFOLDActionResult::Cancelled : Result);
 	}
 	auto* Executor = AbilitySystem.Get();
-	const auto* Spec = Executor->FindAbilitySpecFromClass(UFOLDGameplayAbilityCombat::StaticClass());
+	const auto* Spec = Executor ? Executor->FindAbilitySpecFromClass(UFOLDGameplayAbilityCombat::StaticClass()) : nullptr;
 	if (!Spec)
 	{
 		Actor->Presentation->Interrupt();
@@ -257,7 +257,9 @@ FGuid UFOLDActionComponent::Dispatch(FFOLDActionRequest Request)
 	if (Request.ActionTag == FOLDTags::Attack.GetTag())
 	{
 		auto* Actor = CastChecked<AFOLDCharacter>(GetOwner());
-		const auto* Item = Actor->CharacterExtension->GetCharacterInstance()->Inventory->Gear().Weapon();
+		const auto* Character = Actor->CharacterExtension->GetCharacterInstance();
+		if (!Character) return Finish(EFOLDActionResult::NotReady);
+		const auto* Item = Character->Inventory->Gear().Weapon();
 		PreparedWeapon = Item ? Item->GetInstanceID() : FGuid();
 		Request.RequestID = ID;
 		Active = Request;

@@ -7,6 +7,7 @@
 
 class UAnimMontage;
 class UAnimInstance;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 USTRUCT()
@@ -59,6 +60,7 @@ class FALLOUTOLD_API UFOLDActionPresentation : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	bool OwnsVisual(const UActorComponent* Component) const;
 	void Refresh();
 	float Prepare(const FFOLDCombatChoice& Choice, AActor* Target);
 	void Impact(AActor* Target);

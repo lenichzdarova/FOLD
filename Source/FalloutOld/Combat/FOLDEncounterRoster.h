@@ -14,6 +14,9 @@ class FALLOUTOLD_API UFOLDEncounterRoster : public UDataAsset
 	GENERATED_BODY()
 
 public:
+	UPROPERTY(EditDefaultsOnly, Category="Combat")
+	bool bIncludeCompanions = true;
+
 	UFUNCTION(BlueprintNativeEvent, BlueprintPure, Category="Combat")
 	bool ResolveTeams(AFOLDCharacter* Instigator, AFOLDCharacter* Opponent,
 		TArray<AFOLDCharacter*>& Allies, TArray<AFOLDCharacter*>& Opponents) const;

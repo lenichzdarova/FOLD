@@ -285,5 +285,6 @@ bool FOLDFoundation::PrepareSandbox(EMode Mode, FString& Error)
 		Error = TEXT("EXP_TestGameplay must enable combat commands");
 		return false;
 	}
-	return PrepareRangeMap(Mode, Characters, *Experience, Error);
+	return PrepareRangeMap(Mode, Characters, *Experience, Error)
+		&& PrepareSettlement(Mode, Setup, *Experience, Error);
 }

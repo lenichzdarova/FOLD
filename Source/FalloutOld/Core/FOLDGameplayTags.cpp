@@ -2,6 +2,7 @@
 
 namespace FOLDTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Arrival, "Actors.Spawn.Entrance");
 	UE_DEFINE_GAMEPLAY_TAG(Cleared, "Quest.Supplies.Clearance");
 	UE_DEFINE_GAMEPLAY_TAG(SupplyDelivery, "Quest.Supplies.Delivered");
 	UE_DEFINE_GAMEPLAY_TAG(Travellers, "Faction.Travellers");

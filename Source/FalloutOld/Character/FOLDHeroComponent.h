@@ -15,7 +15,7 @@ class FALLOUTOLD_API UFOLDHeroComponent : public UActorComponent
 
 public:
 	void Assign(APlayerController* Player);
-	void Submit(const FFOLDActionRequest& Request);
+	void Submit(const FFOLDActionRequest& Request, bool bQueue = false);
 	void Cancel();
 	DECLARE_MULTICAST_DELEGATE_OneParam(FNotice, const FText&);
 	FNotice OnNotice;

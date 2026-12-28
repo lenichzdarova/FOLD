@@ -79,8 +79,13 @@ public:
 	FGameplayTagContainer Traits;
 
 	bool BuildProgression(FFOLDProgression& OutProgression) const;
+	bool BuildPlayerProgression(const FFOLDAttributes& Allocation, const FGameplayTagContainer& ChosenSkills,
+		FFOLDProgression& OutProgression) const;
 
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
 #endif
+
+private:
+	bool InitializeProgression(FFOLDProgression& Initial) const;
 };

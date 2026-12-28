@@ -31,6 +31,27 @@ bool UFOLDCharacterDefinition::BuildProgression(FFOLDProgression& OutProgression
 		Import(TEXT("Character.Attributes.Luck"), Initial.Attributes.Luck);
 	}
 	Initial.TaggedSkills = TaggedSkills;
+	if (!InitializeProgression(Initial)) return false;
+	OutProgression = MoveTemp(Initial);
+	return true;
+}
+
+bool UFOLDCharacterDefinition::BuildPlayerProgression(const FFOLDAttributes& Allocation,
+	const FGameplayTagContainer& ChosenSkills, FFOLDProgression& OutProgression) const
+{
+	if (!Allocation.IsValid() || Allocation.Total() != CreationBudget) return false;
+	FFOLDProgression Initial;
+	Initial.Attributes = Allocation;
+	Initial.TaggedSkills = ChosenSkills;
+	if (!InitializeProgression(Initial)) return false;
+	OutProgression = MoveTemp(Initial);
+	return true;
+}
+
+bool UFOLDCharacterDefinition::InitializeProgression(FFOLDProgression& Initial) const
+{
+	if (CreationBudget != 0 && !FMath::IsWithinInclusive(CreationBudget, 7, 70)) return false;
+	const auto* Source = Cast<UFOLDStartingStatsFragment>(FindFragment(UFOLDStartingStatsFragment::StaticClass()));
 	if (!GetDefault<UFOLDProgressionSettings>()->Initialize(Initial)) return false;
 	if (Source && Source->Skills)
 	{
@@ -49,9 +70,7 @@ bool UFOLDCharacterDefinition::BuildProgression(FFOLDProgression& OutProgression
 	Initial.StartingSkills = Initial.Skills;
 	FString Error;
 	if (PerkCatalog && !PerkCatalog->ValidateConfiguration(Error)) return false;
-	if (!Initial.IsValid()) return false;
-	OutProgression = MoveTemp(Initial);
-	return true;
+	return Initial.IsValid();
 }
 
 #if WITH_EDITOR
@@ -62,7 +81,7 @@ EDataValidationResult UFOLDCharacterDefinition::IsDataValid(FDataValidationConte
 	if (!BuildProgression(Initial))
 	{
 		Context.AddError(FText::Format(NSLOCTEXT("FOLD", "InvalidCharacterProgression",
-			"{0} has invalid SPECIAL, skill ranks or progression settings."), FText::FromString(GetPathName())));
+			"{0} has invalid SPECIAL, creation budget, skill ranks or progression settings."), FText::FromString(GetPathName())));
 		return EDataValidationResult::Invalid;
 	}
 	return CombineDataValidationResults(Result, EDataValidationResult::Valid);
