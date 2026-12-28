@@ -65,6 +65,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Item")
 	bool SetQuantity(int32 NewQuantity);
 
+	template<class T>
+	const T* Fragment() const
+	{
+		return GetDefinition() ? Cast<T>(GetDefinition()->FindFragment(T::StaticClass())) : nullptr;
+	}
+
+	int32 GetRounds() const { return Rounds; }
 	int32 GetQuantity() const { return Quantity; }
 	FGuid GetHolderID() const { return Holder; }
 	virtual bool CanRepresentInWorld() const override { return !Holder.IsValid() && Quantity > 0; }
@@ -81,6 +88,9 @@ private:
 
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Item", meta=(AllowPrivateAccess="true"))
 	int32 Quantity = 0;
+
+	UPROPERTY(SaveGame)
+	int32 Rounds = 0;
 
 	// A map can be unloaded while it still owns the item.
 	UPROPERTY(SaveGame)

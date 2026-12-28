@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "Items/FOLDEquipment.h"
 #include "FOLDInventory.generated.h"
 
 struct FFOLDRuleActor;
@@ -48,7 +49,18 @@ public:
 	bool Unequip(FGameplayTag Slot);
 
 	UFUNCTION(BlueprintPure, Category="Equipment")
-	UFOLDItemInstance* GetEquipped(FGameplayTag Slot) const { return Equipment.FindRef(Slot).Get(); }
+	UFOLDItemInstance* GetEquipped(FGameplayTag Slot) const { return Equipment.InSlot(Slot); }
+
+	const FFOLDEquipment& Gear() const { return Equipment; }
+	const TArray<TObjectPtr<UFOLDItemInstance>>& Items() const { return Stacks; }
+	bool CanEquipIn(const UFOLDItemInstance* Item, FGameplayTag Slot) const;
+	bool EquipIn(UFOLDItemInstance* Item, FGameplayTag Slot);
+	bool SwitchHand();
+	int32 ReloadAmount() const;
+	bool Reload();
+	bool Fire(UFOLDItemInstance* Weapon, int32 Rounds);
+	bool ThrowWeapon(UFOLDItemInstance* Weapon);
+	bool CanUse(const UFOLDItemInstance* Item) const { return !bUpdating && CanRemove(Item); }
 
 	void BindAbilities(UFOLDAbilitySystemComponent* Component);
 	void ReadItems(FFOLDRuleActor& Out) const;
@@ -62,8 +74,8 @@ private:
 	friend class UPersistentDataSubsystem;
 	friend struct FFOLDCostPlan;
 
-	bool FitsSlot(const UFOLDItemInstance* Item) const;
-	bool RestoreEquipment(UFOLDItemInstance* Item);
+	bool FitsSlot(const UFOLDItemInstance* Item, FGameplayTag Slot) const;
+	bool RestoreEquipment(UFOLDItemInstance* Item, FGameplayTag Slot);
 	void Debit(UFOLDItemDefinition* ItemType, int64 Amount);
 	bool CanAccept(const UFOLDItemInstance* Item) const;
 	bool CanRemove(const UFOLDItemInstance* Item) const;
@@ -73,7 +85,7 @@ private:
 	void GrantEquipment(UFOLDItemInstance& Item);
 
 	UPROPERTY()
-	TMap<FGameplayTag, TObjectPtr<UFOLDItemInstance>> Equipment;
+	FFOLDEquipment Equipment;
 
 	TWeakObjectPtr<UFOLDAbilitySystemComponent> AbilitySystem;
 	bool bUpdating = false;

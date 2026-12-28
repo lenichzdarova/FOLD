@@ -4,6 +4,7 @@
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Items/FOLDItem.h"
+#include "Items/FOLDItemFragments.h"
 #include "Rules/FOLDRuleScope.h"
 
 bool UFOLDInventory::CanAccept(const UFOLDItemInstance* Item) const
@@ -23,7 +24,7 @@ bool UFOLDInventory::CanRemove(const UFOLDItemInstance* Item) const
 bool UFOLDInventory::IsAvailable(const UFOLDItemInstance& Item) const
 {
 	const auto* Type = Cast<UFOLDItemDefinition>(Item.GetDefinition());
-	return !Item.bTransferring && Type && GetEquipped(Type->Slot) != &Item;
+	return !Item.bTransferring && Type && !Equipment.SlotOf(&Item).IsValid();
 }
 
 void UFOLDInventory::Attach(UFOLDItemInstance& Item, int32 Index)
@@ -154,41 +155,96 @@ bool UFOLDInventory::Exchange(UFOLDInventory* Other, const TArray<UFOLDItemInsta
 	return true;
 }
 
-bool UFOLDInventory::FitsSlot(const UFOLDItemInstance* Item) const
+bool UFOLDInventory::FitsSlot(const UFOLDItemInstance* Item, FGameplayTag Slot) const
 {
-	if (bUpdating || !CanRemove(Item) || Item->Quantity != 1) return false;
-	const auto* Definition = CastChecked<UFOLDItemDefinition>(Item->GetDefinition());
-	return Definition->Slot.IsValid() && !Equipment.Contains(Definition->Slot);
+	return !bUpdating && CanRemove(Item) && Item->Quantity == 1 && Equipment.ResolveSlot(*Item, Slot).IsValid();
 }
 
 bool UFOLDInventory::CanEquip(const UFOLDItemInstance* Item) const
 {
-	if (!FitsSlot(Item)) return false;
+	return CanEquipIn(Item, {});
+}
+
+bool UFOLDInventory::CanEquipIn(const UFOLDItemInstance* Item, FGameplayTag Slot) const
+{
+	if (!FitsSlot(Item, Slot)) return false;
 	FFOLDRuleScope Scope(GetTypedOuter<UFOLDCharacterInstance>());
 	return CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Allows(EFOLDItemOperation::Equip, Scope);
 }
 
 bool UFOLDInventory::Equip(UFOLDItemInstance* Item)
 {
-	if (!CanEquip(Item)) return false;
-	Equipment.Add(CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Slot, Item);
+	return EquipIn(Item, {});
+}
+
+bool UFOLDInventory::EquipIn(UFOLDItemInstance* Item, FGameplayTag Slot)
+{
+	if (!CanEquipIn(Item, Slot)) return false;
+	Equipment.Slots.Add(Equipment.ResolveSlot(*Item, Slot), Item);
 	TGuardValue<bool> Guard(bUpdating, true);
 	GrantEquipment(*Item);
 	return true;
 }
 
-bool UFOLDInventory::RestoreEquipment(UFOLDItemInstance* Item)
+bool UFOLDInventory::RestoreEquipment(UFOLDItemInstance* Item, FGameplayTag Slot)
 {
-	// Loading staged objects must not inspect the outgoing campaign or activate GAS.
-	if (AbilitySystem.IsValid() || !FitsSlot(Item)) return false;
-	Equipment.Add(CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Slot, Item);
+	if (AbilitySystem.IsValid() || !Slot.IsValid() || !FitsSlot(Item, Slot)) return false;
+	Equipment.Slots.Add(Slot, Item);
+	return true;
+}
+
+bool UFOLDInventory::SwitchHand()
+{
+	if (bUpdating) return false;
+	Equipment.bOffHand = !Equipment.bOffHand;
+	return true;
+}
+
+int32 UFOLDInventory::ReloadAmount() const
+{
+	const auto* Item = Equipment.Weapon();
+	const auto* Gun = Item ? Item->Fragment<UFOLDWeaponFragment>() : nullptr;
+	if (!Gun || !Gun->Ammunition || Gun->Capacity <= Item->Rounds || !Gun->Ammunition->bAmmunition) return 0;
+	const int32 Amount = static_cast<int32>(FMath::Min<int64>(Gun->Capacity - Item->Rounds, Count(Gun->Ammunition)));
+	return CanConsume(Gun->Ammunition, Amount) ? Amount : 0;
+}
+
+bool UFOLDInventory::Reload()
+{
+	const int32 Amount = ReloadAmount();
+	if (Amount <= 0) return false;
+	auto* Item = Equipment.Weapon();
+	Debit(Item->Fragment<UFOLDWeaponFragment>()->Ammunition, Amount);
+	Item->Rounds += Amount;
+	return true;
+}
+
+bool UFOLDInventory::Fire(UFOLDItemInstance* Weapon, int32 Rounds)
+{
+	if (bUpdating || !Weapon || Weapon != Equipment.Weapon() || Rounds < 1 || Weapon->Rounds < Rounds) return false;
+	Weapon->Rounds -= Rounds;
+	return true;
+}
+
+bool UFOLDInventory::ThrowWeapon(UFOLDItemInstance* Weapon)
+{
+	if (bUpdating || !Weapon || Weapon != Equipment.Weapon() || Weapon->Rounds != 0) return false;
+	auto* Type = CastChecked<UFOLDItemDefinition>(Weapon->GetDefinition());
+	FFOLDRuleScope Scope(GetTypedOuter<UFOLDCharacterInstance>());
+	if (!Type->Allows(EFOLDItemOperation::Consume, Scope)) return false;
+	TGuardValue<bool> Guard(bUpdating, true);
+	const FGuid ID = Weapon->GetInstanceID();
+	Equipment.Slots.Remove(Equipment.ActiveHand());
+	Detach(*Weapon);
+	verify(GetTypedOuter<UFOLDEntitySubsystem>()->ReleaseItem(Weapon));
+	if (auto* ASC = AbilitySystem.Get()) ASC->RevokeAbilities(ID);
 	return true;
 }
 
 bool UFOLDInventory::Unequip(FGameplayTag Slot)
 {
 	TObjectPtr<UFOLDItemInstance> Removed;
-	if (bUpdating || !Equipment.RemoveAndCopyValue(Slot, Removed)) return false;
+	if (bUpdating || !Equipment.Slots.RemoveAndCopyValue(Slot, Removed)) return false;
 
 	TGuardValue<bool> Guard(bUpdating, true);
 	if (auto* ASC = AbilitySystem.Get()) ASC->RevokeAbilities(Removed->GetInstanceID());
@@ -201,7 +257,7 @@ void UFOLDInventory::BindAbilities(UFOLDAbilitySystemComponent* Component)
 	TGuardValue<bool> Guard(bUpdating, true);
 	const auto Previous = AbilitySystem;
 	AbilitySystem = Component;
-	for (const auto& Pair : Equipment)
+	for (const auto& Pair : Equipment.Slots)
 	{
 		if (Previous.IsValid()) Previous->RevokeAbilities(Pair.Value->GetInstanceID());
 	}
@@ -209,7 +265,7 @@ void UFOLDInventory::BindAbilities(UFOLDAbilitySystemComponent* Component)
 	if (!Component) return;
 	// Restore in a stable order even if the serialized map's iteration order changed.
 	TArray<FGameplayTag> Slots;
-	Equipment.GetKeys(Slots);
+	Equipment.Slots.GetKeys(Slots);
 	Slots.Sort([](const FGameplayTag& A, const FGameplayTag& B)
 	{
 		return A.GetTagName().LexicalLess(B.GetTagName());
@@ -217,16 +273,18 @@ void UFOLDInventory::BindAbilities(UFOLDAbilitySystemComponent* Component)
 	for (const auto& Slot : Slots)
 	{
 		if (!AbilitySystem.IsValid() || AbilitySystem.Get() != Component) break;
-		GrantEquipment(*Equipment.FindChecked(Slot));
+		GrantEquipment(*Equipment.Slots.FindChecked(Slot));
 	}
 }
 
 void UFOLDInventory::GrantEquipment(UFOLDItemInstance& Item)
 {
 	const auto* Definition = CastChecked<UFOLDItemDefinition>(Item.GetDefinition());
-	if (Definition->Abilities && AbilitySystem.IsValid())
+	const auto* Grants = Item.Fragment<UFOLDGrantedAbilitiesFragment>();
+	const auto* Set = Grants ? Grants->Set.Get() : Definition->Abilities.Get();
+	if (Set && AbilitySystem.IsValid())
 	{
-		AbilitySystem->GrantAbilities(Item.GetInstanceID(), Item, Definition->Abilities->Abilities);
+		AbilitySystem->GrantAbilities(Item.GetInstanceID(), Item, Set->Abilities);
 	}
 }
 
@@ -238,7 +296,7 @@ void UFOLDInventory::ReadItems(FFOLDRuleActor& Out) const
 	{
 		auto* Type = CastChecked<UFOLDItemDefinition>(Item->GetDefinition());
 		if (IsAvailable(*Item)) Out.Items.FindOrAdd(Type) += Item->GetQuantity();
-		else if (GetEquipped(Type->Slot) == Item.Get()) Out.Equipped.Add(Type);
+		else if (Equipment.SlotOf(Item.Get()).IsValid()) Out.Equipped.Add(Type);
 	}
 }
 

@@ -15,6 +15,7 @@
 #include "Engine/World.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Items/FOLDItem.h"
+#include "Items/FOLDItemFragments.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "SaveGame/FOLDSaveGame.h"
@@ -77,7 +78,8 @@ bool UPersistentDataSubsystem::Capture(UFOLDSaveGame& Save)
 			Record.Resources = Character->Snapshot;
 			Record.Progression = Character->Progression;
 			for (const auto& Item : Character->Inventory->Stacks) Record.Items.Add(Item->GetInstanceID());
-			for (const auto& Slot : Character->Inventory->Equipment)
+			Record.bOffHand = Character->Inventory->Equipment.bOffHand;
+			for (const auto& Slot : Character->Inventory->Equipment.Slots)
 				Record.Equipment.Add(Slot.Key, Slot.Value->GetInstanceID());
 		}
 		else if (const auto* Item = Cast<UFOLDItemInstance>(Entry.Value.Get()))
@@ -91,6 +93,7 @@ bool UPersistentDataSubsystem::Capture(UFOLDSaveGame& Save)
 			auto& Record = Save.Items.Add(Entry.Key);
 			Record.Definition.Capture(*Item);
 			Record.Quantity = Item->Quantity;
+			Record.Rounds = Item->Rounds;
 			Record.GroundMap = Item->GroundMap;
 		}
 		else return false;
@@ -138,6 +141,12 @@ bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
 		Item->InstanceID = Pair.Key;
 		Item->Definition = Type;
 		Item->Quantity = Record.Quantity;
+		if (Record.Rounds > 0)
+		{
+			const auto* Weapon = Item->Fragment<UFOLDWeaponFragment>();
+			if (!Weapon || !Weapon->Ammunition || Record.Quantity != 1 || Record.Rounds > Weapon->Capacity) return false;
+			Item->Rounds = Record.Rounds;
+		}
 		Item->GroundMap = Record.GroundMap;
 	}
 	for (const auto& Pair : Save.Characters)
@@ -157,11 +166,11 @@ bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
 			if (!Item) return false;
 			Character->Inventory->Attach(*Item);
 		}
+		Character->Inventory->Equipment.bOffHand = Record.bOffHand;
 		for (const auto& Slot : Record.Equipment)
 		{
 			auto* Item = Cast<UFOLDItemInstance>(Staged.FindRef(Slot.Value).Get());
-			if (!Item || CastChecked<UFOLDItemDefinition>(Item->GetDefinition())->Slot != Slot.Key
-				|| !Character->Inventory->RestoreEquipment(Item)) return false;
+			if (!Item || !Character->Inventory->RestoreEquipment(Item, Slot.Key)) return false;
 		}
 	}
 	return true;

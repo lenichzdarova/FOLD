@@ -68,6 +68,12 @@ bool UFOLDSaveGame::Migrate()
 		for (auto& Pair : Converted) Characters.FindChecked(Pair.Key).Progression = MoveTemp(Pair.Value);
 		Version = 5;
 	}
+	if (Version == 5)
+	{
+		for (auto& Pair : Characters) Pair.Value.bOffHand = false;
+		for (auto& Pair : Items) Pair.Value.Rounds = 0;
+		Version = 6;
+	}
 	return Version == CurrentVersion;
 }
 
@@ -117,14 +123,16 @@ bool UFOLDSaveGame::ValidateReferences() const
 			if (!Items.Contains(ID) || Placed.Contains(ID) || Held.Contains(ID)) return false;
 			Held.Add(ID);
 		}
+		TSet<FGuid> Equipped;
 		for (const auto& Slot : Character.Equipment)
 		{
-			if (!Slot.Key.IsValid() || !Character.Items.Contains(Slot.Value)) return false;
+			if (!Slot.Key.IsValid() || !Character.Items.Contains(Slot.Value) || Equipped.Contains(Slot.Value)) return false;
+			Equipped.Add(Slot.Value);
 		}
 	}
 	for (const auto& Pair : Items)
 	{
-		if (!Pair.Key.IsValid() || !Pair.Value.Definition.ID.IsValid() || Pair.Value.Quantity <= 0
+		if (!Pair.Key.IsValid() || !Pair.Value.Definition.ID.IsValid() || Pair.Value.Quantity <= 0 || Pair.Value.Rounds < 0
 			|| Placed.Contains(Pair.Key) != !Pair.Value.GroundMap.IsNone()) return false;
 	}
 	return true;

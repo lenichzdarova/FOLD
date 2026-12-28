@@ -2,6 +2,10 @@
 
 namespace FOLDTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Physical, "Damage.Physical");
+	UE_DEFINE_GAMEPLAY_TAG(BodyArmor, "Equipment.Armor");
+	UE_DEFINE_GAMEPLAY_TAG(OffHand, "Equipment.Hand.Off");
+	UE_DEFINE_GAMEPLAY_TAG(MainHand, "Equipment.Hand.Main");
 	UE_DEFINE_GAMEPLAY_TAG(LayerGame, "UI.Layer.Game");
 	UE_DEFINE_GAMEPLAY_TAG(LayerGameMenu, "UI.Layer.GameMenu");
 	UE_DEFINE_GAMEPLAY_TAG(LayerDialogue, "UI.Layer.Dialogue");

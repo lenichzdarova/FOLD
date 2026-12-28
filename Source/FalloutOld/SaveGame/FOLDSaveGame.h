@@ -44,6 +44,9 @@ struct FFOLDSavedCharacter
 
 	UPROPERTY()
 	TMap<FGameplayTag, FGuid> Equipment;
+
+	UPROPERTY()
+	bool bOffHand = false;
 };
 
 USTRUCT()
@@ -58,6 +61,9 @@ struct FFOLDSavedItem
 	int32 Quantity = 0;
 
 	UPROPERTY()
+	int32 Rounds = 0;
+
+	UPROPERTY()
 	FName GroundMap;
 };
 
@@ -67,7 +73,7 @@ class FALLOUTOLD_API UFOLDSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 5;
+	static constexpr int32 CurrentVersion = 6;
 
 	UPROPERTY()
 	int32 Version = 0;
