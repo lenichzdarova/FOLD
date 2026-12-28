@@ -75,6 +75,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Action")
 	FGuid Submit(FFOLDActionRequest Request);
 
+	UFUNCTION(BlueprintCallable, Category="Action")
+	FGuid Enqueue(FFOLDActionRequest Request);
+
+	UPROPERTY(EditDefaultsOnly, Category="Action", meta=(ClampMin="1"))
+	int32 QueueLimit = 12;
+
 	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Action")
 	EFOLDActionResult Evaluate(FFOLDActionRequest Request) const;
 
@@ -115,6 +121,18 @@ private:
 	TWeakObjectPtr<UAbilitySystemComponent> InteractionExecutor;
 	TWeakObjectPtr<AActor> ExecutorActor;
 	FDelegateHandle ExecutorListener;
+	void CommitCombat();
+	void Notify(FGuid ID, EFOLDActionResult Result);
+	void FlushQueue();
+	void ContinueQueue();
+	FGuid Dispatch(FFOLDActionRequest Request);
+
+	UPROPERTY(Transient)
+	TArray<FFOLDActionRequest> Queue;
+
+	FTimerHandle ImpactTimer;
+	FTimerHandle QueueTimer;
+	FGuid PreparedWeapon;
 	FGuid DispatchingID;
 	uint64 SubmissionSerial = 0;
 	bool bPathFailed = false;

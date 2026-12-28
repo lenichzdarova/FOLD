@@ -1,5 +1,6 @@
 #include "PlayerController/FOLDInteractionPresenter.h"
 #include "Engine/World.h"
+#include "InputCoreTypes.h"
 
 #include "Actions/FOLDActionComponent.h"
 #include "Combat/FOLDCombatSubsystem.h"
@@ -91,7 +92,11 @@ void UFOLDInteractionPresenter::SendCommand(const FFOLDInteractionOption* Choice
 	if (!Choice && Encounter && Encounter->IsHostile(Hero->GetOwner(), Focus.Hit.GetActor()))
 		Request.ActionTag = FOLDTags::Attack;
 	if (Choice) Request.Choice = *Choice;
-	Hero->Submit(Request);
+	const auto* PC = Cast<APlayerController>(GetOwner());
+	auto* Actions = Hero->GetOwner()->FindComponentByClass<UFOLDActionComponent>();
+	if (PC && Actions && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift)))
+		Actions->Enqueue(Request);
+	else Hero->Submit(Request);
 }
 
 void UFOLDInteractionPresenter::ShowNotice(const FText& Message)

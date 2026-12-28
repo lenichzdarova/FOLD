@@ -14,6 +14,8 @@ public:
 	UFOLDCursorComponent();
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 	void Refresh();
+	const FString& GetHint() const { return Hint; }
+	bool IsAttack() const { return bAttack; }
 	const FFOLDInteractionOption* GetPrimaryOption() const { return Options.IsEmpty() ? nullptr : &Options[0]; }
 	const FFOLDInteractionQuery& GetFocus() const { return Focus; }
 
@@ -21,6 +23,9 @@ public:
 	TArray<FFOLDInteractionOption> GetFocusedOptions() const { return Options; }
 
 private:
+	FString Hint;
+	bool bAttack = false;
+
 	UPROPERTY(Transient)
 	FFOLDInteractionQuery Focus;
 

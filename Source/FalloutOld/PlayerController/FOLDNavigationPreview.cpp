@@ -116,7 +116,7 @@ void UFOLDNavigationPreview::UpdateRoute(UFOLDNavigationSubsystem& Navigation, A
 {
 	const auto& Focus = Cursor.GetFocus();
 	AActor* HitActor = Focus.Hit.GetActor();
-	if (!Focus.Hit.bBlockingHit || !IsValid(HitActor) || HitActor == Agent.Get() || Focus.Hit.Location.ContainsNaN())
+	if (Cursor.IsAttack() || !Focus.Hit.bBlockingHit || !IsValid(HitActor) || HitActor == Agent.Get() || Focus.Hit.Location.ContainsNaN())
 	{
 		bHasHover = false;
 		return;

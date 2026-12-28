@@ -1,4 +1,7 @@
 #include "Actions/FOLDActionComponent.h"
+#include "Items/FOLDItem.h"
+#include "TimerManager.h"
+#include "Dialogue/FOLDDialogueSubsystem.h"
 #include "GameFramework/Actor.h"
 #include "AIController.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -135,12 +138,101 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 	return EFOLDActionResult::Success;
 }
 
+void UFOLDActionComponent::CommitCombat()
+{
+	const FGuid ID = Active.RequestID;
+	if (!ID.IsValid() || Active.ActionTag != FOLDTags::Attack) return;
+	auto* Actor = CastChecked<AFOLDCharacter>(GetOwner());
+	auto Request = Active;
+	const auto Result = Prepare(Request);
+	if (Active.RequestID != ID) return;
+	Active = {};
+	const auto* Instance = Actor->CharacterExtension->GetCharacterInstance();
+	const auto* Held = Instance ? Instance->Inventory->Gear().Weapon() : nullptr;
+	if (Result != EFOLDActionResult::Success || PreparedWeapon != (Held ? Held->GetInstanceID() : FGuid()))
+	{
+		Actor->Presentation->Interrupt();
+		return Notify(ID, Result == EFOLDActionResult::Success ? EFOLDActionResult::Cancelled : Result);
+	}
+	auto* Executor = AbilitySystem.Get();
+	const auto* Spec = Executor->FindAbilitySpecFromClass(UFOLDGameplayAbilityCombat::StaticClass());
+	if (!Spec)
+	{
+		Actor->Presentation->Interrupt();
+		return Notify(ID, EFOLDActionResult::NotReady);
+	}
+	const auto CombatHandle = Spec->Handle;
+	auto* Command = NewObject<UFOLDCombatCommand>(this);
+	Command->Choice = Request.Combat;
+	Command->Target = Cast<AFOLDCharacter>(Request.Hit.GetActor());
+	FGameplayEventData Payload;
+	Payload.EventTag = Request.ActionTag;
+	Payload.Instigator = GetOwner();
+	Payload.Target = Request.Hit.GetActor();
+	Payload.OptionalObject = Command;
+	EFOLDActionResult Outcome;
+	{
+		TGuardValue<FGuid> Scope(DispatchingID, ID);
+		Executor->TriggerAbilityFromGameplayEvent(CombatHandle, Executor->AbilityActorInfo.Get(),
+			Payload.EventTag, &Payload, *Executor);
+		Outcome = Command->Result;
+		if (Outcome == EFOLDActionResult::Success && IsValid(this))
+		{
+			Actor->Presentation->Impact(Request.Hit.GetActor());
+			ApplyRule(Request.ActionTag);
+		}
+		else if (IsValid(Actor)) Actor->Presentation->Interrupt();
+	}
+	Notify(ID, Outcome);
+}
+
+void UFOLDActionComponent::FlushQueue()
+{
+	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(QueueTimer);
+	auto Removed = MoveTemp(Queue);
+	Queue.Reset();
+	for (const auto& Entry : Removed) OnFinished.Broadcast(Entry.RequestID, EFOLDActionResult::Cancelled);
+}
+
+void UFOLDActionComponent::Notify(FGuid ID, EFOLDActionResult Result)
+{
+	if (Result != EFOLDActionResult::Success) FlushQueue();
+	OnFinished.Broadcast(ID, Result);
+	if (!Queue.IsEmpty() && !GetActiveID().IsValid() && GetWorld())
+		QueueTimer = GetWorld()->GetTimerManager().SetTimerForNextTick(this, &ThisClass::ContinueQueue);
+}
+
+void UFOLDActionComponent::ContinueQueue()
+{
+	if (Queue.IsEmpty() || GetActiveID().IsValid()) return;
+	if (bStopping || UFOLDDialogueSubsystem::IsTalking(GetWorld())) return FlushQueue();
+	auto Request = MoveTemp(Queue[0]);
+	Queue.RemoveAt(0);
+	Dispatch(MoveTemp(Request));
+}
+
+FGuid UFOLDActionComponent::Enqueue(FFOLDActionRequest Request)
+{
+	if (bStopping || Queue.Num() >= QueueLimit) return {};
+	if (Queue.IsEmpty() && !GetActiveID().IsValid()) return Dispatch(MoveTemp(Request));
+	Request.RequestID = FGuid::NewGuid();
+	const FGuid ID = Request.RequestID;
+	Queue.Add(MoveTemp(Request));
+	return ID;
+}
+
 FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
+{
+	FlushQueue();
+	return Dispatch(MoveTemp(Request));
+}
+
+FGuid UFOLDActionComponent::Dispatch(FFOLDActionRequest Request)
 {
 	const FGuid ID = Request.RequestID.IsValid() ? Request.RequestID : FGuid::NewGuid();
 	auto Finish = [this, ID](EFOLDActionResult Result)
 	{
-		OnFinished.Broadcast(ID, Result);
+		Notify(ID, Result);
 		return ID;
 	};
 	const uint64 BeforeEvaluation = SubmissionSerial;
@@ -148,7 +240,7 @@ FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
 	if (BeforeEvaluation != SubmissionSerial) return Finish(EFOLDActionResult::Cancelled);
 	if (Result != EFOLDActionResult::Success) return Finish(Result);
 	const uint64 Serial = ++SubmissionSerial;
-	if (ActiveHandle.IsValid())
+	if (Active.RequestID.IsValid())
 	{
 		CancelActive();
 		if (Serial != SubmissionSerial || ActiveHandle.IsValid()) return Finish(EFOLDActionResult::Cancelled);
@@ -159,27 +251,16 @@ FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
 
 	if (Request.ActionTag == FOLDTags::Attack.GetTag())
 	{
-		auto* Executor = AbilitySystem.Get();
-		const auto* Spec = Executor->FindAbilitySpecFromClass(UFOLDGameplayAbilityCombat::StaticClass());
-		if (!Spec) return Finish(EFOLDActionResult::NotReady);
-		const auto CombatHandle = Spec->Handle;
-		auto* Command = NewObject<UFOLDCombatCommand>(this);
-		Command->Choice = Request.Combat;
-		Command->Target = Cast<AFOLDCharacter>(Request.Hit.GetActor());
-		FGameplayEventData Payload;
-		Payload.EventTag = Request.ActionTag;
-		Payload.Instigator = GetOwner();
-		Payload.Target = Request.Hit.GetActor();
-		Payload.OptionalObject = Command;
-		EFOLDActionResult Outcome;
-		{
-			TGuardValue<FGuid> Scope(DispatchingID, ID);
-			Executor->TriggerAbilityFromGameplayEvent(CombatHandle, Executor->AbilityActorInfo.Get(),
-				Payload.EventTag, &Payload, *Executor);
-			Outcome = Command->Result;
-			if (Outcome == EFOLDActionResult::Success && IsValid(this)) ApplyRule(Request.ActionTag);
-		}
-		return Finish(Outcome);
+		auto* Actor = CastChecked<AFOLDCharacter>(GetOwner());
+		const auto* Item = Actor->CharacterExtension->GetCharacterInstance()->Inventory->Gear().Weapon();
+		PreparedWeapon = Item ? Item->GetInstanceID() : FGuid();
+		Request.RequestID = ID;
+		Active = Request;
+		const float Delay = Actor->Presentation->Prepare(Request.Combat, Request.Hit.GetActor());
+		if (Active.RequestID != ID) return ID;
+		if (Delay > 0.f) GetWorld()->GetTimerManager().SetTimer(ImpactTimer, this, &ThisClass::CommitCombat, Delay);
+		else CommitCombat();
+		return ID;
 	}
 
 	const bool bMove = Request.ActionTag == FOLDTags::MoveToLocation.GetTag();
@@ -307,7 +388,7 @@ void UFOLDActionComponent::Complete(EFOLDActionResult Result)
 	if (Result == EFOLDActionResult::Success && IsValid(this)) ApplyRule(Finished.ActionTag);
 	UE_LOG(LogFOLDAction, Verbose, TEXT("%s %s result %d"), *Finished.RequestID.ToString(),
 		*Finished.ActionTag.ToString(), static_cast<int32>(Result));
-	OnFinished.Broadcast(Finished.RequestID, Result);
+	Notify(Finished.RequestID, Result);
 }
 
 void UFOLDActionComponent::HandleModeChanging()
@@ -327,6 +408,16 @@ void UFOLDActionComponent::HandleModeChanging()
 
 void UFOLDActionComponent::CancelActive()
 {
+	FlushQueue();
+	if (Active.ActionTag == FOLDTags::Attack && Active.RequestID.IsValid())
+	{
+		GetWorld()->GetTimerManager().ClearTimer(ImpactTimer);
+		const auto ID = Active.RequestID;
+		Active = {};
+		if (auto* Actor = Cast<AFOLDCharacter>(GetOwner())) Actor->Presentation->Interrupt();
+		Notify(ID, EFOLDActionResult::Cancelled);
+		return;
+	}
 	if (!ActiveHandle.IsValid()) return;
 	const auto Handle = ActiveHandle;
 	const uint64 Serial = SubmissionSerial;

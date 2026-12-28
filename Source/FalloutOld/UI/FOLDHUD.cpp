@@ -12,11 +12,24 @@
 #include "UI/FOLDMenuScreen.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "PlayerController/FOLDNavigationPreview.h"
+#include "PlayerController/FOLDCursorComponent.h"
+#include "GameFramework/PlayerController.h"
 
 void AFOLDHUD::DrawHUD()
 {
 	if (PlayerOwner && !UFOLDPrimaryGameLayout::BlocksGameplay(PlayerOwner))
 	{
+		const auto* Cursor = PlayerOwner->FindComponentByClass<UFOLDCursorComponent>();
+		float MouseX = 0.f;
+		float MouseY = 0.f;
+		if (Cursor && !Cursor->GetHint().IsEmpty() && PlayerOwner->GetMousePosition(MouseX, MouseY))
+		{
+			float W = 0.f;
+			float H = 0.f;
+			GetTextSize(Cursor->GetHint(), W, H);
+			DrawRect(FLinearColor(0.02f, 0.03f, 0.02f, 0.92f), MouseX + 14, MouseY + 18, W + 16, H + 10);
+			DrawText(Cursor->GetHint(), FLinearColor(0.72f, 0.95f, 0.47f), MouseX + 22, MouseY + 23);
+		}
 		if (const auto* Preview = PlayerOwner->FindComponentByClass<UFOLDNavigationPreview>())
 		{
 			int32 Width = 0;

@@ -14,6 +14,28 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "PlayerController/FOLDSelectionComponent.h"
 
+UFOLDPresentation::UFOLDPresentation()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
+}
+
+void UFOLDPresentation::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, TickFunction);
+	auto* PC = Cast<APlayerController>(GetOwner());
+	auto* Camera = PC ? Cast<APlayerView>(PC->GetViewTarget()) : nullptr;
+	if (!Camera || !CameraTarget.IsValid() || !bFollowCombat)
+	{
+		SetComponentTickEnabled(false);
+		return;
+	}
+	const FVector Goal = CameraTarget->GetActorLocation();
+	const FVector Next = FMath::VInterpTo(Camera->GetActorLocation(), Goal, DeltaTime, CameraSpeed);
+	Camera->SetActorLocation(Next);
+	if (Next.Equals(Goal, 1.)) SetComponentTickEnabled(false);
+}
+
 void UFOLDPresentation::BeginPlay()
 {
 	Super::BeginPlay();
@@ -35,11 +57,10 @@ void UFOLDPresentation::TurnChanged(AFOLDCharacter* Character)
 {
 	if (!Character) Character = Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(GetWorld()));
 	if (!IsValid(Character)) return;
-	auto* PC = Cast<APlayerController>(GetOwner());
 	auto* Selection = GetOwner()->FindComponentByClass<UFOLDSelectionComponent>();
 	if (Selection && Selection->SelectMember(Character)) Observe(Character);
-	if (auto* Camera = PC ? Cast<APlayerView>(PC->GetViewTarget()) : nullptr)
-		Camera->SetActorLocation(Character->GetActorLocation());
+	CameraTarget = Character;
+	SetComponentTickEnabled(bFollowCombat);
 }
 
 void UFOLDPresentation::HealthChanged(float Previous, float Current)

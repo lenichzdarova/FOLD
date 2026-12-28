@@ -10,6 +10,7 @@
 
 AFOLDCharacter::AFOLDCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
+	Presentation = CreateDefaultSubobject<UFOLDActionPresentation>(TEXT("Presentation"));
 	Combat = CreateDefaultSubobject<UFOLDCombatComponent>(TEXT("Combat"));
 	Health = CreateDefaultSubobject<UFOLDHealthComponent>(TEXT("Health"));
 	Hero = CreateDefaultSubobject<UFOLDHeroComponent>(TEXT("Hero"));
@@ -78,6 +79,7 @@ void AFOLDCharacter::OnActionsReady(const FActorInitStateChangedParams& Params)
 {
 	if (bReadySent || IsActorBeingDestroyed()) return;
 	bReadySent = true;
+	Presentation->Refresh();
 	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(
 		this, UGameFrameworkComponentManager::NAME_GameActorReady);
 }

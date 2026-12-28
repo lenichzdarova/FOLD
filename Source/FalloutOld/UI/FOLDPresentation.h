@@ -56,6 +56,15 @@ public:
 
 	void Highlight(UPrimitiveComponent* Component);
 
+	UPROPERTY(EditAnywhere, Category="Presentation")
+	bool bFollowCombat = true;
+
+	UPROPERTY(EditAnywhere, Category="Presentation", meta=(ClampMin="0"))
+	float CameraSpeed = 8.f;
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
+	UFOLDPresentation();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -69,5 +78,6 @@ private:
 
 	void Observe(AFOLDCharacter* Character);
 	TWeakObjectPtr<AFOLDCharacter> Observed;
+	TWeakObjectPtr<AFOLDCharacter> CameraTarget;
 	TWeakObjectPtr<UPrimitiveComponent> Highlighted;
 };

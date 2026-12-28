@@ -193,7 +193,11 @@ bool FFOLDCombatPlan::ResolveAttack(AFOLDCharacter& Source, AFOLDCharacter& Targ
 		for (const auto& Effect : Mode.OnHit) Target.Combat->ApplyCondition(Effect);
 		if (Event.bCritical && Mode.Action == EPlanAction::Aimed)
 			for (const auto& Effect : Rules->Zones.FindChecked(Command.Part).OnCritical) Target.Combat->ApplyCondition(Effect);
-		if (Event.Amount > 0 && !ASC->ApplyHealthDelta(&Target, -float(Event.Amount))) Event.Amount = 0;
+		if (Event.Amount > 0)
+		{
+			if (!ASC->ApplyHealthDelta(&Target, -float(Event.Amount))) Event.Amount = 0;
+			else if (IsValid(&Target)) Target.Presentation->React();
+		}
 	}
 	if (bFumble && IsValid(ASC) && Rules->FumbleDamage > 0)
 	{
