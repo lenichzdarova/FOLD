@@ -226,11 +226,9 @@ bool FOLDFoundation::PrepareRangeMap(EMode Mode, const FRangeCast& Characters, U
 	World->SetFlags(AssetFlags);
 	bool bSaved = false;
 	ON_SCOPE_EXIT {
-		if (!bSaved)
-		{
-			World->ClearFlags(AssetFlags);
-			World->DestroyWorld(false);
-		}
+		// The generator owns this editor world even after the map has been saved and registered.
+		World->ClearFlags(bSaved ? RF_Standalone : AssetFlags);
+		World->DestroyWorld(false);
 	};
 
 	if (!BuildRange(*World.Get(), Characters, Experience) || !CheckRange(World.Get(), Characters, Experience))
