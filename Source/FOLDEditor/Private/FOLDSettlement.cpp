@@ -3,6 +3,7 @@
 #include "Actions/FOLDActionPresentation.h"
 #include "Animation/AnimInstance.h"
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "Engine/SkeletalMesh.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Dialogue/FOLDDialogueDefinition.h"
@@ -214,6 +215,7 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 	Actors.Trader = Setup.Resolve<UFOLDCharacterDefinition>(TEXT("/Game/Characters/Definitions/DA_Merchant"), [&](auto& Type)
 	{
 		Type.Name = NSLOCTEXT("FOLDSettlement", "Merchant", "Торговец");
+		AddPart<UFOLDCharacterFeaturesFragment>(Type).Components = {UFOLDBarterComponent::StaticClass()};
 		Type.Mesh = Watch->Mesh;
 		Type.Animation = Watch->Animation;
 		Type.Faction = FOLDTags::Settlers;

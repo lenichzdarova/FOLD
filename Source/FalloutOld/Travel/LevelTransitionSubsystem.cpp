@@ -54,15 +54,20 @@ bool ULevelTransitionSubsystem::RequestTransitionToGameLevel(TSoftObjectPtr<UWor
 	const FGameplayTag& InPlayerSpawnTag, bool bAbsolute, FString Options, int32 Duration)
 {
 	UWorld* World = GetWorld();
-	if (!World || !GEngine || HasPendingTravel() || UFOLDDialogueSubsystem::IsTalking(World) || TargetLevelAsset.IsNull() || Duration < 0
-		|| !FPackageName::DoesPackageExist(TargetLevelAsset.ToSoftObjectPath().GetLongPackageName())) return false;
+	if (!World || !GEngine || HasPendingTravel() || UFOLDDialogueSubsystem::IsTalking(World) || Duration < 0) return false;
+	const FName Destination = UFOLDStatics::GetMapPackage(TargetLevelAsset);
+	if (Destination.IsNone() || !FPackageName::DoesPackageExist(Destination.ToString()))
+	{
+		UE_LOG(LogFOLDWorld, Warning, TEXT("Cannot travel to %s: missing map package %s"),
+			*TargetLevelAsset.ToString(), *Destination.ToString());
+		return false;
+	}
 	const auto* Saves = GetGameInstance()->GetSubsystem<UPersistentDataSubsystem>();
 	const auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>();
 	if ((Saves && Saves->IsBusy()) || (Modes && (Modes->IsInCombat() || Modes->IsApplyingMode()))) return false;
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(World);
 	if (Manager && !Manager->IsReady()) return false;
 	// Snapshot hooks can trigger another travel or save. Reserve the request first.
-	const FName Destination(*UWorld::RemovePIEPrefix(TargetLevelAsset.ToSoftObjectPath().GetLongPackageName(), nullptr));
 	if (!Pending.Begin(Destination, InPlayerSpawnTag, Duration)) return false;
 	if (!Manager || Manager->GetExperience()->bUseCampaign)
 	{
@@ -75,7 +80,9 @@ bool ULevelTransitionSubsystem::RequestTransitionToGameLevel(TSoftObjectPtr<UWor
 		}
 	}
 	GEngine->OnTravelFailure().AddUObject(this, &ThisClass::TravelFailed);
-	UGameplayStatics::OpenLevelBySoftObjectPtr(World, TargetLevelAsset, bAbsolute, Options);
+	UE_LOG(LogFOLDWorld, Log, TEXT("Travel from %s to %s (requested %s)"),
+		*World->GetName(), *Destination.ToString(), *TargetLevelAsset.ToString());
+	UGameplayStatics::OpenLevel(World, Destination, bAbsolute, Options);
 	return HasPendingTravel();
 }
 

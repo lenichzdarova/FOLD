@@ -12,6 +12,7 @@ class FALLOUTOLD_API UFOLDStatics : public UBlueprintFunctionLibrary
 
 public:
 	static FName GetMapPackage(const UWorld& World);
+	static FName GetMapPackage(const TSoftObjectPtr<UWorld>& Map);
 
 	UFUNCTION(BlueprintCallable)
 	static AActor* GetPlayerCharacter(UObject* WorldContext);

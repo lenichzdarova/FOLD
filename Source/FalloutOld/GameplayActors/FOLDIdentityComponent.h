@@ -27,7 +27,7 @@ private:
 	friend class FFOLDWorldRestoreTest;
 	friend class UFOLDEntitySpawnSubsystem;
 	friend class AFOLDItemActor;
-	friend class AFOLDHumanoid;
+	friend class AFOLDCharacter;
 	friend class AFOLDPartyArrival;
 	void SetID(const FGuid& NewID) { Guid = NewID; }
 

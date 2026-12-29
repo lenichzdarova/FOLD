@@ -126,7 +126,6 @@ void UFOLDWorldInteraction::Gather(const FFOLDInteractionQuery& Query, TArray<FF
 	}
 	const auto* Society = World->GetSubsystem<UFOLDCommunity>();
 	if (!Society) return;
-	if (Society->CanTrade(*Other)) Offer(Options, FOLDTags::Trade, LOCTEXT("Trade", "Торговать"));
 	const auto* Profile = UFOLDCommunityFragment::Find(*Other);
 	if (Profile && Profile->bRecruitable)
 	{
@@ -166,6 +165,12 @@ bool UFOLDWorldInteraction::Execute(AFOLDCharacter& Actor, AActor& Target)
 		return GetWorld()->GetSubsystem<UFOLDEntitySpawnSubsystem>()->PickUpItem(Cast<AFOLDItemActor>(&Target), Instance);
 	if (Operation == FOLDTags::Trade || Operation == FOLDTags::Loot)
 	{
+		if (Operation == FOLDTags::Trade)
+		{
+			const auto* Merchant = Cast<AFOLDCharacter>(&Target);
+			const auto* Society = GetWorld()->GetSubsystem<UFOLDCommunity>();
+			if (!Merchant || !Society || !Society->CanTrade(Actor, *Merchant)) return false;
+		}
 		auto* View = IFOLDInteractionView::Find(GetWorld());
 		return View && View->RequestExchange(Actor, Target, Operation == FOLDTags::Trade);
 	}

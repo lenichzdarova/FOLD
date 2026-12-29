@@ -7,6 +7,7 @@
 #include "FOLDCharacterDefinition.generated.h"
 
 class UFOLDPerkCatalog;
+class UFOLDCharacterBodyFragment;
 class UAnimInstance;
 class UAttributeListConfig;
 class USkillListConfig;
@@ -78,6 +79,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	FGameplayTagContainer Traits;
 
+	const UFOLDCharacterBodyFragment* GetBody() const;
 	bool BuildProgression(FFOLDProgression& OutProgression) const;
 	bool BuildPlayerProgression(const FFOLDAttributes& Allocation, const FGameplayTagContainer& ChosenSkills,
 		FFOLDProgression& OutProgression) const;

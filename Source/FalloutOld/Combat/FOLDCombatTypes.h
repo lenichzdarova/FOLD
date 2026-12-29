@@ -45,6 +45,8 @@ struct FALLOUTOLD_API FFOLDCombatChoice
 {
 	GENERATED_BODY()
 
+	bool IsAttack() const { return Action <= EFOLDCombatAction::Throw; }
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
 	EFOLDCombatAction Action = EFOLDCombatAction::Default;
 
@@ -95,4 +97,12 @@ struct FALLOUTOLD_API FFOLDAttackMode
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
 	TArray<FFOLDConditionState> OnHit;
+
+	bool IsValid() const
+	{
+		return Action >= EFOLDCombatAction::Unarmed && Action <= EFOLDCombatAction::Throw
+			&& Skill.IsValid() && Cost > 0 && MinDamage >= 0 && MaxDamage >= MinDamage && MaxDamage <= 100000
+			&& FMath::IsWithinInclusive(Projectiles, 1, 100) && FMath::IsFinite(RangeInCells) && RangeInCells > 0.f
+			&& !OnHit.ContainsByPredicate([](const FFOLDConditionState& State) { return !State.IsValid(); });
+	}
 };

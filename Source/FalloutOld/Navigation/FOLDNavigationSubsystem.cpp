@@ -159,6 +159,30 @@ namespace
 	};
 }
 
+bool FOLDNavigation::FindApproach(const FBox& Bounds, const FVector& Feet, float Offset,
+	TFunctionRef<bool(const FVector&, FVector&)> Probe, FVector& Out)
+{
+	if (!Bounds.IsValid || Feet.ContainsNaN() || !FMath::IsFinite(Offset) || Offset <= 0.f) return false;
+	const FVector Near = Bounds.GetClosestPointTo(Feet);
+	TArray<FVector, TInlineAllocator<4>> Candidates;
+	Candidates.Emplace(Bounds.Min.X - Offset, Near.Y, Near.Z);
+	Candidates.Emplace(Bounds.Max.X + Offset, Near.Y, Near.Z);
+	Candidates.Emplace(Near.X, Bounds.Min.Y - Offset, Near.Z);
+	Candidates.Emplace(Near.X, Bounds.Max.Y + Offset, Near.Z);
+	Candidates.Sort([&Feet](const FVector& A, const FVector& B)
+	{
+		return FVector::DistSquared2D(Feet, A) < FVector::DistSquared2D(Feet, B);
+	});
+	for (const FVector& Candidate : Candidates)
+	{
+		FVector Projected;
+		if (!Probe(Candidate, Projected)) continue;
+		Out = Projected;
+		return true;
+	}
+	return false;
+}
+
 void UFOLDNavigationSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -342,23 +366,38 @@ bool UFOLDNavigationSubsystem::PrepareMove(AAIController& Controller, FAIMoveReq
 
 	const FFOLDAgentQuery Query(Controller, Reservations);
 	if (!Query.Data || Query.Feet.ContainsNaN() || Request.GetDestination().ContainsNaN()) return false;
+	const bool bTrackActor = bApproach && Target->IsA<APawn>();
+	if (!bTrackActor)
+	{
+		FVector Projected;
+		if (bApproach)
+		{
+			// A station's pivot can be inside an obstacle. Check reach from the projected floor.
+			const FVector AgentOffset = Query.Agent.GetActorLocation() - Query.Feet;
+			auto Probe = [&](const FVector& Desired, FVector& Point)
+			{
+				return Query.Project(Desired, Query.Settings.ClickRadius, Point)
+					&& FOLDInteraction::InReachFrom(&Query.Agent, Target, Point + AgentOffset, InteractionRange);
+			};
+			const float Offset = FMath::Max(Query.Radius, InteractionRange * 0.5f);
+			if (!FOLDNavigation::FindApproach(Target->GetComponentsBoundingBox(false), Query.Feet,
+				Offset, Probe, Projected)) return false;
+			Request = FAIMoveRequest(Projected);
+		}
+		else
+		{
+			if (!Query.Project(Request.GetGoalLocation(), Query.Settings.ClickRadius, Projected)) return false;
+			Request.UpdateGoalLocation(Projected);
+		}
+		Request.SetProjectGoalLocation(false);
+		Request.SetRequireNavigableEndLocation(true);
+	}
 	Request.SetNavigationFilter(Query.Filter);
 	Request.SetAllowPartialPath(false);
 	Request.SetUsePathfinding(true);
 	Request.SetCanStrafe(true);
 	Request.SetReachTestIncludesAgentRadius(false);
-	if (bApproach)
-	{
-		// Keep the actor as a moving goal. The interaction validates reach on arrival.
-		Request.SetAcceptanceRadius(FMath::Max(1.f, InteractionRange * 0.6f));
-		return true;
-	}
-	FVector Projected;
-	if (!Query.Project(Request.GetGoalLocation(), Query.Settings.ClickRadius, Projected)) return false;
-	Request.SetGoalLocation(Projected);
-	Request.SetProjectGoalLocation(false);
-	Request.SetRequireNavigableEndLocation(true);
-	Request.SetAcceptanceRadius(1.f);
+	Request.SetAcceptanceRadius(bTrackActor ? FMath::Max(1.f, InteractionRange * 0.6f) : 1.f);
 	return true;
 }
 

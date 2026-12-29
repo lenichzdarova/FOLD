@@ -15,7 +15,7 @@ struct FALLOUTOLD_API FFOLDGameplayActorData
 	UPROPERTY(SaveGame)
 	FTransform Transform;
 	UPROPERTY(SaveGame)
-	FRotator ControlRotator;
+	FRotator ControlRotator = FRotator::ZeroRotator;
 	UPROPERTY(SaveGame)
 	TArray<uint8> SerializedData;
 	UPROPERTY(SaveGame)

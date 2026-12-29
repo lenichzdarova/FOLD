@@ -35,6 +35,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="Equipment", meta=(TitleProperty="Item"))
 	TArray<FFOLDStartingItem> Items;
 
+	virtual bool ValidateOwner(const UFOLDEntityDefinition& Definition, FString& Error) const override;
 	bool Initialize(UFOLDEntitySubsystem& Registry, UFOLDCharacterInstance& Character) const;
 };
 

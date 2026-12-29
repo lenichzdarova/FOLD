@@ -1,5 +1,6 @@
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbility.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbilityCombat.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -14,6 +15,12 @@ bool UFOLDAbilitySet::ValidateConfiguration(FString& OutError) const
 		if (!Type || Type->HasAnyClassFlags(CLASS_Abstract))
 		{
 			OutError = FString::Printf(TEXT("%s: Abilities[%d] requires a concrete ability"), *GetPathName(), Index);
+			return false;
+		}
+		if (Type->IsChildOf(UFOLDGameplayAbilityAttack::StaticClass()))
+		{
+			OutError = FString::Printf(TEXT("%s: assign attack ability %s to a weapon or unarmed mode instead of an ability set"),
+				*GetPathName(), *Type->GetName());
 			return false;
 		}
 		const auto* Ability = Cast<UFOLDGameplayAbility>(Type->GetDefaultObject());

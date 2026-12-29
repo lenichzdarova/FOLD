@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "FOLDCombatLog.generated.h"
 
-UENUM(BlueprintType)
+UENUM(BlueprintType, meta=(ScriptName="FOLDCombatEventKind"))
 enum class EFOLDCombatEvent : uint8 { Turn, Hit, Miss, Reload, Use, Switch, Join, End, Death, Skip, Equip };
 
 USTRUCT(BlueprintType)

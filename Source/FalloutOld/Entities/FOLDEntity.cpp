@@ -1,6 +1,7 @@
 #include "Entities/FOLDEntity.h"
 
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Items/FOLDItem.h"
 #include "Items/FOLDLoadout.h"
@@ -67,6 +68,8 @@ UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveCharacter(FGuid ID, UFOLDCh
 	}
 
 	FFOLDProgression Initial;
+	FString Error;
+	if (!UFOLDCharacterFeaturesFragment::Validate(Definition, Error)) return nullptr;
 	if (Definition)
 	{
 		if (!Definition->BuildProgression(Initial)) return nullptr;

@@ -3,6 +3,8 @@
 
 #include "AIController.h"
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
+#include "Combat/FOLDAttackOptions.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/World.h"
@@ -81,7 +83,8 @@ bool UFOLDTactics::Act(AFOLDCharacter& Agent, const TArray<AFOLDCharacter*>& Ene
 	const auto& Inventory = *Instance->Inventory;
 	const auto& Gear = Inventory.Gear();
 	auto* Held = Gear.Weapon();
-	const auto* Weapon = Held ? Held->Fragment<UFOLDWeaponFragment>() : nullptr;
+	const auto* Weapon = UFOLDWeaponUserComponent::ActiveWeapon(Agent);
+	const FFOLDAttackOptions Attacks(Agent);
 	float Nearest = Policy->SightRadius * Cell;
 	for (auto* Enemy : Enemies)
 	{
@@ -93,9 +96,7 @@ bool UFOLDTactics::Act(AFOLDCharacter& Agent, const TArray<AFOLDCharacter*>& Ene
 			Last.Position = Enemy->GetActorLocation();
 			Last.LastRound = Round;
 		}
-		Consider(EFOLDCombatAction::Unarmed, Enemy, 0.f);
-		if (Weapon)
-			for (const auto& Mode : Weapon->Modes) Consider(Mode.Action, Enemy, 0.f);
+		for (const auto* Mode : Attacks.Modes()) Consider(Mode->Action, Enemy, 0.f);
 	}
 
 	if (Health < 1.f)
@@ -108,7 +109,7 @@ bool UFOLDTactics::Act(AFOLDCharacter& Agent, const TArray<AFOLDCharacter*>& Ene
 		}
 	}
 	if (Weapon && Held->GetRounds() == 0) Consider(EFOLDCombatAction::Reload, nullptr, Policy->ReloadValue);
-	if (Last.SwitchedRound != Round && Best.Score <= Policy->ReloadValue)
+	if (Inventory.SupportsWeapons() && Last.SwitchedRound != Round && Best.Score <= Policy->ReloadValue)
 	{
 		auto* Other = Gear.InSlot(Gear.OtherHand());
 		if (Other && Other->Fragment<UFOLDWeaponFragment>()) Consider(EFOLDCombatAction::SwitchHand, nullptr, Policy->ReloadValue);

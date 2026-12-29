@@ -37,3 +37,28 @@ protected:
 private:
 	TWeakObjectPtr<const UFOLDCombatCommand> Pending;
 };
+
+// Granted only by the active hand. Modes on the same source share this spec.
+UCLASS(Abstract, Blueprintable)
+class FALLOUTOLD_API UFOLDGameplayAbilityAttack : public UFOLDGameplayAbilityCombat
+{
+	GENERATED_BODY()
+};
+
+UCLASS()
+class FALLOUTOLD_API UFOLDGameplayAbilityUnarmedAttack : public UFOLDGameplayAbilityAttack
+{
+	GENERATED_BODY()
+
+public:
+	UFOLDGameplayAbilityUnarmedAttack();
+};
+
+UCLASS()
+class FALLOUTOLD_API UFOLDGameplayAbilityWeaponAttack : public UFOLDGameplayAbilityAttack
+{
+	GENERATED_BODY()
+
+public:
+	UFOLDGameplayAbilityWeaponAttack();
+};

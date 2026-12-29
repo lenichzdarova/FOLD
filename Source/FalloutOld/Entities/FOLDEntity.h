@@ -6,6 +6,7 @@
 #include "FOLDEntity.generated.h"
 
 class UFOLDEntityExtensionComponent;
+class UFOLDEntityDefinition;
 class UFOLDCharacterDefinition;
 class UFOLDCharacterInstance;
 class UFOLDItemDefinition;
@@ -15,6 +16,10 @@ UCLASS(Abstract, BlueprintType, Blueprintable, EditInlineNew, DefaultToInstanced
 class FALLOUTOLD_API UFOLDEntityFragment : public UObject
 {
 	GENERATED_BODY()
+
+public:
+	// Cross-fragment constraints checked before creating or restoring a character.
+	virtual bool ValidateOwner(const UFOLDEntityDefinition& Definition, FString& Error) const { return true; }
 };
 
 UCLASS(Abstract, BlueprintType)

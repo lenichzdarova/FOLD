@@ -1,4 +1,8 @@
 #include "GameplayActors/FOLDCharacter.h"
+#include "AI/FOLDAIController.h"
+#include "Character/FOLDCharacterBody.h"
+#include "Character/FOLDCharacterFeatures.h"
+#include "Components/CapsuleComponent.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
@@ -12,6 +16,11 @@
 
 AFOLDCharacter::AFOLDCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+	AIControllerClass = AFOLDAIController::StaticClass();
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	Body = CreateDefaultSubobject<UFOLDCharacterBodyComponent>(TEXT("Body"));
+	Body->ApplyGeometry(*GetDefault<UFOLDCharacterBodyFragment>());
 	Presentation = CreateDefaultSubobject<UFOLDActionPresentation>(TEXT("Presentation"));
 	Combat = CreateDefaultSubobject<UFOLDCombatComponent>(TEXT("Combat"));
 	Health = CreateDefaultSubobject<UFOLDHealthComponent>(TEXT("Health"));
@@ -23,6 +32,24 @@ AFOLDCharacter::AFOLDCharacter(const FObjectInitializer& ObjectInitializer) : Su
 	IDComponent = CreateDefaultSubobject<UFOLDIdentityComponent>(TEXT("IDComponent"));
 	Interactable = CreateDefaultSubobject<UInteractableActorComponent>(TEXT("InteractableComponent"));
 }
+
+void AFOLDCharacter::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	if (const auto* Definition = Template.Get())
+	{
+		if (const auto* Shape = Definition->GetBody()) Body->ApplyGeometry(*Shape);
+	}
+}
+
+#if WITH_EDITOR
+void AFOLDCharacter::ConfigurePlacement(UFOLDCharacterDefinition& Definition, FGameplayTag InRoleTag)
+{
+	Template = &Definition;
+	IDComponent->Tag = InRoleTag;
+	Body->ApplyDefinition(Definition);
+}
+#endif
 
 void AFOLDCharacter::PreInitializeComponents()
 {
@@ -56,7 +83,7 @@ void AFOLDCharacter::BeginPlay()
 	}
 	auto* Candidate = Registry && (Template.IsNull() || Definition)
 		? Registry->ResolveCharacter(IDComponent->GetID(), Definition) : nullptr;
-	const bool bBound = EntityExtension->Bind(Candidate);
+	const bool bBound = EntityExtension->Bind(Candidate) && UFOLDCharacterFeaturesFragment::Install(*this);
 	if (bBound) CharacterExtension->Initialize(*AbilitySystemComponent);
 	Super::BeginPlay();
 	if (!IsValid(this) || IsActorBeingDestroyed()) return;
@@ -84,7 +111,7 @@ void AFOLDCharacter::OnActionsReady(const FActorInitStateChangedParams& Params)
 	// Installing an animation class can replace the anim instance. Link equipment layers afterwards.
 	const auto* Instance = GetEntityInstance();
 	if (const auto* Definition = Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr)
-		ApplyAppearance(*Definition);
+		Body->ApplyDefinition(*Definition);
 	if (!IsValid(this) || IsActorBeingDestroyed()) return;
 	Presentation->Refresh();
 	if (auto* Community = GetWorld()->GetSubsystem<UFOLDCommunity>()) Community->Register(*this);

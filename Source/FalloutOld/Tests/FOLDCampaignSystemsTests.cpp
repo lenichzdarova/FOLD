@@ -9,12 +9,18 @@
 #include "Character/FOLDProgressionSettings.h"
 #include "Dialogue/FOLDDialogueMemory.h"
 #include "Core/FOLDGameplayTags.h"
+#include "Core/Misc/FOLDStatics.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "Items/FOLDEconomy.h"
 #include "Items/FOLDItem.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/Crc.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
+#include "Serialization/ObjectAndNameAsStringProxyArchive.h"
 #include "Mechanics/Attributes/AttributeListConfig.h"
 #include "Mechanics/Skills/SkillListConfig.h"
 #include "SaveGame/FOLDSaveGame.h"
@@ -173,6 +179,50 @@ bool FFOLDStoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDLegacyActorTest, "FOLD.Save.ActorRedirect",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDLegacyActorTest::RunTest(const FString& Parameters)
+{
+	// Serialize the former class path with normal UE property sizes and a genuine slot header.
+	class FLegacyWriter final : public FObjectAndNameAsStringProxyArchive
+	{
+	public:
+		explicit FLegacyWriter(FMemoryWriter& Writer) : FObjectAndNameAsStringProxyArchive(Writer, false) {}
+		bool bWroteLegacyClass = false;
+		using FObjectAndNameAsStringProxyArchive::operator<<;
+		virtual FArchive& operator<<(UObject*& Object) override
+		{
+			if (Object != AFOLDCharacter::StaticClass()) return FObjectAndNameAsStringProxyArchive::operator<<(Object);
+			FString Path(TEXT("/Script/FalloutOld.FOLDHumanoid"));
+			InnerArchive << Path;
+			bWroteLegacyClass = true;
+			return *this;
+		}
+	};
+
+	auto* Save = NewObject<UFOLDSaveGame>();
+	const FGuid ID = FGuid::NewGuid();
+	Save->Actors.Add(ID).ActorSubtype = AFOLDCharacter::StaticClass();
+	TArray<uint8> Bytes;
+	if (!TestTrue(TEXT("Create UE header"), UGameplayStatics::SaveGameToMemory(Save, Bytes))) return false;
+	const int64 HeaderEnd = UGameplayStatics::StripSaveGameHeader(Bytes).Tell();
+	Bytes.SetNum(static_cast<int32>(HeaderEnd));
+	{
+		FMemoryWriter Writer(Bytes, true);
+		Writer.Seek(HeaderEnd);
+		FLegacyWriter Archive(Writer);
+		Save->Serialize(Archive);
+		if (!TestTrue(TEXT("Serialized old native class"), Archive.bWroteLegacyClass && !Archive.IsError())) return false;
+	}
+	const uint32 Checksum = FCrc::MemCrc32(Bytes.GetData(), Bytes.Num());
+	Bytes.Append(reinterpret_cast<const uint8*>(&Checksum), sizeof(Checksum));
+	auto* Loaded = UFOLDSaveGame::Decode(Bytes);
+	const auto* Actor = Loaded ? Loaded->Actors.Find(ID) : nullptr;
+	TestTrue(TEXT("Old slot restores the same ID with the common class"), Actor && Actor->ActorSubtype == AFOLDCharacter::StaticClass());
+	return true;
+}
+
 static UFOLDSaveGame* MakeVersionOneSave()
 {
 	auto* Save = NewObject<UFOLDSaveGame>();
@@ -321,6 +371,13 @@ bool FFOLDRouteTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Invalid origin"), Route.PickDestination(NAME_None, 25, Result, Arrival));
 	TestTrue(TEXT("Encounter boundary"), Route.PickDestination(Start, 25, Result, Arrival) && Result == Route.EncounterMap);
 	TestTrue(TEXT("Normal arrival"), Route.PickDestination(Start, 26, Result, Arrival) && Result == Route.Destination);
+	Route.Origin = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/UEDPIE_2_TestLocation.TestLocation")));
+	Route.Destination = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/UEDPIE_2_TestVillage.TestVillage")));
+	TestTrue(TEXT("PIE return trip uses the original packages"), Route.PickDestination(Start, 26, Result, Arrival)
+		&& UFOLDStatics::GetMapPackage(Result) == FName(TEXT("/Game/Maps/TestVillage")));
+	Route.Destination.Reset();
+	TestTrue(TEXT("Missing destination stays invalid"), UFOLDStatics::GetMapPackage(Route.Destination).IsNone());
+	TestFalse(TEXT("Reject empty return trip"), Route.PickDestination(Start, 26, Result, Arrival));
 	return true;
 }
 

@@ -1,11 +1,50 @@
 #include "CoreMinimal.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Components/SceneComponent.h"
+#if WITH_EDITOR
+#include "EdGraph/EdGraph.h"
+#include "EdGraph/EdGraphNode.h"
+#include "EdGraph/EdGraphPin.h"
+#include "Engine/Blueprint.h"
+#endif
+#include "Mechanics/Interaction/Interactable.h"
 #include "Misc/AutomationTest.h"
 #include "Navigation/FOLDGridPath.h"
 #include "Navigation/FOLDGridReservations.h"
+#include "Navigation/FOLDNavigationSubsystem.h"
 #include "Navigation/GridActor.h"
 #include "Navigation/NavTargetActor.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDApproachTest, "FOLD.Navigation.Approach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDApproachTest::RunTest(const FString& Parameters)
+{
+	const FBox Station(FVector(-30, -90, 0), FVector(30, 90, 120));
+	const FVector Feet(-600, 40, 0);
+	FVector Point = Feet;
+	int32 Probes = 0;
+	auto Probe = [&](const FVector& Desired, FVector& Out)
+	{
+		++Probes;
+		Out = Desired + FVector(0, 0, 2);
+		return Desired.Y > Station.Max.Y;
+	};
+	TestTrue(TEXT("Try another side when the facing side is blocked"),
+		FOLDNavigation::FindApproach(Station, Feet, 80.f, Probe, Point));
+	TestTrue(TEXT("Use projected floor outside the station"), Point == FVector(-30, 170, 2) && Probes == 2);
+	Probes = 0;
+	auto Blocked = [&](const FVector& Desired, FVector& Out)
+	{
+		if (++Probes == 1) TestTrue(TEXT("Nearest side first"), Desired == FVector(-110, 40, 0));
+		Out = Desired;
+		return false;
+	};
+	TestFalse(TEXT("No usable side"), FOLDNavigation::FindApproach(Station, Feet, 80.f, Blocked, Point));
+	TestTrue(TEXT("Bounded search leaves the output intact"), Probes == 4 && Point == FVector(-30, 170, 2));
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDGridPathTest, "FOLD.Grid.ShortestPath",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -175,8 +214,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDGridReservationsTest, "FOLD.Grid.Reservati
 bool FFOLDGridReservationsTest::RunTest(const FString& Parameters)
 {
 	FOLDGrid::FReservations Claims;
-	UObject* First = NewObject<UObject>();
-	UObject* Second = NewObject<UObject>();
+	auto* First = NewObject<USceneComponent>();
+	auto* Second = NewObject<USceneComponent>();
 	const FVector A(-50, 50, 0), B(50, 50, 0), C(150, 50, 0), Upper(50, 50, 300);
 	TestTrue(TEXT("Reserve entire first route"), Claims.TryClaim(*First, {A, B}));
 	const uint32 Revision = Claims.GetRevision();
@@ -210,6 +249,21 @@ bool FFOLDNavAssetsTest::RunTest(const FString& Parameters)
 	const UClass* Container = LoadClass<AActor>(nullptr, TEXT("/Game/Blueprints/BP_container.BP_container_C"));
 	TestTrue(TEXT("Grid actor redirect"), Grid && Grid->IsChildOf(AGridActor::StaticClass()));
 	TestTrue(TEXT("Container interface"), Container && Container->ImplementsInterface(UNavTargetActor::StaticClass()));
+	TestTrue(TEXT("Container interaction"), Container && Container->ImplementsInterface(UInteractable::StaticClass()));
+#if WITH_EDITOR
+	const auto* Blueprint = Container ? Cast<UBlueprint>(Container->ClassGeneratedBy) : nullptr;
+	if (!TestNotNull(TEXT("Container Blueprint"), Blueprint)) return false;
+	bool bConnected = false;
+	for (const UEdGraph* Graph : Blueprint->UbergraphPages)
+	{
+		for (const UEdGraphNode* Node : Graph->Nodes)
+		{
+			const auto* Pin = Node->FindPin(TEXT("Instigator"), EGPD_Output);
+			if (Pin && !Pin->bOrphanedPin && !Pin->LinkedTo.IsEmpty()) bConnected = true;
+		}
+	}
+	TestTrue(TEXT("Interact keeps the original Interactor connection on Instigator"), bConnected);
+#endif
 	return true;
 }
 #endif

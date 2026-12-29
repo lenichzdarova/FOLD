@@ -3,6 +3,7 @@
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "Items/FOLDItem.h"
 #include "Items/FOLDItemFragments.h"
 #include "Rules/FOLDRuleScope.h"
@@ -155,9 +156,22 @@ bool UFOLDInventory::Exchange(UFOLDInventory* Other, const TArray<UFOLDItemInsta
 	return true;
 }
 
+bool UFOLDInventory::SupportsEquipment() const
+{
+	const auto* Owner = GetTypedOuter<UFOLDCharacterInstance>();
+	return Owner && UFOLDCharacterFeaturesFragment::Supports(*Owner, UFOLDEquipmentUserComponent::StaticClass());
+}
+
+bool UFOLDInventory::SupportsWeapons() const
+{
+	const auto* Owner = GetTypedOuter<UFOLDCharacterInstance>();
+	return Owner && UFOLDCharacterFeaturesFragment::Supports(*Owner, UFOLDWeaponUserComponent::StaticClass());
+}
+
 bool UFOLDInventory::FitsSlot(const UFOLDItemInstance* Item, FGameplayTag Slot) const
 {
-	return !bUpdating && CanRemove(Item) && Item->Quantity == 1 && Equipment.ResolveSlot(*Item, Slot).IsValid();
+	return !bUpdating && CanRemove(Item) && Item->Quantity == 1 && SupportsEquipment()
+		&& (!Item->Fragment<UFOLDWeaponFragment>() || SupportsWeapons()) && Equipment.ResolveSlot(*Item, Slot).IsValid();
 }
 
 bool UFOLDInventory::CanEquip(const UFOLDItemInstance* Item) const
@@ -180,9 +194,11 @@ bool UFOLDInventory::Equip(UFOLDItemInstance* Item)
 bool UFOLDInventory::EquipIn(UFOLDItemInstance* Item, FGameplayTag Slot)
 {
 	if (!CanEquipIn(Item, Slot)) return false;
-	Equipment.Slots.Add(Equipment.ResolveSlot(*Item, Slot), Item);
+	const auto Resolved = Equipment.ResolveSlot(*Item, Slot);
+	Equipment.Slots.Add(Resolved, Item);
 	TGuardValue<bool> Guard(bUpdating, true);
 	GrantEquipment(*Item);
+	if (Resolved == Equipment.ActiveHand()) ActiveHandChanged.Broadcast();
 	return true;
 }
 
@@ -195,8 +211,10 @@ bool UFOLDInventory::RestoreEquipment(UFOLDItemInstance* Item, FGameplayTag Slot
 
 bool UFOLDInventory::SwitchHand()
 {
-	if (bUpdating) return false;
+	if (!CanSwitchHand()) return false;
+	TGuardValue<bool> Guard(bUpdating, true);
 	Equipment.bOffHand = !Equipment.bOffHand;
+	ActiveHandChanged.Broadcast();
 	return true;
 }
 
@@ -204,7 +222,7 @@ int32 UFOLDInventory::ReloadAmount() const
 {
 	const auto* Item = Equipment.Weapon();
 	const auto* Gun = Item ? Item->Fragment<UFOLDWeaponFragment>() : nullptr;
-	if (!Gun || !Gun->Ammunition || Gun->Capacity <= Item->Rounds || !Gun->Ammunition->bAmmunition) return 0;
+	if (!Gun || !SupportsWeapons() || !Gun->Ammunition || Gun->Capacity <= Item->Rounds || !Gun->Ammunition->bAmmunition) return 0;
 	const int32 Amount = static_cast<int32>(FMath::Min<int64>(Gun->Capacity - Item->Rounds, Count(Gun->Ammunition)));
 	return CanConsume(Gun->Ammunition, Amount) ? Amount : 0;
 }
@@ -221,14 +239,16 @@ bool UFOLDInventory::Reload()
 
 bool UFOLDInventory::Fire(UFOLDItemInstance* Weapon, int32 Rounds)
 {
-	if (bUpdating || !Weapon || Weapon != Equipment.Weapon() || Rounds < 1 || Weapon->Rounds < Rounds) return false;
+	if (bUpdating || !Weapon || Weapon != Equipment.Weapon() || !SupportsWeapons()
+		|| !Weapon->Fragment<UFOLDWeaponFragment>() || Rounds < 1 || Weapon->Rounds < Rounds) return false;
 	Weapon->Rounds -= Rounds;
 	return true;
 }
 
 bool UFOLDInventory::ThrowWeapon(UFOLDItemInstance* Weapon)
 {
-	if (bUpdating || !Weapon || Weapon != Equipment.Weapon() || Weapon->Rounds != 0) return false;
+	if (bUpdating || !Weapon || Weapon != Equipment.Weapon() || !SupportsWeapons()
+		|| !Weapon->Fragment<UFOLDWeaponFragment>() || Weapon->Rounds != 0) return false;
 	auto* Type = CastChecked<UFOLDItemDefinition>(Weapon->GetDefinition());
 	FFOLDRuleScope Scope(GetTypedOuter<UFOLDCharacterInstance>());
 	if (!Type->Allows(EFOLDItemOperation::Consume, Scope)) return false;
@@ -238,6 +258,7 @@ bool UFOLDInventory::ThrowWeapon(UFOLDItemInstance* Weapon)
 	Detach(*Weapon);
 	verify(GetTypedOuter<UFOLDEntitySubsystem>()->ReleaseItem(Weapon));
 	if (auto* ASC = AbilitySystem.Get()) ASC->RevokeAbilities(ID);
+	ActiveHandChanged.Broadcast();
 	return true;
 }
 
@@ -248,6 +269,7 @@ bool UFOLDInventory::Unequip(FGameplayTag Slot)
 
 	TGuardValue<bool> Guard(bUpdating, true);
 	if (auto* ASC = AbilitySystem.Get()) ASC->RevokeAbilities(Removed->GetInstanceID());
+	if (Slot == Equipment.ActiveHand()) ActiveHandChanged.Broadcast();
 	return true;
 }
 

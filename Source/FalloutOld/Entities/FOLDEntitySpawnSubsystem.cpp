@@ -1,6 +1,7 @@
 #include "Entities/FOLDEntitySpawnSubsystem.h"
 
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "Engine/World.h"
 #include "Entities/FOLDEntityExtensionComponent.h"
 #include "GameplayActors/FOLDCharacter.h"
@@ -20,7 +21,8 @@ namespace
 AFOLDCharacter* UFOLDEntitySpawnSubsystem::SpawnCharacter(UFOLDCharacterInstance* Character,
 	TSubclassOf<AFOLDCharacter> ActorClass, const FTransform& Transform)
 {
-	if (!CanSpawnEntity(*GetWorld(), Character, Transform) || !ActorClass || ActorClass->HasAnyClassFlags(CLASS_Abstract))
+	if (!ActorClass) ActorClass = AFOLDCharacter::StaticClass();
+	if (!CanSpawnEntity(*GetWorld(), Character, Transform) || ActorClass->HasAnyClassFlags(CLASS_Abstract))
 		return nullptr;
 
 	auto* Actor = GetWorld()->SpawnActorDeferred<AFOLDCharacter>(ActorClass.Get(), Transform, nullptr, nullptr,
@@ -28,7 +30,7 @@ AFOLDCharacter* UFOLDEntitySpawnSubsystem::SpawnCharacter(UFOLDCharacterInstance
 	if (!IsValid(Actor)) return nullptr;
 	Actor->IDComponent->SetID(Character->GetInstanceID());
 	Actor->Template = Cast<UFOLDCharacterDefinition>(Character->GetDefinition());
-	if (!Actor->EntityExtension->Bind(Character))
+	if (!Actor->EntityExtension->Bind(Character) || !UFOLDCharacterFeaturesFragment::Install(*Actor))
 	{
 		Actor->Destroy();
 		return nullptr;

@@ -6,6 +6,7 @@
 
 #include "AIController.h"
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Combat/FOLDEncounterRoster.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
@@ -18,6 +19,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameplayActors/FOLDCharacter.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 #include "Contracts/FOLDInteractionView.h"
@@ -44,6 +46,17 @@ const FFOLDShift* UFOLDCommunityFragment::Shift(int64 Minutes) const
 {
 	const int32 Hour = int32((Minutes / 60) % 24);
 	return Schedule.FindByPredicate([Hour](const FFOLDShift& Entry) { return Entry.Covers(Hour); });
+}
+
+bool UFOLDCommunityFragment::GetFollowGoal(const ACharacter& Leader, const FVector& FollowerFeet, FVector& OutGoal) const
+{
+	const FVector Feet = Leader.GetNavAgentLocation();
+	if (!FMath::IsFinite(FollowRange) || FollowRange <= 0.f
+		|| FVector::Dist2D(Feet, FollowerFeet) <= FollowRange) return false;
+	const FVector Goal = Feet - Leader.GetActorForwardVector().GetSafeNormal2D() * FollowRange;
+	if (FVector::Dist2D(Goal, FollowerFeet) < FollowRange * 0.5f) return false;
+	OutGoal = Goal;
+	return true;
 }
 
 void UFOLDCommunity::OnWorldBeginPlay(UWorld& InWorld)
@@ -73,7 +86,8 @@ void UFOLDCommunity::Register(AFOLDCharacter& Actor)
 			Snapshot.Home = Actor.GetActorLocation();
 			Snapshot.bHasHome = true;
 		}
-		Homes.Add(&Actor, Snapshot.Home);
+		// Slots store the actor origin. Move requests use the floor under the capsule.
+		Homes.Add(&Actor, Snapshot.Home + (Actor.GetNavAgentLocation() - Actor.GetActorLocation()));
 	}
 }
 
@@ -91,8 +105,13 @@ bool UFOLDCommunity::IsCompanion(const AFOLDCharacter& Actor) const
 	return Party && Actor.GetEntityInstance() && Party->ContainsMember(Actor.GetEntityInstance()->GetInstanceID());
 }
 
-bool UFOLDCommunity::CanTrade(const AFOLDCharacter& Merchant) const
+bool UFOLDCommunity::CanTrade(const AFOLDCharacter& Customer, const AFOLDCharacter& Merchant) const
 {
+	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	if (!Modes || Modes->IsInCombat() || Modes->IsChangingMode() || &Customer == &Merchant
+		|| Customer.GetWorld() != GetWorld() || Merchant.GetWorld() != GetWorld() || Customer.Health->bDead
+		|| !UFOLDCharacterFeaturesFragment::HasFeature(Customer, UFOLDBarterComponent::StaticClass())
+		|| !UFOLDCharacterFeaturesFragment::HasFeature(Merchant, UFOLDBarterComponent::StaticClass())) return false;
 	const auto* Profile = UFOLDCommunityFragment::Find(Merchant);
 	const auto* State = UGameInstance::GetSubsystem<UFOLDWorldStateSubsystem>(GetWorld()->GetGameInstance());
 	if (!Profile || !State || !Profile->bMerchant || Merchant.Health->bDead) return false;
@@ -167,11 +186,18 @@ void UFOLDCommunity::Pulse()
 			return;
 		}
 		if (Actor->Actions->GetActiveID().IsValid()) continue;
-		const auto* Current = Profile->Shift(State->GetMinutes());
-		if (!bFollower && !Current) continue;
-		const FVector Goal = bFollower ? Player->GetActorLocation() - Player->GetActorForwardVector() * Profile->FollowRange
-			: Homes.FindRef(Weak) + Current->Offset;
-		if (FVector::Dist2D(Goal, Actor->GetActorLocation()) < Profile->FollowRange * 0.5f) continue;
+		FVector Goal;
+		if (bFollower)
+		{
+			if (!Profile->GetFollowGoal(*Player, Actor->GetNavAgentLocation(), Goal)) continue;
+		}
+		else
+		{
+			const auto* Current = Profile->Shift(State->GetMinutes());
+			if (!Current) continue;
+			Goal = Homes.FindRef(Weak) + Current->Offset;
+			if (FVector::Dist2D(Goal, Actor->GetNavAgentLocation()) < Profile->FollowRange * 0.5f) continue;
+		}
 		FFOLDActionRequest Move;
 		Move.ActionTag = FOLDTags::MoveToLocation;
 		Move.Hit.Location = Goal;

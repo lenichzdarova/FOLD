@@ -4,9 +4,13 @@
 #include "Character/FOLDCharacterInstance.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Core/Misc/FOLDParty.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
 #include "World/FOLDCommunity.h"
 #include "World/FOLDWorldSnapshot.h"
 
@@ -36,6 +40,32 @@ bool FFOLDRoutineTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No early trigger"), Restored.Advance(59) && Restored.Karma == -30);
 	TestTrue(TEXT("Exactly once"), Restored.Advance(1) && Restored.Advance(60)
 		&& Restored.Karma == -25 && Restored.Events.IsEmpty() && Restored.IsValid());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDFollowTest, "FOLD.World.Follow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDFollowTest::RunTest(const FString& Parameters)
+{
+	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("Test world"), World)) return false;
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	auto* Leader = World->SpawnActor<ACharacter>(FVector(400, 50, 180), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("Leader"), Leader)) return false;
+	auto* Profile = NewObject<UFOLDCommunityFragment>();
+	Profile->FollowRange = 200.f;
+	const FVector Feet = Leader->GetNavAgentLocation();
+	FVector Goal = FVector::ZeroVector;
+	TestTrue(TEXT("Catch up at floor height"), Profile->GetFollowGoal(*Leader, Feet - FVector(600, 0, 0), Goal)
+		&& Goal.Equals(Feet - FVector(200, 0, 0)) && Goal.Z < Leader->GetActorLocation().Z);
+	TestFalse(TEXT("Keep the nearby arrival slot"), Profile->GetFollowGoal(*Leader, Feet + FVector(0, 120, 0), Goal));
+	TestFalse(TEXT("No repeated orders near the goal"), Profile->GetFollowGoal(*Leader, Feet - FVector(201, 0, 0), Goal));
 	return true;
 }
 

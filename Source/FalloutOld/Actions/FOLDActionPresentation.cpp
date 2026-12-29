@@ -4,6 +4,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Character/FOLDCharacterInstance.h"
+#include "Combat/FOLDAttackOptions.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameplayActors/FOLDCharacter.h"
@@ -74,8 +75,9 @@ float UFOLDActionPresentation::Prepare(const FFOLDCombatChoice& Choice, AActor* 
 	auto Kind = Choice.Action;
 	if (Kind == EFOLDCombatAction::Default)
 	{
-		const auto* Weapon = Item ? Item->Fragment<UFOLDWeaponFragment>() : nullptr;
-		Kind = Weapon && !Weapon->Modes.IsEmpty() ? Weapon->Modes[0].Action : EFOLDCombatAction::Unarmed;
+		const auto* Mode = FFOLDAttackOptions(*Actor).Find(Kind);
+		if (!Mode) return 0.f;
+		Kind = Mode->Action;
 	}
 	if (IsValid(Target))
 	{

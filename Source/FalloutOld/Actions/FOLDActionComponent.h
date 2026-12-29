@@ -127,6 +127,7 @@ private:
 	FTimerHandle ImpactTimer;
 	FTimerHandle QueueTimer;
 	FGuid PreparedWeapon;
+	FGameplayAbilitySpecHandle PreparedCombatHandle;
 	FGuid DispatchingID;
 	uint64 SubmissionSerial = 0;
 	bool bPathFailed = false;

@@ -28,6 +28,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Save")
 	EFOLDSlotResult LoadGame(const FString& Name);
 
+	TOptional<EFOLDSlotResult> SaveBlocker(const FString& Name) const;
+	TOptional<EFOLDSlotResult> LoadBlocker(const FString& Name) const;
+
 	bool HasPendingLoad() const { return Pending != nullptr; }
 	bool IsBusy() const { return bBusy || HasPendingLoad(); }
 	virtual void Deinitialize() override;

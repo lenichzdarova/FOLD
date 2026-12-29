@@ -1,5 +1,6 @@
 #include "SaveGame/FOLDGameplayActorData.h"
 
+#include "Character/FOLDCharacterFeatures.h"
 #include "Components/ActorComponent.h"
 #include "GameFramework/Actor.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
@@ -14,6 +15,7 @@ bool FFOLDGameplayActorData::IsRestorable() const
 	for (const auto& Component : Components)
 	{
 		if (!Component.ComponentSubtype || Component.ComponentSubtype->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated)
+			|| Component.ComponentSubtype->IsChildOf(UFOLDCharacterFeatureComponent::StaticClass())
 			|| Component.ComponentName.IsNone() || Names.Contains(Component.ComponentName)
 			|| Component.SerializedData.IsEmpty()) return false;
 

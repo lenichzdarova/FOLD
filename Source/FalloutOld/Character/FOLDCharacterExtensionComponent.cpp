@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "Character/FOLDHealthComponent.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
@@ -79,13 +80,20 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 	if (const auto* Experience = Scenario ? Scenario->GetExperience() : nullptr)
 	{
 		if (Experience->bEnableCombatCommands && Experience->bUseCampaign)
+		{
 			Grant(*Scenario, {UFOLDGameplayAbilityCombat::StaticClass()});
+			if (AbilitySystem.IsValid()) AbilitySystem->BindAttacks(Instance->Inventory);
+		}
 		for (const auto& Set : Experience->CharacterAbilitySets)
 		{
 			if (Set) Grant(*Scenario, Set->Abilities);
 		}
 	}
-	if (AbilitySystem.IsValid()) Instance->Inventory->BindAbilities(AbilitySystem.Get());
+	if (AbilitySystem.IsValid())
+	{
+		if (auto* Equipment = GetOwner()->FindComponentByClass<UFOLDEquipmentUserComponent>())
+			Equipment->Bind(*Instance->Inventory, *AbilitySystem.Get());
+	}
 }
 
 void UFOLDCharacterExtensionComponent::UpdateModeTag(FGameplayTag NewTag)
@@ -119,7 +127,8 @@ void UFOLDCharacterExtensionComponent::CaptureState()
 void UFOLDCharacterExtensionComponent::Shutdown()
 {
 	CaptureState();
-	if (auto* Instance = GetCharacterInstance()) Instance->Inventory->BindAbilities(nullptr);
+	if (AbilitySystem.IsValid()) AbilitySystem->BindAttacks(nullptr);
+	if (auto* Equipment = GetOwner()->FindComponentByClass<UFOLDEquipmentUserComponent>()) Equipment->Unbind();
 	if (auto* Modes = GetWorld() ? GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr)
 	{
 		Modes->ApplyModeTag().RemoveAll(this);

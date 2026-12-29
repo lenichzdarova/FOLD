@@ -7,6 +7,7 @@
 
 class UFOLDItemDefinition;
 class UFOLDAbilitySet;
+class UFOLDGameplayAbilityWeaponAttack;
 
 USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDProtection
@@ -46,6 +47,10 @@ class FALLOUTOLD_API UFOLDWeaponFragment : public UFOLDEntityFragment
 	GENERATED_BODY()
 
 public:
+	// Optional specialization. The native weapon ability also supports existing items.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Weapon", meta=(AllowAbstract="false"))
+	TSubclassOf<UFOLDGameplayAbilityWeaponAttack> AttackAbility;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Weapon")
 	TArray<FFOLDAttackMode> Modes;
 

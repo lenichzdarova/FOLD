@@ -12,7 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
-#include "GameplayActors/FOLDHumanoid.h"
+#include "GameplayActors/FOLDCharacter.h"
 #include "Misc/ScopeExit.h"
 #include "World/FOLDWorldObjects.h"
 #include "Travel/PlayerSpawnZone.h"
@@ -69,7 +69,7 @@ namespace
 			}
 			if (const auto* Pickup = Cast<AFOLDItemActor>(Entry)) bKey |= Pickup->ItemDefinition == Characters.Key;
 			if (const auto* Gate = Cast<AFOLDGate>(Entry)) bGate |= Gate->Key == Characters.Key;
-			const auto* Pawn = Cast<AFOLDHumanoid>(Entry);
+			const auto* Pawn = Cast<AFOLDCharacter>(Entry);
 			if (!Pawn) continue;
 			if (!Identity) return false;
 			if (!Characters.Hero) continue;
@@ -178,7 +178,7 @@ namespace
 
 		auto Place = [&](UFOLDCharacterDefinition* Type, FVector Position, float Yaw, FGameplayTag Role)
 		{
-			auto* Pawn = World.SpawnActor<AFOLDHumanoid>(Position, FRotator(0, Yaw, 0));
+			auto* Pawn = World.SpawnActor<AFOLDCharacter>(Position, FRotator(0, Yaw, 0));
 			if (!Pawn) return false;
 			Pawn->ConfigurePlacement(*Type, Role);
 			Pawn->SetActorLabel(Type->Name.ToString());

@@ -18,8 +18,9 @@
 #include "FOLDCharacter.generated.h"
 
 struct FActorInitStateChangedParams;
+class UFOLDCharacterBodyComponent;
 
-UCLASS(Blueprintable, Abstract)
+UCLASS(Blueprintable)
 class FALLOUTOLD_API AFOLDCharacter : public ACharacter, public IStorableObject, public IAbilitySystemInterface, public IFOLDEntityProvider
 {
 	GENERATED_BODY()
@@ -27,6 +28,9 @@ class FALLOUTOLD_API AFOLDCharacter : public ACharacter, public IStorableObject,
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Character")
 	TSoftObjectPtr<UFOLDCharacterDefinition> Template;
+
+	UPROPERTY(VisibleAnywhere, Category="Character")
+	TObjectPtr<UFOLDCharacterBodyComponent> Body;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Character")
 	TObjectPtr<UFOLDCharacterExtensionComponent> CharacterExtension;
@@ -50,6 +54,10 @@ public:
 	virtual UFOLDEntityInstance* GetEntityInstance() const override;
 	FString CharacterName() const;
 
+#if WITH_EDITOR
+	void ConfigurePlacement(UFOLDCharacterDefinition& Definition, FGameplayTag InRoleTag);
+#endif
+
 private:
 	friend class UFOLDEntitySpawnSubsystem;
 	void OnActionsReady(const FActorInitStateChangedParams& Params);
@@ -62,7 +70,7 @@ private:
 protected:
 	virtual void PreInitializeComponents() override;
 	virtual void BeginPlay() override;
-	virtual void ApplyAppearance(const UFOLDCharacterDefinition& Definition) {}
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Destroyed() override;
 

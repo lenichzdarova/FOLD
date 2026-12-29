@@ -1,10 +1,27 @@
 #include "Items/FOLDLoadout.h"
 
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "Items/FOLDEconomy.h"
 #include "Items/FOLDItem.h"
 #include "Items/FOLDItemFragments.h"
 #include "Misc/ScopeExit.h"
+
+bool UFOLDLoadoutFragment::ValidateOwner(const UFOLDEntityDefinition& Definition, FString& Error) const
+{
+	for (const auto& Entry : Items)
+	{
+		if (!Entry.Slot.IsValid() || !Entry.Item) continue;
+		const auto Required = Entry.Item->FindFragment(UFOLDWeaponFragment::StaticClass())
+			? UFOLDWeaponUserComponent::StaticClass() : UFOLDEquipmentUserComponent::StaticClass();
+		if (!UFOLDCharacterFeaturesFragment::Includes(Definition, Required))
+		{
+			Error = FString::Printf(TEXT("Equipping %s requires %s."), *Entry.Item->GetName(), *Required->GetName());
+			return false;
+		}
+	}
+	return true;
+}
 
 bool UFOLDLoadoutFragment::Initialize(UFOLDEntitySubsystem& Registry, UFOLDCharacterInstance& Character) const
 {

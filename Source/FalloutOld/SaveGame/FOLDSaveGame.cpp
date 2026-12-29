@@ -6,10 +6,37 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
 #include "Misc/PackageName.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/ObjectAndNameAsStringProxyArchive.h"
 
 namespace
 {
 	constexpr int32 MaxPayloadBytes = 64 * 1024 * 1024;
+
+	// Resolve renamed native classes before trying to load a missing package.
+	// Blueprint classes can still require a synchronous load on a fresh session.
+	class FFOLDSlotReader final : public FObjectAndNameAsStringProxyArchive
+	{
+	public:
+		explicit FFOLDSlotReader(FMemoryReader& Reader) : FObjectAndNameAsStringProxyArchive(Reader, false)
+		{
+			bResolveCoreRedirects = true;
+		}
+
+		using FObjectAndNameAsStringProxyArchive::operator<<;
+		virtual FArchive& operator<<(UObject*& Object) override
+		{
+			const int64 Start = Tell();
+			FObjectAndNameAsStringProxyArchive::operator<<(Object);
+			if (!Object && !IsError())
+			{
+				Seek(Start);
+				TGuardValue<bool> AllowLoad(bLoadIfFindFails, true);
+				FObjectAndNameAsStringProxyArchive::operator<<(Object);
+			}
+			return *this;
+		}
+	};
 
 	bool ValidResources(const FFOLDCharacterState& State)
 	{
@@ -157,5 +184,10 @@ UFOLDSaveGame* UFOLDSaveGame::Decode(TArray<uint8>& Bytes)
 	FMemory::Memcpy(&Stored, Bytes.GetData() + Size, sizeof(Stored));
 	if (Stored != FCrc::MemCrc32(Bytes.GetData(), Size)) return nullptr;
 	Bytes.SetNum(Size);
-	return Cast<UFOLDSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
+	auto Reader = UGameplayStatics::StripSaveGameHeader(Bytes);
+	if (Reader.IsError() || Reader.AtEnd()) return nullptr;
+	auto* Save = NewObject<UFOLDSaveGame>();
+	FFOLDSlotReader Archive(Reader);
+	Save->Serialize(Archive);
+	return !Archive.IsError() && !Reader.IsError() && Reader.Tell() == Size ? Save : nullptr;
 }

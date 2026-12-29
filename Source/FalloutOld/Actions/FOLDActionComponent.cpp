@@ -10,6 +10,7 @@
 #include "Character/FOLDCharacterInstance.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityCombat.h"
+#include "GameplayAbilities/FOLDAbilitySystemComponent.h"
 #include "Engine/GameInstance.h"
 #include "GameplayAbilities/Costs/FOLDAbilityCost.h"
 #include "GameplayActors/FOLDCharacter.h"
@@ -157,12 +158,12 @@ void UFOLDActionComponent::CommitCombat()
 		Actor->Presentation->Interrupt();
 		return Notify(ID, Result == EFOLDActionResult::Success ? EFOLDActionResult::Cancelled : Result);
 	}
-	auto* Executor = AbilitySystem.Get();
-	const auto* Spec = Executor ? Executor->FindAbilitySpecFromClass(UFOLDGameplayAbilityCombat::StaticClass()) : nullptr;
-	if (!Spec)
+	auto* Executor = Cast<UFOLDAbilitySystemComponent>(AbilitySystem.Get());
+	const auto* Spec = Executor ? Executor->FindCombatSpec(Request.Combat) : nullptr;
+	if (!Spec || Spec->Handle != PreparedCombatHandle)
 	{
 		Actor->Presentation->Interrupt();
-		return Notify(ID, EFOLDActionResult::NotReady);
+		return Notify(ID, EFOLDActionResult::Cancelled);
 	}
 	const auto CombatHandle = Spec->Handle;
 	auto* Command = NewObject<UFOLDCombatCommand>(this);
@@ -264,7 +265,10 @@ FGuid UFOLDActionComponent::Dispatch(FFOLDActionRequest Request)
 	{
 		auto* Actor = CastChecked<AFOLDCharacter>(GetOwner());
 		const auto* Character = Actor->CharacterExtension->GetCharacterInstance();
-		if (!Character) return Finish(EFOLDActionResult::NotReady);
+		const auto* Executor = Cast<UFOLDAbilitySystemComponent>(AbilitySystem.Get());
+		const auto* Spec = Executor ? Executor->FindCombatSpec(Request.Combat) : nullptr;
+		if (!Character || !Spec) return Finish(EFOLDActionResult::NotReady);
+		PreparedCombatHandle = Spec->Handle;
 		const auto* Item = Character->Inventory->Gear().Weapon();
 		PreparedWeapon = Item ? Item->GetInstanceID() : FGuid();
 		Request.RequestID = ID;

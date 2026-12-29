@@ -15,6 +15,12 @@ FName UFOLDStatics::GetMapPackage(const UWorld& World)
 	return FName(*UWorld::RemovePIEPrefix(World.GetOutermost()->GetName(), nullptr));
 }
 
+FName UFOLDStatics::GetMapPackage(const TSoftObjectPtr<UWorld>& Map)
+{
+	// A soft reference to a previously visited world may already point at its PIE copy.
+	return FName(*UWorld::RemovePIEPrefix(Map.ToSoftObjectPath().GetLongPackageName(), nullptr));
+}
+
 AActor* UFOLDStatics::GetPlayerCharacter(UObject* WorldContext)
 {
 	UWorld* World = GetWorldFromContext(WorldContext);

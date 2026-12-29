@@ -1,5 +1,7 @@
 #include "Items/FOLDEconomy.h"
 
+#include "Character/FOLDCharacterFeatures.h"
+#include "Character/FOLDCharacterInstance.h"
 #include "Items/FOLDInventory.h"
 #include "Items/FOLDItem.h"
 
@@ -50,6 +52,12 @@ bool UFOLDEconomy::Trade(UFOLDInventory* Customer, UFOLDInventory* Vendor,
 	const TArray<UFOLDItemInstance*>& Payment, const TArray<UFOLDItemInstance*>& Goods)
 {
 	if (!IsValid(Customer) || !IsValid(Vendor) || Goods.IsEmpty()) return false;
+	for (const auto* Inventory : { Customer, Vendor })
+	{
+		const auto* Owner = Inventory->GetTypedOuter<UFOLDCharacterInstance>();
+		if (!Owner || !UFOLDCharacterFeaturesFragment::Supports(*Owner, UFOLDBarterComponent::StaticClass()))
+			return false;
+	}
 	const int64 Asking = Price(Goods);
 	return Asking >= 0 && Price(Payment) >= Asking && Customer->Exchange(Vendor, Payment, Goods);
 }

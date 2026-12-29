@@ -1,6 +1,8 @@
 #include "Combat/FOLDCombatPlan.h"
 
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
+#include "Combat/FOLDAttackOptions.h"
 #include "Combat/FOLDCombatRules.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Core/FOLDGameplayTags.h"
@@ -24,15 +26,6 @@ int32 FFOLDCombatPlan::ArmorClass(const UFOLDCharacterInstance& Character)
 	const auto* Armor = Suit ? Suit->Fragment<UFOLDArmorFragment>() : nullptr;
 	return FMath::Clamp(Character.ReadStats().ArmorClass, 0, 1000)
 		+ (Armor ? FMath::Clamp(Armor->ArmorClass, 0, 1000) : 0);
-
-	bool ValidMode(const FFOLDAttackMode& Mode)
-	{
-		return Mode.Action >= EPlanAction::Unarmed && Mode.Action <= EPlanAction::Throw
-			&& Mode.Skill.IsValid() && Mode.Cost > 0 && Mode.MinDamage >= 0
-			&& Mode.MaxDamage >= Mode.MinDamage && Mode.MaxDamage <= 100000
-			&& FMath::IsWithinInclusive(Mode.Projectiles, 1, 100)
-			&& FMath::IsFinite(Mode.RangeInCells) && Mode.RangeInCells > 0.f;
-	}
 }
 
 EFOLDActionResult FFOLDCombatPlan::Build(const UFOLDCombatSubsystem& Combat, AFOLDCharacter& Source,
@@ -44,7 +37,7 @@ EFOLDActionResult FFOLDCombatPlan::Build(const UFOLDCombatSubsystem& Combat, AFO
 	const auto& Inventory = *Instance->Inventory;
 	Command = Choice;
 	Weapon = Inventory.Gear().Weapon();
-	const auto* Gun = Weapon ? Weapon->Fragment<UFOLDWeaponFragment>() : nullptr;
+	const auto* Gun = UFOLDWeaponUserComponent::ActiveWeapon(Source);
 	auto Ready = [this](int32 Points, bool bAllowed)
 	{
 		Cost = Points;
@@ -54,7 +47,7 @@ EFOLDActionResult FFOLDCombatPlan::Build(const UFOLDCombatSubsystem& Combat, AFO
 	switch (Choice.Action)
 	{
 	case EPlanAction::SwitchHand:
-		return Ready(Rules->SwitchCost, true);
+		return Ready(Rules->SwitchCost, Inventory.CanSwitchHand());
 	case EPlanAction::Equip:
 		return Ready(Rules->EquipCost, Inventory.CanEquipIn(Choice.Item, Choice.Slot));
 	case EPlanAction::Unequip:
@@ -75,22 +68,11 @@ EFOLDActionResult FFOLDCombatPlan::Build(const UFOLDCombatSubsystem& Combat, AFO
 	if (!Combat.HasEncounter() || !IsValid(Target) || Target->IsActorBeingDestroyed() || Target->Health->bDead
 		|| !Combat.IsHostile(&Source, Target) || !Target->CharacterExtension->GetCharacterInstance())
 		return EPlanResult::InvalidTarget;
-	if (Choice.Action == EPlanAction::Unarmed || (!Weapon && Choice.Action == EPlanAction::Default))
-	{
-		Mode = Rules->Unarmed;
-		if (Mode.Action != EPlanAction::Unarmed) return EPlanResult::RequirementsNotMet;
-	}
-	else
-	{
-		const auto* Selected = Gun ? Gun->Modes.FindByPredicate([&Choice](const FFOLDAttackMode& Entry)
-		{
-			return Choice.Action == EPlanAction::Default || Choice.Action == Entry.Action;
-		}) : nullptr;
-		if (!Selected) return EPlanResult::RequirementsNotMet;
-		Mode = *Selected;
-	}
+	const auto* Selected = FFOLDAttackOptions(Source).Find(Choice.Action);
+	if (!Selected) return EPlanResult::RequirementsNotMet;
+	Mode = *Selected;
 	Command.Action = Mode.Action;
-	if (!ValidMode(Mode) || (Mode.Action == EPlanAction::Aimed && !Rules->Zones.Contains(Choice.Part)))
+	if (Mode.Action == EPlanAction::Aimed && !Rules->Zones.Contains(Choice.Part))
 		return EPlanResult::RequirementsNotMet;
 	if (Mode.Action == EPlanAction::Throw)
 	{
@@ -173,6 +155,8 @@ void FFOLDCombatPlan::Calculate(const AFOLDCharacter& Source, const AFOLDCharact
 bool FFOLDCombatPlan::ResolveAttack(AFOLDCharacter& Source, AFOLDCharacter& Target, FFOLDCombatEvent& Event) const
 {
 	auto& Inventory = *Source.CharacterExtension->GetCharacterInstance()->Inventory;
+	if (!FFOLDAttackOptions(Source).Find(Mode.Action)) return false;
+	if (Mode.Action != EPlanAction::Unarmed && Weapon != Inventory.Gear().Weapon()) return false;
 	if (Mode.Action == EPlanAction::Throw)
 	{
 		if (!Inventory.ThrowWeapon(Weapon)) return false;

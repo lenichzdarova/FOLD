@@ -1,6 +1,7 @@
 #include "CoreMinimal.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Components/SceneComponent.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Engine/World.h"
@@ -42,8 +43,8 @@ bool FFOLDPlayModeTransitions::RunTest(const FString& Parameters)
 
 	FFOLDMovePlan Route;
 	Route.Steps.Add(FVector(50, 50, 0));
-	auto* Owner = NewObject<UObject>();
-	auto* Other = NewObject<UObject>();
+	auto* Owner = NewObject<USceneComponent>();
+	auto* Other = NewObject<USceneComponent>();
 	TestFalse(TEXT("No reservations during exploration"), Navigation->ReserveRoute(*Owner, Route));
 	TestTrue(TEXT("Initial exploration"), Modes->GetModeTag() == FOLDTags::ModeExploration);
 	TestFalse(TEXT("No-op"), Modes->SetMode(EFOLDPlayMode::Exploration));

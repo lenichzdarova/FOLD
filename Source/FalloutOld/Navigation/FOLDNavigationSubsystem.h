@@ -12,6 +12,13 @@ class APawn;
 class UNavigationQueryFilter;
 struct FAIMoveRequest;
 
+namespace FOLDNavigation
+{
+	// Try the nearest point on each side of an obstacle, closest side first.
+	bool FindApproach(const FBox& Bounds, const FVector& Feet, float Offset,
+		TFunctionRef<bool(const FVector&, FVector&)> Probe, FVector& Out);
+}
+
 // Transient, synchronous plan. No commands, transforms or AP change during planning.
 struct FALLOUTOLD_API FFOLDCombatPlacement
 {

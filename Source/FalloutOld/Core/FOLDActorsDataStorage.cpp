@@ -1,5 +1,6 @@
 #include "Core/FOLDActorsDataStorage.h"
 
+#include "Character/FOLDCharacterFeatures.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "SaveGame/Serializer.h"
@@ -33,7 +34,7 @@ bool UFOLDActorsDataStorage::StoreActors(const TMap<FGuid, TWeakObjectPtr<AActor
 		for (UActorComponent* Component : Components)
 		{
 			if (!IsValid(Component)) return false;
-			if (Visuals && Visuals->OwnsVisual(Component)) continue;
+			if (Component->IsA<UFOLDCharacterFeatureComponent>() || (Visuals && Visuals->OwnsVisual(Component))) continue;
 			auto& Record = Data.Components.AddDefaulted_GetRef();
 			Record.ComponentSubtype = Component->GetClass();
 			Record.ComponentName = Component->GetFName();

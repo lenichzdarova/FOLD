@@ -1,6 +1,7 @@
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
 
 #include "Abilities/GameplayAbility.h"
+#include "GameplayAbilities/Abilities/FOLDGameplayAbilityCombat.h"
 
 void UFOLDAbilitySystemComponent::GrantAbilities(FGuid SourceID, UObject& Source,
 	const TArray<TSubclassOf<UGameplayAbility>>& Types)
@@ -8,7 +9,7 @@ void UFOLDAbilitySystemComponent::GrantAbilities(FGuid SourceID, UObject& Source
 	if (!SourceID.IsValid() || !IsValid(&Source)) return;
 	for (const auto& Type : Types)
 	{
-		if (!Type || Type->HasAnyClassFlags(CLASS_Abstract)) continue;
+		if (!Type || Type->HasAnyClassFlags(CLASS_Abstract) || Type->IsChildOf(UFOLDGameplayAbilityAttack::StaticClass())) continue;
 		auto& Providers = Grants.FindOrAdd(Type).Providers;
 		if (Providers.ContainsByPredicate([SourceID](const FProvider& Entry) { return Entry.ID == SourceID; })) continue;
 

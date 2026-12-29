@@ -3,6 +3,7 @@
 #include "AI/FOLDTactics.h"
 #include "Animation/AnimInstance.h"
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Dialogue/FOLDDialogueDefinition.h"
@@ -268,6 +269,7 @@ bool FOLDFoundation::PrepareSandbox(EMode Mode, FString& Error)
 		[&](UFOLDCharacterDefinition& Type)
 	{
 		Type.Name = NSLOCTEXT("FOLDRange", "Medic", "Фельдшер");
+		Fragment<UFOLDCharacterFeaturesFragment>(Type).Components = {UFOLDDialogueParticipantComponent::StaticClass()};
 		Fragment<UFOLDDialogueFragment>(Type).Offers.AddDefaulted_GetRef().Dialogue = MedicTalk;
 		Fragment<UFOLDLoadoutFragment>(Type).Items.Add({Items.Aid, 5, {}, 0});
 		return Appearance(Type, TEXT("Manny"));

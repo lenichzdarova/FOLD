@@ -1,5 +1,6 @@
 #include "FOLDFoundation.h"
 #include "FOLDRangeAssets.h"
+#include "UI/FOLDRetroTheme.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
@@ -115,6 +116,24 @@ bool FOLDFoundation::NeedsSetup()
 bool FOLDFoundation::Run(EMode Mode, FString& Error)
 {
 	Error.Reset();
+	if (Mode == EMode::ValidateOnly)
+	{
+		const auto* Theme = UFOLDRetroTheme::Get();
+		if (!Theme)
+		{
+			Error = TEXT("Missing /Game/UI/Retro/DA_Retro. Run FOLDRetroImport.");
+			return false;
+		}
+		if (!Theme->IsComplete(Error)) return false;
+		for (const auto& Pair : Theme->Artwork)
+		{
+			if (!Pair.Key.TryLoad())
+			{
+				Error = TEXT("Missing Retro definition ") + Pair.Key.ToString();
+				return false;
+			}
+		}
+	}
 	const auto* Manager = Cast<UFOLDAssetManager>(UAssetManager::GetIfInitialized());
 	const FString EntryMap = FPackageName::ObjectPathToPackageName(UGameMapsSettings::GetGameDefaultMap());
 	if (!Manager || Manager->GetGameDataAsset().ToSoftObjectPath().GetLongPackageName() != ProjectPackage)

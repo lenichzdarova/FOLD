@@ -5,6 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "FOLDCommunity.generated.h"
 
+class ACharacter;
 class AFOLDCharacter;
 
 USTRUCT()
@@ -59,6 +60,7 @@ public:
 	TArray<FFOLDShift> Schedule;
 
 	const FFOLDShift* Shift(int64 Minutes) const;
+	bool GetFollowGoal(const ACharacter& Leader, const FVector& FollowerFeet, FVector& OutGoal) const;
 	static const UFOLDCommunityFragment* Find(const AFOLDCharacter& Actor);
 };
 
@@ -73,7 +75,7 @@ public:
 
 	void Register(AFOLDCharacter& Actor);
 	void ReportTheft(AFOLDCharacter& Offender, FGameplayTag OwnerFaction);
-	bool CanTrade(const AFOLDCharacter& Merchant) const;
+	bool CanTrade(const AFOLDCharacter& Customer, const AFOLDCharacter& Merchant) const;
 	bool IsCompanion(const AFOLDCharacter& Actor) const;
 
 private:

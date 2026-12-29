@@ -1,7 +1,11 @@
 #include "CoreMinimal.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Character/FOLDCharacterBody.h"
 #include "Character/FOLDCharacterInstance.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Entities/FOLDEntityExtensionComponent.h"
@@ -9,6 +13,10 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "Items/FOLDItem.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
+#if WITH_EDITOR
+#include "Misc/DataValidation.h"
+#endif
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDEntityIdentityTest, "FOLD.Entity.Identity",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -73,6 +81,7 @@ bool FFOLDEntityRepresentationTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("World"), World)) return false;
 	auto* GI = NewObject<UGameInstance>();
 	World->SetGameInstance(GI);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
 	auto* Registry = NewObject<UFOLDEntitySubsystem>(GI);
 	auto* Spawn = World->GetSubsystem<UFOLDEntitySpawnSubsystem>();
 	auto* Type = NewObject<UFOLDItemDefinition>();
@@ -110,7 +119,69 @@ bool FFOLDEntityRepresentationTest::RunTest(const FString& Parameters)
 		auto* Foreign = NewObject<UFOLDEntitySubsystem>(NewObject<UGameInstance>());
 		TestNull(TEXT("No foreign game instance"), Spawn->SpawnItem(Foreign->CreateItem(Type), At));
 	}
+	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDEntityCompositionTest, "FOLD.Entity.Composition",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDEntityCompositionTest::RunTest(const FString& Parameters)
+{
+	FSoftClassPath Legacy(TEXT("/Script/FalloutOld.FOLDHumanoid"));
+	Legacy.FixupCoreRedirects();
+	TestTrue(TEXT("Redirect old placements"), Legacy.ResolveClass() == AFOLDCharacter::StaticClass());
+
+	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("Test world"), World)) return false;
+	auto* GI = NewObject<UGameInstance>();
+	World->SetGameInstance(GI);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	auto* Spawn = World->GetSubsystem<UFOLDEntitySpawnSubsystem>();
+	if (!TestNotNull(TEXT("Spawn service"), Spawn)) return false;
+	auto* Registry = NewObject<UFOLDEntitySubsystem>(GI);
+	auto* Standard = Registry->ResolveCharacter(FGuid::NewGuid(), NewObject<UFOLDCharacterDefinition>());
+	auto* Type = NewObject<UFOLDCharacterDefinition>();
+	auto* Shape = NewObject<UFOLDCharacterBodyFragment>(Type);
+	Shape->Radius = 24.f;
+	Shape->HalfHeight = 32.f;
+	Shape->MeshOffset = FVector(3, 0, 2);
+	Shape->MeshRotation = FRotator::ZeroRotator;
+	Type->Fragments.Add(Shape);
+	auto* Small = Registry->ResolveCharacter(FGuid::NewGuid(), Type);
+	auto* First = Spawn->SpawnCharacter(Standard, nullptr, FTransform::Identity);
+	auto* Second = Spawn->SpawnCharacter(Small, nullptr, FTransform(FVector(300, 0, 0)));
+	if (!TestTrue(TEXT("Both definitions spawn without a subclass"), First && Second)) return false;
+	TestTrue(TEXT("Shared representation class"), First->GetClass() == AFOLDCharacter::StaticClass()
+		&& Second->GetClass() == First->GetClass());
+	TestTrue(TEXT("Existing definitions keep original proportions"), First->GetCapsuleComponent()->GetUnscaledCapsuleRadius() == 40.f
+		&& First->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() == 96.f
+		&& First->GetMesh()->GetRelativeLocation().Equals(FVector(0, 0, -96)));
+	TestTrue(TEXT("Fragment sizes the other capsule"), Second->GetCapsuleComponent()->GetUnscaledCapsuleRadius() == 24.f
+		&& Second->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() == 32.f);
+	TestTrue(TEXT("Model anchored at capsule bottom"), Second->GetMesh()->GetRelativeLocation().Equals(FVector(3, 0, -30))
+		&& Second->GetMesh()->GetRelativeRotation().IsNearlyZero());
+#if WITH_EDITOR
+	FDataValidationContext Valid;
+	TestTrue(TEXT("Valid geometry"), Type->IsDataValid(Valid) == EDataValidationResult::Valid);
+	Type->Fragments.Add(NewObject<UFOLDCharacterBodyFragment>(Type));
+	FDataValidationContext Extra;
+	TestTrue(TEXT("Reject competing fragments"), Type->IsDataValid(Extra) == EDataValidationResult::Invalid);
+	Type->Fragments.Pop();
+#endif
+	Shape->HalfHeight = 10.f;
+	Second->Body->ApplyGeometry(*Shape);
+	TestEqual(TEXT("Invalid geometry preserves the capsule"), Second->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), 32.f);
+#if WITH_EDITOR
+	FDataValidationContext Invalid;
+	TestTrue(TEXT("Reject inverted dimensions"), Type->IsDataValid(Invalid) == EDataValidationResult::Invalid);
+#endif
 	return true;
 }
 
@@ -133,6 +204,7 @@ bool FFOLDEntityCharacterTest::RunTest(const FString& Parameters)
 		auto* World = UWorld::CreateWorld(EWorldType::Game, false);
 		if (!TestNotNull(TEXT("Test world"), World)) return false;
 		World->SetGameInstance(GI);
+		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
 		auto* Spawn = World->GetSubsystem<UFOLDEntitySpawnSubsystem>();
 		auto* Avatar = Spawn ? Spawn->SpawnCharacter(Character, Type, FTransform::Identity) : nullptr;
 		if (TestNotNull(TEXT("Bind character in world"), Avatar))
@@ -142,6 +214,7 @@ bool FFOLDEntityCharacterTest::RunTest(const FString& Parameters)
 			TestNull(TEXT("Reject duplicate avatar"), Spawn->SpawnCharacter(Character, Type, FTransform::Identity));
 			Avatar->Destroy();
 		}
+		GEngine->DestroyWorldContext(World);
 		World->DestroyWorld(false);
 		TestNull(TEXT("Release old avatar"), Character->GetRepresentation());
 	}

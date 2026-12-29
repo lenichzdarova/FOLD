@@ -7,6 +7,7 @@
 #include "Core/FOLDActorsDataStorage.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Core/FOLDWorldRestore.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -27,7 +28,12 @@ bool FFOLDWorldRestoreTest::RunTest(const FString& Parameters)
 {
 	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
 	if (!TestNotNull(TEXT("Test world"), World)) return false;
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
 	auto* Roles = World->GetSubsystem<UFOLDActorRefSubsystem>();
 	if (!TestNotNull(TEXT("World role registry"), Roles)) return false;
 

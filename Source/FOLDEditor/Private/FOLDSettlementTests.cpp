@@ -41,11 +41,15 @@ bool FFOLDDeliveryTest::RunTest(const FString& Parameters)
 		&& Plan.State.Reputation.FindRef(FOLDTags::Settlers) == 10 && Plan.State.Quests.Contains(Quest)
 		&& Plan.State.Quests.FindRef(Quest).IsNone());
 	if (!TestEqual(TEXT("One follow-up"), Plan.Scheduled.Num(), 1)) return false;
-	const auto& Event = Plan.Scheduled[0];
+	// Starting the next conversation replaces Plan, including its scheduled events.
+	const auto Event = Plan.Scheduled[0];
 	FFOLDWorldState World;
 	TestFalse(TEXT("No news yet"), Visit(2));
-	TestTrue(TEXT("Recovery"), World.Schedule(Event.Amount, Event.Delayed).IsValid()
-		&& World.Advance(60) && World.Karma == 5);
+	if (!TestTrue(TEXT("Schedule recovery"), World.Schedule(Event.Amount, Event.Delayed).IsValid())) return false;
+	TestTrue(TEXT("No recovery before one hour"), World.Advance(59) && World.Karma == 0);
+	Plan.State.Facts = World.Facts;
+	TestFalse(TEXT("No early dialogue branch"), Visit(2));
+	TestTrue(TEXT("Recovery at one hour"), World.Advance(1) && World.Karma == 5);
 	Plan.State.Facts = World.Facts;
 	TestTrue(TEXT("New dialogue branch"), Visit(2));
 	return true;

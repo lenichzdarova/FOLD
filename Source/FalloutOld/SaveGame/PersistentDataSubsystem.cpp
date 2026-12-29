@@ -1,6 +1,7 @@
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "SaveGame/FOLDSlotStorage.h"
 
+#include "Character/FOLDCharacterFeatures.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDActorsDataStorage.h"
@@ -108,19 +109,24 @@ bool UPersistentDataSubsystem::Capture(UFOLDSaveGame& Save)
 	return Save.ValidateReferences();
 }
 
-EFOLDSlotResult UPersistentDataSubsystem::SaveGame(const FString& Name)
+TOptional<EFOLDSlotResult> UPersistentDataSubsystem::SaveBlocker(const FString& Name) const
 {
 	if (!ValidSlotName(Name)) return EFOLDSlotResult::InvalidName;
 	const auto* Travel = GetGameInstance()->GetSubsystem<ULevelTransitionSubsystem>();
 	if (IsBusy() || (Travel && Travel->HasPendingTravel())) return EFOLDSlotResult::Busy;
-	TGuardValue<bool> Guard(bBusy, true);
 	auto* World = GetWorld();
 	if (UFOLDDialogueSubsystem::IsTalking(World)) return EFOLDSlotResult::Busy;
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(World);
 	const auto* Modes = World ? World->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr;
 	if (!Modes || !Manager || !Manager->IsReady() || !Manager->GetExperience()->bUseCampaign
 		|| Modes->IsInCombat() || Modes->IsApplyingMode()) return EFOLDSlotResult::NotReady;
+	return {};
+}
 
+EFOLDSlotResult UPersistentDataSubsystem::SaveGame(const FString& Name)
+{
+	if (const auto Reason = SaveBlocker(Name)) return Reason.GetValue();
+	TGuardValue<bool> Guard(bBusy, true);
 	TStrongObjectPtr<UFOLDSaveGame> Save(NewObject<UFOLDSaveGame>());
 	TArray<uint8> Bytes;
 	if (!Capture(*Save.Get()) || !UFOLDSaveGame::Encode(Save.Get(), Bytes)) return EFOLDSlotResult::WriteFailed;
@@ -155,6 +161,8 @@ bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
 		const auto& Record = Pair.Value;
 		auto* Type = Cast<UFOLDCharacterDefinition>(Record.Definition.Resolve());
 		if (!Type && (Record.Definition.ID.IsValid() || !Record.Definition.Asset.IsNull())) return false;
+		FString Error;
+		if (!UFOLDCharacterFeaturesFragment::Validate(Type, Error)) return false;
 		auto* Character = NewObject<UFOLDCharacterInstance>(Registry);
 		Staged.Add(Pair.Key, Character);
 		Character->InstanceID = Pair.Key;
@@ -177,7 +185,7 @@ bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
 	return true;
 }
 
-EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
+TOptional<EFOLDSlotResult> UPersistentDataSubsystem::LoadBlocker(const FString& Name) const
 {
 	if (!ValidSlotName(Name)) return EFOLDSlotResult::InvalidName;
 	const auto* Travel = GetGameInstance()->GetSubsystem<ULevelTransitionSubsystem>();
@@ -188,8 +196,13 @@ EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	if (Manager && !Manager->IsReady() && Manager->GetState() != EFOLDExperienceState::Failed)
 		return EFOLDSlotResult::NotReady;
-	TGuardValue<bool> Guard(bBusy, true);
+	return {};
+}
 
+EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
+{
+	if (const auto Reason = LoadBlocker(Name)) return Reason.GetValue();
+	TGuardValue<bool> Guard(bBusy, true);
 	if (!FOLDSlotStorage::Exists(Name)) return EFOLDSlotResult::ReadFailed;
 	bool bRecovered = false;
 	TStrongObjectPtr<UFOLDSaveGame> Save(FOLDSlotStorage::Read(Name, bRecovered));

@@ -1,6 +1,7 @@
 #include "Dialogue/FOLDDialogueBridge.h"
 
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "Core/Misc/FOLDParty.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Dialogue/FOLDDialogueMemory.h"
@@ -15,6 +16,8 @@
 bool FFOLDDialogueBridge::Read(AFOLDCharacter* Player, AFOLDCharacter* Target, FFOLDRuleContext& Out)
 {
 	if (!IsValid(Player) || !IsValid(Target) || Player == Target || Player->Health->bDead || Target->Health->bDead
+		|| !UFOLDCharacterFeaturesFragment::HasFeature(*Player, UFOLDDialogueParticipantComponent::StaticClass())
+		|| !UFOLDCharacterFeaturesFragment::HasFeature(*Target, UFOLDDialogueParticipantComponent::StaticClass())
 		|| Player->GetWorld() != Target->GetWorld()) return false;
 	auto* GI = Player->GetGameInstance();
 	if (!GI) return false;

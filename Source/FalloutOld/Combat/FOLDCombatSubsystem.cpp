@@ -4,7 +4,7 @@
 #include "AI/FOLDTactics.h"
 #include "Combat/FOLDCombatRules.h"
 #include "Combat/FOLDCombatPlan.h"
-#include "GameplayAbilities/Abilities/FOLDGameplayAbilityCombat.h"
+#include "GameplayAbilities/FOLDAbilitySystemComponent.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/World.h"
@@ -244,8 +244,8 @@ FFOLDCombatPreview UFOLDCombatSubsystem::Preview(AFOLDCharacter* Source, AFOLDCh
 {
 	FFOLDCombatPreview View;
 	if (!IsCombatant(Source) || Source->GetWorld() != GetWorld() || !CanAct(Source)) return View;
-	auto* ASC = Source->GetAbilitySystemComponent();
-	const auto* Spec = ASC->FindAbilitySpecFromClass(UFOLDGameplayAbilityCombat::StaticClass());
+	auto* ASC = Cast<UFOLDAbilitySystemComponent>(Source->GetAbilitySystemComponent());
+	const auto* Spec = ASC ? ASC->FindCombatSpec(Choice) : nullptr;
 	if (!Spec || !Spec->Ability || !Spec->Ability->CanActivateAbility(Spec->Handle, ASC->AbilityActorInfo.Get())) return View;
 	auto Scope = FFOLDRuleScope::ForActors(Source, Target);
 	if (!Source->Actions->MeetsRule(FOLDTags::Attack, Scope)) return View;
@@ -263,6 +263,10 @@ EFOLDActionResult UFOLDCombatSubsystem::Execute(AFOLDCharacter* Source, AFOLDCha
 	const FFOLDCombatChoice& Choice)
 {
 	if (!IsCombatant(Source) || !CanAct(Source)) return EFOLDActionResult::NotReady;
+	auto* ASC = Cast<UFOLDAbilitySystemComponent>(Source->GetAbilitySystemComponent());
+	const auto* Spec = ASC ? ASC->FindCombatSpec(Choice) : nullptr;
+	if (!Spec) return EFOLDActionResult::NotReady;
+	const auto Handle = Spec->Handle;
 	TGuardValue<bool> Guard(bAttacking, true);
 	auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
 	const bool bInCombat = Modes->IsInCombat();
@@ -275,13 +279,15 @@ EFOLDActionResult UFOLDCombatSubsystem::Execute(AFOLDCharacter* Source, AFOLDCha
 		// GAS attribute listeners can synchronously switch maps, equipment or turns.
 		if (!IsCombatant(Source) || Modes->IsInCombat() != bInCombat || Encounter.Get() != Initial
 			|| (Encounter && GetActive() != Source)) return false;
+		const auto* Current = IsValid(ASC) ? ASC->FindCombatSpec(Choice) : nullptr;
+		if (!Current || Current->Handle != Handle) return false;
 		FFOLDCombatPlan Checked;
 		if (Checked.Build(*this, *Source, Target, Choice) != EFOLDActionResult::Success
-			|| Checked.Cost != Plan.Cost || Checked.Weapon != Plan.Weapon) return false;
+			|| Checked.Cost != Plan.Cost || Checked.Weapon != Plan.Weapon || Checked.Command.Action != Plan.Command.Action) return false;
 		return Checked.Apply(*Source, Target, Encounter ? Journal.Get() : nullptr, GetRound());
 	};
 	const bool bApplied = bInCombat
-		? FFOLDCostPlan::TrySpendForAction(*Source->GetAbilitySystemComponent(), Plan.Cost, Apply) : Apply();
+		? FFOLDCostPlan::TrySpendForAction(*ASC, Plan.Cost, Apply) : Apply();
 	return bApplied ? EFOLDActionResult::Success : EFOLDActionResult::Failed;
 }
 

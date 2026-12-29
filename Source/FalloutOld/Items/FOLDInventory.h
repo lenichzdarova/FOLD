@@ -11,6 +11,8 @@ class UFOLDCharacterInstance;
 class UFOLDItemDefinition;
 class UFOLDItemInstance;
 
+DECLARE_MULTICAST_DELEGATE(FFOLDActiveHandChanged);
+
 UCLASS(BlueprintType)
 class FALLOUTOLD_API UFOLDInventory : public UObject
 {
@@ -55,7 +57,11 @@ public:
 	const TArray<TObjectPtr<UFOLDItemInstance>>& Items() const { return Stacks; }
 	bool CanEquipIn(const UFOLDItemInstance* Item, FGameplayTag Slot) const;
 	bool EquipIn(UFOLDItemInstance* Item, FGameplayTag Slot);
+	bool SupportsEquipment() const;
+	bool SupportsWeapons() const;
+	bool CanSwitchHand() const { return !bUpdating && SupportsEquipment(); }
 	bool SwitchHand();
+	FFOLDActiveHandChanged& OnActiveHandChanged() { return ActiveHandChanged; }
 	int32 ReloadAmount() const;
 	bool Reload();
 	bool Fire(UFOLDItemInstance* Weapon, int32 Rounds);
@@ -89,5 +95,6 @@ private:
 	FFOLDEquipment Equipment;
 
 	TWeakObjectPtr<UFOLDAbilitySystemComponent> AbilitySystem;
+	FFOLDActiveHandChanged ActiveHandChanged;
 	bool bUpdating = false;
 };

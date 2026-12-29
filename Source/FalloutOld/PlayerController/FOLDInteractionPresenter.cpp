@@ -57,12 +57,17 @@ void UFOLDInteractionPresenter::OpenMenu()
 	if (!Layout || UFOLDPrimaryGameLayout::BlocksGameplay(PC) || !SnapshotFocus() || Options.IsEmpty()) return;
 
 	TArray<FText> Labels;
-	for (const auto& Option : Options) Labels.Add(Option.Label);
+	TArray<FGameplayTag> Commands;
+	for (const auto& Option : Options)
+	{
+		Labels.Add(Option.Label);
+		Commands.Add(Option.Action);
+	}
 	Popup = Layout->PushWidgetToLayerStack<UFOLDInteractionPopup>(
 		FOLDTags::LayerGameMenu, UFOLDInteractionPopup::StaticClass(),
-		[this, &Labels](UFOLDInteractionPopup& Menu)
+		[this, &Labels, &Commands](UFOLDInteractionPopup& Menu)
 		{
-			Menu.Configure(MoveTemp(Labels), UFOLDInteractionPopup::FOnChoice::CreateUObject(this, &ThisClass::Select));
+			Menu.Configure(MoveTemp(Labels), UFOLDInteractionPopup::FOnChoice::CreateUObject(this, &ThisClass::Select), MoveTemp(Commands));
 		});
 }
 
