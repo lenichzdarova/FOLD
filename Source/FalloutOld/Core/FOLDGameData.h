@@ -26,7 +26,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="Scenarios")
 	TSoftObjectPtr<UWorld> NewGameMap;
 
-	// Keys are full map package names, for example /Game/Maps/TestVillageEntrance.
+	// Keys are full map package names, for example /Game/Maps/Transition.
 	UPROPERTY(EditDefaultsOnly, Category="Scenarios")
 	TMap<FName, TSoftObjectPtr<UFOLDExperienceDefinition>> MapExperiences;
 };

@@ -191,9 +191,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDEntityCharacterTest, "FOLD.Entity.Characte
 
 bool FFOLDEntityCharacterTest::RunTest(const FString& Parameters)
 {
-	UClass* Type = LoadClass<AFOLDCharacter>(nullptr, TEXT("/Game/Blueprints/BP_DefaultCharacter.BP_DefaultCharacter_C"));
-	if (!TestNotNull(TEXT("Character Blueprint"), Type)) return false;
-	TestTrue(TEXT("Character Blueprint resolves its saved AI controller"),
+	UClass* Type = AFOLDCharacter::StaticClass();
+	TestTrue(TEXT("Native character uses the engine AI controller"),
 		Type->GetDefaultObject<AFOLDCharacter>()->AIControllerClass == AAIController::StaticClass());
 	auto* GI = NewObject<UGameInstance>();
 	auto* Registry = NewObject<UFOLDEntitySubsystem>(GI);

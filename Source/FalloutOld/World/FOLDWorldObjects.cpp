@@ -172,8 +172,8 @@ bool UFOLDWorldInteraction::Execute(AFOLDCharacter& Actor, AActor& Target)
 	if (auto* Station = Cast<AFOLDStation>(&Target))
 	{
 		if (Operation == FOLDTags::Travel)
-			return GI->GetSubsystem<ULevelTransitionSubsystem>()->RequestTransitionToGameLevel(
-				Station->Destination, Station->Arrival, true, FString(), Station->Minutes);
+			return GI->GetSubsystem<ULevelTransitionSubsystem>()->TravelTo(
+				Station->Destination, Station->Arrival, Station->Minutes);
 		if (Operation == FOLDTags::Wait) return GI->GetSubsystem<UFOLDWorldStateSubsystem>()->Advance(Station->Minutes);
 	}
 	auto* Other = Cast<AFOLDCharacter>(&Target);

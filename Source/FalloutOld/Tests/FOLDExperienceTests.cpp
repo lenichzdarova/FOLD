@@ -24,7 +24,7 @@
 #include "Core/FOLDWorldSettings.h"
 #include "Misc/ConfigCacheIni.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
-#include "Navigation/GridActor.h"
+#include "Engine/StaticMeshActor.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDExperienceDefaultsTest, "FOLD.Experience.Defaults",
@@ -47,6 +47,15 @@ bool FFOLDExperienceDefaultsTest::RunTest(const FString& Parameters)
 	const auto* Startup = Selected.LoadSynchronous();
 	if (!TestNotNull(TEXT("Startup map has an experience"), Startup)) return false;
 	TestTrue(TEXT("Startup configuration is valid"), Startup->ValidateConfiguration(Error));
+	TestTrue(TEXT("Default map opens a menu without a campaign or gameplay input"),
+		FPackageName::DoesPackageExist(Map) && Startup->InitialMenu && !Startup->bUseCampaign && !Startup->bEnablePlayerControls);
+	const FString CampaignMap = Project->NewGameMap.ToSoftObjectPath().GetLongPackageName();
+	TestTrue(TEXT("New game leads to a separate installed map"), CampaignMap != Map && FPackageName::DoesPackageExist(CampaignMap));
+	if (!TestTrue(TEXT("Select new game"), Assets->SelectExperience(*Project, FName(*CampaignMap),
+		FString(), Selected, Error))) return false;
+	const auto* Gameplay = Selected.LoadSynchronous();
+	TestTrue(TEXT("New game enables the campaign and controls"),
+		Gameplay && Gameplay->bUseCampaign && Gameplay->bEnablePlayerControls);
 
 	FString SettingsClass;
 	GConfig->GetString(TEXT("/Script/Engine.Engine"), TEXT("WorldSettingsClassName"), SettingsClass, GEngineIni);
@@ -165,7 +174,7 @@ bool FFOLDExperienceStartupTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("Asset manager"), Assets)) return false;
 	using FManager = UFOLDExperienceManagerComponent;
 	auto* Manager = NewObject<FManager>();
-	const FName Map(TEXT("/Game/Maps/TestLocation"));
+	const FName Map(TEXT("/Game/Maps/L_FOLDSettlement"));
 	int32 WorldStarts = 0;
 	int32 Notices = 0;
 	const auto Listener = FManager::FReadyEvent::FDelegate::CreateLambda([&](const UFOLDExperienceDefinition& Active)
@@ -252,7 +261,7 @@ bool FFOLDTravelSnapshotTest::RunTest(const FString& Parameters)
 {
 	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
 	if (!TestNotNull(TEXT("Test world"), World)) return false;
-	auto* Actor = World->SpawnActor<AGridActor>();
+	auto* Actor = World->SpawnActor<AStaticMeshActor>();
 	if (!TestNotNull(TEXT("Test actor"), Actor))
 	{
 		World->DestroyWorld(false);

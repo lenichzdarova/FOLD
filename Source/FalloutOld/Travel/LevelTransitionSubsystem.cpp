@@ -47,11 +47,10 @@ bool ULevelTransitionSubsystem::Travel(UFOLDWorldMap* Map, FName Route)
 	FGameplayTag Arrival;
 	if (!Path->PickDestination(UFOLDStatics::GetMapPackage(*World), FMath::RandRange(1, 100), Destination, Arrival))
 		return false;
-	return RequestTransitionToGameLevel(Destination, Arrival, true, FString(), Path->Minutes);
+	return TravelTo(Destination, Arrival, Path->Minutes);
 }
 
-bool ULevelTransitionSubsystem::RequestTransitionToGameLevel(TSoftObjectPtr<UWorld> TargetLevelAsset,
-	const FGameplayTag& InPlayerSpawnTag, bool bAbsolute, FString Options, int32 Duration)
+bool ULevelTransitionSubsystem::TravelTo(TSoftObjectPtr<UWorld> TargetLevelAsset, FGameplayTag Arrival, int32 Duration)
 {
 	UWorld* World = GetWorld();
 	if (!World || !GEngine || HasPendingTravel() || UFOLDDialogueSubsystem::IsTalking(World) || Duration < 0) return false;
@@ -68,7 +67,7 @@ bool ULevelTransitionSubsystem::RequestTransitionToGameLevel(TSoftObjectPtr<UWor
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(World);
 	if (Manager && !Manager->IsReady()) return false;
 	// Snapshot hooks can trigger another travel or save. Reserve the request first.
-	if (!Pending.Begin(Destination, InPlayerSpawnTag, Duration)) return false;
+	if (!Pending.Begin(Destination, Arrival, Duration)) return false;
 	if (!Manager || Manager->GetExperience()->bUseCampaign)
 	{
 		auto* Presets = GetGameInstance()->GetSubsystem<UWorldPresetSubsystem>();
@@ -82,7 +81,7 @@ bool ULevelTransitionSubsystem::RequestTransitionToGameLevel(TSoftObjectPtr<UWor
 	GEngine->OnTravelFailure().AddUObject(this, &ThisClass::TravelFailed);
 	UE_LOG(LogFOLDWorld, Log, TEXT("Travel from %s to %s (requested %s)"),
 		*World->GetName(), *Destination.ToString(), *TargetLevelAsset.ToString());
-	UGameplayStatics::OpenLevel(World, Destination, bAbsolute, Options);
+	UGameplayStatics::OpenLevel(World, Destination, true);
 	return HasPendingTravel();
 }
 

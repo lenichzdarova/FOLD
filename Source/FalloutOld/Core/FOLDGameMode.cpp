@@ -15,7 +15,7 @@
 #include "LoadingScreenManager.h"
 #include "Travel/LevelTransitionSubsystem.h"
 #include "SaveGame/PersistentDataSubsystem.h"
-#include "Travel/PlayerSpawnZone.h"
+#include "Travel/FOLDPartyArrival.h"
 #include "UI/FOLDHUD.h"
 #include "PlayerController/FOLDPlayerController.h"
 
@@ -117,8 +117,8 @@ bool AFOLDGameMode::ConfigureWorld(const UFOLDExperienceDefinition& Experience, 
 	if (SpawnTag.IsValid())
 	{
 		auto* Registry = World->GetSubsystem<UFOLDActorRefSubsystem>();
-		auto* Zone = Registry ? Cast<APlayerSpawnZone>(Registry->GetActorByTag(SpawnTag)) : nullptr;
-		if (IsValid(Zone)) Zone->MovePlayerActorsToSpawnZone();
+		auto* Zone = Registry ? Cast<AFOLDPartyArrival>(Registry->GetActorByTag(SpawnTag)) : nullptr;
+		if (IsValid(Zone)) Zone->PlaceParty();
 		else UE_LOG(LogFOLDWorld, Warning, TEXT("Spawn zone %s missing in %s, keeping the restored position"),
 			*SpawnTag.ToString(), *World->GetName());
 	}

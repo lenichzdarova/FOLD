@@ -163,6 +163,7 @@ bool FOLDFoundation::Run(EMode Mode, FString& Error)
 	if (!Player) return false;
 
 	UFOLDExperienceDefinition* Default = nullptr;
+	UFOLDExperienceDefinition* FrontEnd = nullptr;
 	for (const auto& Spec : Scenarios)
 	{
 		auto* Experience = Setup.Resolve<UFOLDExperienceDefinition>(Spec.Package, [&](UFOLDExperienceDefinition& Asset)
@@ -188,14 +189,17 @@ bool FOLDFoundation::Run(EMode Mode, FString& Error)
 		});
 		if (!Experience || !ValidateScenario(*Experience, Spec, Error)) return false;
 		if (!Default) Default = Experience;
+		if (!Spec.bGameplay) FrontEnd = Experience;
 	}
+	if (!PrepareSandbox(Mode, Error)) return false;
 
 	// Publish the root last. A failed install can resume without changing authored assets.
 	auto* Data = Setup.Resolve<UFOLDGameData>(ProjectPackage, [&](UFOLDGameData& Asset)
 	{
 		Asset.DefaultExperience = Default;
-		Asset.NewGameMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(EntryMap + TEXT(".")
-			+ FPackageName::GetLongPackageAssetName(EntryMap)));
+		Asset.MapExperiences.Add(FName(*EntryMap), TSoftObjectPtr<UFOLDExperienceDefinition>(FrontEnd));
+		Asset.NewGameMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(FString(Settlement) + TEXT(".")
+			+ FPackageName::GetLongPackageAssetName(Settlement)));
 		return Asset.ValidateConfiguration(Error);
 	});
 	if (!Data || !Data->ValidateConfiguration(Error)) return false;
@@ -226,6 +230,13 @@ bool FOLDFoundation::Run(EMode Mode, FString& Error)
 		if (!CheckBinding(Pair.Value)) return false;
 	}
 	TSoftObjectPtr<UFOLDExperienceDefinition> Selected;
+	if (!Manager->SelectExperience(*Data, FName(*EntryMap), FString(), Selected, Error)) return false;
+	const auto* Menu = Selected.LoadSynchronous();
+	if (!Menu || !Menu->InitialMenu || Menu->bUseCampaign || Menu->bEnablePlayerControls)
+	{
+		Error = TEXT("GameDefaultMap must open the main menu without campaign or player controls");
+		return false;
+	}
 	const FName NewGamePackage(*Data->NewGameMap.ToSoftObjectPath().GetLongPackageName());
 	if (!Manager->SelectExperience(*Data, NewGamePackage, FString(), Selected, Error)) return false;
 	const auto* Gameplay = Selected.LoadSynchronous();
@@ -234,7 +245,7 @@ bool FOLDFoundation::Run(EMode Mode, FString& Error)
 		Error = TEXT("NewGameMap must select a playable campaign experience");
 		return false;
 	}
-	return PrepareSandbox(Mode, Error);
+	return true;
 }
 
 #if WITH_DEV_AUTOMATION_TESTS

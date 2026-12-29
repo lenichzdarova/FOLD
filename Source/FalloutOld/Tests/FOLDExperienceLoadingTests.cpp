@@ -16,7 +16,7 @@ namespace
 		auto* Experience = NewObject<UFOLDExperienceDefinition>(Data);
 		Experience->RequiredAssets.Emplace(FSoftObjectPath(TEXT("/Game/Data/Input/IA_CursorAction.IA_CursorAction")));
 		Data->DefaultExperience = Experience;
-		Data->NewGameMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/TestVillageEntrance.TestVillageEntrance")));
+		Data->NewGameMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/L_FOLDSettlement.L_FOLDSettlement")));
 		return Data;
 	}
 
@@ -85,7 +85,7 @@ bool FFOLDExperienceCancellationTest::RunTest(const FString& Parameters)
 	auto* Scenario = NewObject<UFOLDExperienceDefinition>(Data);
 	Scenario->GameFeaturesToEnable.Add(TEXT("FOLD_Unknown_Automation_Feature"));
 	Data->DefaultExperience = Scenario;
-	Data->NewGameMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/TestVillageEntrance.TestVillageEntrance")));
+	Data->NewGameMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/L_FOLDSettlement.L_FOLDSettlement")));
 	int32 Errors = 0;
 	Failed->StartLoading(TSoftObjectPtr<UFOLDGameData>(Data), NAME_None, FString(),
 		FSimpleDelegate::CreateLambda([&Errors]() { ++Errors; }));

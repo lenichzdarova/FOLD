@@ -236,20 +236,20 @@ static UFOLDSaveGame* MakeVersionOneSave()
 {
 	auto* Save = NewObject<UFOLDSaveGame>();
 	Save->Version = 1;
-	Save->CurrentLevel = TEXT("/Game/Maps/TestLocation");
+	Save->CurrentLevel = TEXT("/Game/Maps/L_FOLDSettlement");
 	Save->CampaignID = FGuid::NewGuid();
 	const FGuid Hero = FGuid::NewGuid();
 	const FGuid Stack = FGuid::NewGuid();
 	Save->Party.Add(Hero);
 	Save->Maps.Add(Save->CurrentLevel).GameplayActorsID.Add(Hero);
-	Save->Maps.Add(FName(TEXT("/Game/Maps/TestVillage")));
+	Save->Maps.Add(FName(TEXT("/Game/Maps/L_FOLDDepot")));
 	Save->Characters.Add(Hero).Resources.Health = 12.f;
 	Save->Characters[Hero].Items.Add(Stack);
 	auto& Item = Save->Items.Add(Stack);
 	Item.Quantity = 4;
 	Item.Definition.ID = FPrimaryAssetId(FPrimaryAssetType(TEXT("FOLDItemDefinition")), FName(TEXT("TestItem")));
 	auto& Avatar = Save->Actors.Add(Hero);
-	Avatar.ActorSubtype = LoadClass<AFOLDCharacter>(nullptr, TEXT("/Game/Blueprints/BP_DefaultCharacter.BP_DefaultCharacter_C"));
+	Avatar.ActorSubtype = AFOLDCharacter::StaticClass();
 	Avatar.Transform = FTransform::Identity;
 	Avatar.ControlRotator = FRotator::ZeroRotator;
 	Save->Characters[Hero].Resources.bCreated = true;
@@ -370,20 +370,20 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDRouteTest, "FOLD.Travel.Route",
 bool FFOLDRouteTest::RunTest(const FString& Parameters)
 {
 	FFOLDRoute Route;
-	Route.Origin = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/TestLocation.TestLocation")));
-	Route.Destination = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/TestVillage.TestVillage")));
+	Route.Origin = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/L_FOLDSettlement.L_FOLDSettlement")));
+	Route.Destination = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/L_FOLDDepot.L_FOLDDepot")));
 	Route.EncounterChance = 25;
-	Route.EncounterMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/TestVillageEntrance.TestVillageEntrance")));
+	Route.EncounterMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/L_FOLDRange.L_FOLDRange")));
 	TSoftObjectPtr<UWorld> Result;
 	FGameplayTag Arrival;
-	const FName Start(TEXT("/Game/Maps/TestLocation"));
+	const FName Start(TEXT("/Game/Maps/L_FOLDSettlement"));
 	TestFalse(TEXT("Invalid origin"), Route.PickDestination(NAME_None, 25, Result, Arrival));
 	TestTrue(TEXT("Encounter boundary"), Route.PickDestination(Start, 25, Result, Arrival) && Result == Route.EncounterMap);
 	TestTrue(TEXT("Normal arrival"), Route.PickDestination(Start, 26, Result, Arrival) && Result == Route.Destination);
-	Route.Origin = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/UEDPIE_2_TestLocation.TestLocation")));
-	Route.Destination = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/UEDPIE_2_TestVillage.TestVillage")));
+	Route.Origin = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/UEDPIE_2_L_FOLDSettlement.L_FOLDSettlement")));
+	Route.Destination = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/UEDPIE_2_L_FOLDDepot.L_FOLDDepot")));
 	TestTrue(TEXT("PIE return trip uses the original packages"), Route.PickDestination(Start, 26, Result, Arrival)
-		&& UFOLDStatics::GetMapPackage(Result) == FName(TEXT("/Game/Maps/TestVillage")));
+		&& UFOLDStatics::GetMapPackage(Result) == FName(TEXT("/Game/Maps/L_FOLDDepot")));
 	Route.Destination.Reset();
 	TestTrue(TEXT("Missing destination stays invalid"), UFOLDStatics::GetMapPackage(Route.Destination).IsNone());
 	TestFalse(TEXT("Reject empty return trip"), Route.PickDestination(Start, 26, Result, Arrival));
@@ -399,8 +399,8 @@ bool FFOLDTravelArrivalTest::RunTest(const FString& Parameters)
 	FFOLDConsequence Event;
 	Event.Add.AddTag(FOLDTags::OpenDoor);
 	TestTrue(TEXT("Scheduled event"), State->Schedule(10, Event).IsValid());
-	const FName Map(TEXT("/Game/Maps/TestVillage"));
-	const FName Other(TEXT("/Game/Maps/TestLocation"));
+	const FName Map(TEXT("/Game/Maps/L_FOLDDepot"));
+	const FName Other(TEXT("/Game/Maps/L_FOLDSettlement"));
 	FFOLDPendingTravel Request;
 	FGameplayTag Spawn;
 

@@ -93,9 +93,7 @@ namespace FOLDPlayProbe
 		}
 		auto* PC = World->GetFirstPlayerController();
 		auto* Root = PC ? UPrimaryGameLayout::GetPrimaryGameLayout(PC) : nullptr;
-		auto* Selection = PC ? PC->FindComponentByClass<UFOLDSelectionComponent>() : nullptr;
-		auto* Hero = Selection ? Cast<AFOLDCharacter>(Selection->GetSelected()) : nullptr;
-		if (!Root || !Hero || !Hero->CharacterExtension->GetCharacterInstance()) return;
+		if (!Root) return;
 		const auto& Op = Args[0];
 		auto* View = World->GetGameViewport();
 		if (Op == TEXT("Shot") && Args.Num()==2)
@@ -175,6 +173,10 @@ namespace FOLDPlayProbe
 					Stack->GetNumWidgets(),Active->HasUserFocus(PC) || Active->HasUserFocusedDescendants(PC));
 			return;
 		}
+		// The front end has a real UI stack but no selected party member.
+		auto* Selection = PC->FindComponentByClass<UFOLDSelectionComponent>();
+		auto* Hero = Selection ? Cast<AFOLDCharacter>(Selection->GetSelected()) : nullptr;
+		if (!Hero || !Hero->CharacterExtension->GetCharacterInstance()) return;
 		if (const auto* Page = Pages().Find(Op))
 		{
 			UFOLDCharacterScreen::Open(PC,*Page);

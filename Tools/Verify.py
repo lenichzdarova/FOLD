@@ -89,7 +89,7 @@ EXPECTED_TESTS = {
     "FOLD.Grid.CombatPlacement",
     "FOLD.Grid.ReachableArea",
     "FOLD.Grid.Reservations",
-    "FOLD.Navigation.BlueprintParents",
+    "FOLD.Navigation.ArrivalAndStation",
     "FOLD.PlayMode.Input",
     "FOLD.PlayMode.Transitions",
     "FOLD.Travel.Snapshot",

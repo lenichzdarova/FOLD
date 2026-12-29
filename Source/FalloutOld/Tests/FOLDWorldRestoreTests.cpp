@@ -15,7 +15,7 @@
 #include "Mechanics/Interaction/InteractableActorComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
-#include "Navigation/GridActor.h"
+#include "Engine/StaticMeshActor.h"
 #include "SaveGame/Serializer.h"
 #include "SaveGame/WorldPreset.h"
 #include "Items/FOLDItem.h"
@@ -39,7 +39,7 @@ bool FFOLDWorldRestoreTest::RunTest(const FString& Parameters)
 
 	auto Place = [World](uint32 Number, FGameplayTag Tag) -> UFOLDIdentityComponent*
 	{
-		auto* Actor = World->SpawnActor<AGridActor>();
+		auto* Actor = World->SpawnActor<AStaticMeshActor>();
 		if (!Actor) return nullptr;
 		Actor->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 		auto* Identity = NewObject<UFOLDIdentityComponent>(Actor, TEXT("TestIdentity"));

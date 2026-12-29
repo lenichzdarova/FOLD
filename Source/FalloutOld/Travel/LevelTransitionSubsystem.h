@@ -32,8 +32,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Travel")
 	bool Travel(UFOLDWorldMap* Map, FName Route);
 
-	bool RequestTransitionToGameLevel(TSoftObjectPtr<UWorld> TargetLevelAsset,
-		const FGameplayTag& InPlayerSpawnTag, bool bAbsolute = true, FString Options = FString(), int32 Duration = 0);
+	bool TravelTo(TSoftObjectPtr<UWorld> TargetLevelAsset, FGameplayTag Arrival, int32 Duration);
 	bool HasPendingTravel() const { return Pending.IsPending(); }
 	virtual void Deinitialize() override;
 

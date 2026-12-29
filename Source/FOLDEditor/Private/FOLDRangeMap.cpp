@@ -15,7 +15,7 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "Misc/ScopeExit.h"
 #include "World/FOLDWorldObjects.h"
-#include "Travel/PlayerSpawnZone.h"
+#include "Travel/FOLDPartyArrival.h"
 #include "Items/FOLDItem.h"
 #include "NavigationSystem.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
@@ -214,11 +214,14 @@ bool FOLDFoundation::PrepareRangeMap(EMode Mode, const FRangeCast& Characters, U
 	Package->FullyLoad();
 	Package->SetPackageFlags(PKG_ContainsMap);
 	TStrongObjectPtr<UWorld> World(UWorld::CreateWorld(EWorldType::Editor, false, FName(*Name), Package, false));
-	if (!World.IsValid())
+	if (!World.IsValid() || !World->PersistentLevel)
 	{
 		Error = FString::Printf(TEXT("Cannot create world for %s"), *PackageName);
 		return false;
 	}
+
+	// ULevel serializes its URL. Keep the identity of this level independent of the startup map.
+	World->PersistentLevel->URL.Map = PackageName;
 
 	// TopLevelFlags selects objects to save. CreateWorld does not assign the map asset flags.
 	const EObjectFlags AssetFlags = RF_Public | RF_Standalone;

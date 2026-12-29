@@ -19,13 +19,13 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 #include "Navigation/FOLDNavigationSubsystem.h"
-#include "Navigation/GridActor.h"
+#include "Engine/StaticMeshActor.h"
 
 namespace
 {
 	UFOLDAbilitySystemComponent* CreateTestAbilitySystem(UWorld& World)
 	{
-		auto* Actor = World.SpawnActor<AGridActor>();
+		auto* Actor = World.SpawnActor<AStaticMeshActor>();
 		if (!Actor) return nullptr;
 		auto* ASC = NewObject<UFOLDAbilitySystemComponent>(Actor);
 		Actor->AddInstanceComponent(ASC);

@@ -6,7 +6,8 @@
 #include "Navigation/FOLDGridPath.h"
 #include "Navigation/FOLDGridReservations.h"
 #include "Navigation/FOLDNavigationSubsystem.h"
-#include "Navigation/GridActor.h"
+#include "Travel/FOLDPartyArrival.h"
+#include "Core/FOLDActorRefSubsystem.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/World.h"
 #include "Items/FOLDItem.h"
@@ -238,18 +239,26 @@ bool FFOLDGridReservationsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDNavAssetsTest, "FOLD.Navigation.BlueprintParents",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDNavAssetsTest, "FOLD.Navigation.ArrivalAndStation",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FFOLDNavAssetsTest::RunTest(const FString& Parameters)
 {
-	const UClass* Grid = LoadClass<AActor>(nullptr, TEXT("/Game/Blueprints/BP_GridActor.BP_GridActor_C"));
-	TestTrue(TEXT("Grid actor redirect"), Grid && Grid->IsChildOf(AGridActor::StaticClass()));
-
-	// The playable crate is a station. It must not advertise a fallback Use when empty.
 	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
 	if (!TestNotNull(TEXT("Station world"), World)) return false;
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	auto* Arrival = World->SpawnActor<AFOLDPartyArrival>();
+	auto* Roles = World->GetSubsystem<UFOLDActorRefSubsystem>();
+	if (!TestNotNull(TEXT("Party arrival"), Arrival) || !TestNotNull(TEXT("Arrival registry"), Roles)) return false;
+	Arrival->ConfigureEntrance(FOLDTags::Arrival);
+	TestNotNull(TEXT("Entrance has a transform"), Arrival->GetRootComponent());
+	if (!TestNotNull(TEXT("Arrival identity"), Arrival->IDComponent.Get())) return false;
+	TestTrue(TEXT("Register the authored arrival role"), Roles->RegisterActor(*Arrival->IDComponent));
+	TestTrue(TEXT("Travel resolves the party entrance"), Roles->GetActorByTag(FOLDTags::Arrival) == Arrival);
+	Arrival->Destroy();
+	TestNull(TEXT("Destroyed entrance cannot receive travellers"), Roles->GetActorByTag(FOLDTags::Arrival));
+
+	// The playable crate is a station. It must not advertise a fallback Use when empty.
 	auto* Station = World->SpawnActor<AFOLDStation>();
 	if (!TestNotNull(TEXT("Station"), Station)) return false;
 	FFOLDInteractionQuery Query;

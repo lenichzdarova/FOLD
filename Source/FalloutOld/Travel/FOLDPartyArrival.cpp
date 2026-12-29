@@ -1,4 +1,4 @@
-#include "Travel/PlayerSpawnZone.h"
+#include "Travel/FOLDPartyArrival.h"
 
 #include "Components/SceneComponent.h"
 #include "Core/FOLDLog.h"
@@ -6,22 +6,10 @@
 #include "Core/Misc/FOLDStatics.h"
 #include "EngineUtils.h"
 
-APlayerSpawnZone::APlayerSpawnZone()
+AFOLDPartyArrival::AFOLDPartyArrival()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	IDComponent = CreateDefaultSubobject<UFOLDIdentityComponent>(TEXT("IDComponent"));
-}
-
-void APlayerSpawnZone::MovePlayerActorsToSpawnZone()
-{
-	if (AActor* Actor = UFOLDStatics::GetPlayerCharacter(GetWorld()))
-	{
-		Actor->SetActorLocation(GetActorLocation());
-	}
-}
-
-AFOLDPartyArrival::AFOLDPartyArrival()
-{
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Entrance")));
 }
 
@@ -31,11 +19,12 @@ void AFOLDPartyArrival::ConfigureEntrance(FGameplayTag InRoleTag)
 	IDComponent->Tag = InRoleTag;
 }
 
-void AFOLDPartyArrival::MovePlayerActorsToSpawnZone()
+void AFOLDPartyArrival::PlaceParty()
 {
 	const auto* Party = UFOLDStatics::GetPlayerParty(GetWorld());
 	if (!Party) return;
 	const auto Members = Party->GetMembers();
+	// World restoration runs before BeginPlay binds character representations.
 	for (FActorIterator It(GetWorld()); It; ++It)
 	{
 		const auto* Identity = It->FindComponentByClass<UFOLDIdentityComponent>();
