@@ -28,7 +28,7 @@ void UFOLDHUDLayout::NativeOnInitialized()
 		PointSlot->SetPadding(FMargin(16.f));
 	};
 	AddPoint(FOLDTags::HUDParty, HAlign_Left, VAlign_Center);
-	AddPoint(FOLDTags::HUDStatus, HAlign_Left, VAlign_Bottom);
-	AddPoint(FOLDTags::HUDActions, HAlign_Right, VAlign_Bottom);
+	AddPoint(FOLDTags::HUDStatus, HAlign_Left, VAlign_Top);
+	AddPoint(FOLDTags::HUDActions, HAlign_Center, VAlign_Bottom);
 	AddPoint(FOLDTags::HUDNotices, HAlign_Center, VAlign_Top);
 }

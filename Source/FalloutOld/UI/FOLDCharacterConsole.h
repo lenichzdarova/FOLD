@@ -8,6 +8,9 @@
 #include "FOLDCharacterConsole.generated.h"
 
 class UTextBlock;
+class UButton;
+class UHorizontalBox;
+class UFOLDInteractionPresenter;
 class UVerticalBox;
 class AFOLDCharacter;
 
@@ -40,8 +43,39 @@ private:
 	void Open(EFOLDConsolePage Page);
 	FTimerHandle RefreshTimer;
 
+	void RecordNotice(const FText& Message);
+	TWeakObjectPtr<UFOLDInteractionPresenter> Presenter;
+	TArray<FString> Recent;
+
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Readout;
+	TObjectPtr<UTextBlock> Identity;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> History;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Health;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Phase;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PointsLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> WeaponLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> AmmoLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> Lamps;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Reload;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> EndTurnButton;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UFOLDConsoleBinding>> CommandBindings;
