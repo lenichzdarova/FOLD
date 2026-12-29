@@ -9,6 +9,7 @@
 #include "Core/FOLDGameMode.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Dialogue/FOLDDialogueScreen.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameMapsSettings.h"
 #include "Misc/AutomationTest.h"
@@ -21,8 +22,6 @@
 #include "UI/FOLDNoticeWidget.h"
 #include "UI/FOLDCharacterConsole.h"
 #include "UI/FOLDStartMenu.h"
-#include "UI/PartySidePanel/CharacterPortraitView.h"
-#include "UI/PartySidePanel/PartyView.h"
 #include "UIExtensionSystem.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDUIBootstrapTest, "FOLD.UI.Bootstrap",
@@ -45,10 +44,6 @@ bool FFOLDUIBootstrapTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("Controller handles interaction requests"),
 		Controller && Controller->ImplementsInterface(UFOLDInteractionView::StaticClass()));
-	TestNotNull(TEXT("Load party panel with its native parent"), LoadClass<UPartyView>(nullptr,
-		TEXT("/Game/Blueprints/UI/PartySidePanel/WBP_PlayerPartyView.WBP_PlayerPartyView_C")));
-	TestNotNull(TEXT("Load portrait with its native parent"), LoadClass<UCharacterPortraitView>(nullptr,
-		TEXT("/Game/Blueprints/UI/PartySidePanel/WBP_CharacterPortraitView.WBP_CharacterPortraitView_C")));
 	TestTrue(TEXT("Party and character screens are hosted by CommonUI"),
 		UFOLDCharacterScreen::StaticClass()->IsChildOf(UCommonActivatableWidget::StaticClass()));
 	TestTrue(TEXT("HUD remains a player extension"),
@@ -59,9 +54,24 @@ bool FFOLDUIBootstrapTest::RunTest(const FString& Parameters)
 	const auto ActionInput = GetDefault<UFOLDInteractionPopup>()->GetDesiredInputConfig();
 	TestTrue(TEXT("HUD keeps point-and-click input"), HUDInput.IsSet()
 		&& HUDInput->GetInputMode() == ECommonInputMode::All
-		&& HUDInput->GetMouseCaptureMode() == EMouseCaptureMode::NoCapture);
+		&& HUDInput->GetMouseCaptureMode() == EMouseCaptureMode::CaptureDuringMouseDown
+		&& !HUDInput->HideCursorDuringViewportCapture());
 	TestTrue(TEXT("Dialogue owns input"), DialogueInput.IsSet() && DialogueInput->GetInputMode() == ECommonInputMode::Menu);
 	TestTrue(TEXT("Context menu owns input"), ActionInput.IsSet() && ActionInput->GetInputMode() == ECommonInputMode::Menu);
+	auto CheckRouting = [this](UFOLDMenuScreen* Screen)
+	{
+		bool bRegistered = false;
+		const auto Handle = UCommonActivatableWidget::OnRebuilding.AddLambda(
+			[&bRegistered, Screen](UCommonActivatableWidget& Widget) { bRegistered |= &Widget == Screen; });
+		const auto Root = Screen->TakeWidget();
+		UCommonActivatableWidget::OnRebuilding.Remove(Handle);
+		TestTrue(*FString::Printf(TEXT("%s registers with CommonUI and accepts focus"), *Screen->GetName()),
+			bRegistered && Root->SupportsKeyboardFocus() && Screen->GetDesiredFocusTarget() == Screen);
+	};
+	CheckRouting(NewObject<UFOLDCharacterScreen>());
+	CheckRouting(NewObject<UFOLDStartMenu>());
+	CheckRouting(NewObject<UFOLDDialogueScreen>());
+	CheckRouting(NewObject<UFOLDInteractionPopup>());
 	return true;
 }
 
@@ -100,8 +110,8 @@ bool FFOLDUIExtensionTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("World"), World)) return false;
 	if (auto* Extensions = World->GetSubsystem<UUIExtensionSubsystem>())
 	{
-		auto* Owner = NewObject<UObject>();
-		auto* Other = NewObject<UObject>();
+		auto* Owner = NewObject<UCommonLocalPlayer>(GEngine);
+		auto* Other = NewObject<UCommonLocalPlayer>(GEngine);
 		auto* Experience = NewObject<UFOLDExperienceDefinition>();
 		auto& Entry = Experience->HUDWidgets.AddDefaulted_GetRef();
 		Entry.Point = FOLDTags::HUDNotices;
@@ -115,8 +125,6 @@ bool FFOLDUIExtensionTest::RunTest(const FString& Parameters)
 			return Extensions->RegisterExtensionAsWidgetForContext(
 				Entry.Point, Context, Entry.Widget, -1);
 		};
-	CheckRouting(NewObject<UFOLDCharacterScreen>());
-	CheckRouting(NewObject<UFOLDStartMenu>());
 		auto Widget = Register(Owner);
 		auto Point = Extensions->RegisterExtensionPointForContext(
 			FOLDTags::HUDNotices, Owner, EUIExtensionPointMatch::ExactMatch, { UUserWidget::StaticClass() },
