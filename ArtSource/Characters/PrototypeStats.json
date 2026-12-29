@@ -1,0 +1,14 @@
+{
+  "attributes": {
+    "(TagName=\"Character.Attributes.Strength\")": 5,
+    "(TagName=\"Character.Attributes.Perception\")": 5,
+    "(TagName=\"Character.Attributes.Endurance\")": 5,
+    "(TagName=\"Character.Attributes.Charisma\")": 5,
+    "(TagName=\"Character.Attributes.Intelligence\")": 5,
+    "(TagName=\"Character.Attributes.Agility\")": 5,
+    "(TagName=\"Character.Attributes.Luck\")": 5
+  },
+  "skills": {
+    "(TagName=\"Character.Skills.Combat.BigGuns\")": "(SkillLevel=0,SkillMastery=Normal,AffectingAttribute=(TagName=\"\"),AttributeModificator=2,bAllowed=True)"
+  }
+}

@@ -3,8 +3,6 @@
 #include "Character/FOLDCharacterBody.h"
 #include "Character/FOLDCharacterFeatures.h"
 #include "Character/FOLDPerkCatalog.h"
-#include "Mechanics/Attributes/AttributeListConfig.h"
-#include "Mechanics/Skills/SkillListConfig.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -19,24 +17,6 @@ bool UFOLDCharacterDefinition::BuildProgression(FFOLDProgression& OutProgression
 {
 	FFOLDProgression Initial;
 	Initial.Attributes = Attributes;
-	const auto* Source = Cast<UFOLDStartingStatsFragment>(FindFragment(UFOLDStartingStatsFragment::StaticClass()));
-	if (Source && Source->Attributes)
-	{
-		// The prototype initializes unspecified values to zero. Keep the definition's fallback for them.
-		auto Import = [Source](FName AttributeName, int32& Attribute)
-		{
-			const auto Tag = FGameplayTag::RequestGameplayTag(AttributeName, false);
-			const int32 Value = Source->Attributes->Attributes.FindRef(Tag);
-			if (Value != 0) Attribute = Value;
-		};
-		Import(TEXT("Character.Attributes.Strength"), Initial.Attributes.Strength);
-		Import(TEXT("Character.Attributes.Perception"), Initial.Attributes.Perception);
-		Import(TEXT("Character.Attributes.Endurance"), Initial.Attributes.Endurance);
-		Import(TEXT("Character.Attributes.Charisma"), Initial.Attributes.Charisma);
-		Import(TEXT("Character.Attributes.Intelligence"), Initial.Attributes.Intelligence);
-		Import(TEXT("Character.Attributes.Agility"), Initial.Attributes.Agility);
-		Import(TEXT("Character.Attributes.Luck"), Initial.Attributes.Luck);
-	}
 	Initial.TaggedSkills = TaggedSkills;
 	if (!InitializeProgression(Initial)) return false;
 	OutProgression = MoveTemp(Initial);
@@ -58,17 +38,7 @@ bool UFOLDCharacterDefinition::BuildPlayerProgression(const FFOLDAttributes& All
 bool UFOLDCharacterDefinition::InitializeProgression(FFOLDProgression& Initial) const
 {
 	if (CreationBudget != 0 && !FMath::IsWithinInclusive(CreationBudget, 7, 70)) return false;
-	const auto* Source = Cast<UFOLDStartingStatsFragment>(FindFragment(UFOLDStartingStatsFragment::StaticClass()));
 	if (!GetDefault<UFOLDProgressionSettings>()->Initialize(Initial)) return false;
-	if (Source && Source->Skills)
-	{
-		for (const auto& Entry : Source->Skills->Skills)
-		{
-			if (!Entry.Value.bAllowed || Entry.Value.SkillLevel == 0) continue;
-			if (!Initial.Skills.Contains(Entry.Key)) return false;
-			Initial.Skills.Add(Entry.Key, Entry.Value.SkillLevel);
-		}
-	}
 	for (const auto& Rank : StartingRanks)
 	{
 		if (!Initial.Skills.Contains(Rank.Key)) return false;

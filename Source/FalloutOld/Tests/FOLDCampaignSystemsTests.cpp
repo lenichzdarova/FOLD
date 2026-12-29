@@ -20,8 +20,6 @@
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
 #include "Serialization/ObjectAndNameAsStringProxyArchive.h"
-#include "Mechanics/Attributes/AttributeListConfig.h"
-#include "Mechanics/Skills/SkillListConfig.h"
 #include "SaveGame/FOLDSaveGame.h"
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "Story/FOLDJournal.h"
@@ -51,18 +49,21 @@ bool FFOLDProgressionTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Bad creation data"), Sheet.IsValid());
 
 	auto* Template = NewObject<UFOLDCharacterDefinition>();
-	auto* Source = NewObject<UFOLDStartingStatsFragment>(Template);
-	Source->Attributes = NewObject<UAttributeListConfig>();
-	Source->Skills = NewObject<USkillListConfig>();
-	const auto Strength = FGameplayTag::RequestGameplayTag(TEXT("Character.Attributes.Strength"));
-	Source->Attributes->Attributes.Add(Strength, 8);
-	Source->Skills->Skills.Add(Speech).SkillLevel = 12;
-	Template->Fragments.Add(Source);
-	TestTrue(TEXT("Prototype data"), Template->BuildProgression(Sheet) && Sheet.Attributes.Strength == 8
-		&& Sheet.Skills.FindRef(Speech) == 12 && Sheet.IsValid());
-	Source->Attributes->Attributes.Add(Strength, 11);
-	TestFalse(TEXT("Invalid import"), Template->BuildProgression(Sheet));
+	Template->Attributes.Strength = 8;
+	Template->StartingRanks.Add(Speech, 12);
+	TestTrue(TEXT("NPC starts with authored SPECIAL and rank"), Template->BuildProgression(Sheet)
+		&& Sheet.Attributes.Strength == 8 && Sheet.Skills.FindRef(Speech) == 12
+		&& Sheet.StartingSkills.FindRef(Speech) == 12 && Sheet.IsValid());
+	Template->Attributes.Strength = 11;
+	TestFalse(TEXT("Reject invalid SPECIAL"), Template->BuildProgression(Sheet));
+	Template->Attributes.Strength = 5;
+	Template->StartingRanks.Add(Speech, -1);
+	TestFalse(TEXT("Reject negative starting rank"), Template->BuildProgression(Sheet));
+	Template->StartingRanks.Reset();
+	Template->StartingRanks.Add(FOLDTags::Use, 12);
+	TestFalse(TEXT("Reject unknown skill"), Template->BuildProgression(Sheet));
 	TestEqual(TEXT("Keep valid sheet"), Sheet.Attributes.Strength, 8);
+	TestEqual(TEXT("Keep valid rank"), Sheet.Skills.FindRef(Speech), 12);
 	return true;
 }
 

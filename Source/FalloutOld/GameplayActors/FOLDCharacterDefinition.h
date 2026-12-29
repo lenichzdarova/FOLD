@@ -9,21 +9,6 @@
 class UFOLDPerkCatalog;
 class UFOLDCharacterBodyFragment;
 class UAnimInstance;
-class UAttributeListConfig;
-class USkillListConfig;
-
-UCLASS(meta=(DisplayName="Prototype starting stats"))
-class FALLOUTOLD_API UFOLDStartingStatsFragment : public UFOLDEntityFragment
-{
-	GENERATED_BODY()
-
-public:
-	UPROPERTY(EditDefaultsOnly, Category="Prototype")
-	TObjectPtr<UAttributeListConfig> Attributes;
-
-	UPROPERTY(EditDefaultsOnly, Category="Prototype")
-	TObjectPtr<USkillListConfig> Skills;
-};
 
 UCLASS(Blueprintable, BlueprintType)
 class FALLOUTOLD_API UFOLDCharacterDefinition : public UFOLDEntityDefinition
