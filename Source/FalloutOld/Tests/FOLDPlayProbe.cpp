@@ -99,7 +99,8 @@ namespace FOLDPlayProbe
 				FMath::Clamp(FCString::Atoi(*Args[2]),600,2160) - FMath::RoundToInt(View->Viewport->GetSizeXY().Y - View->GetWindow()->GetClientSizeInScreen().Y)));
 			return;
 		}
-		if ((Op == TEXT("Left") || Op == TEXT("Right")) && Args.Num()==3 && View && View->GetWindow())
+		const bool bDrag = Op == TEXT("Drag") && Args.Num() == 5;
+		if ((bDrag || ((Op == TEXT("Left") || Op == TEXT("Right")) && Args.Num() == 3)) && View && View->GetWindow())
 		{
 			// Limit synthetic input to the current PIE window, even with several editors running.
 			const auto Window = View->GetWindow().ToSharedRef();
@@ -108,14 +109,30 @@ namespace FOLDPlayProbe
 			auto& Slate = FSlateApplication::Get();
 			const FWidgetPath Path = Slate.LocateWindowUnderMouse(Position,{Window});
 			if (!Path.IsValid() || Path.GetWindow()!=Window) return;
-			const FKey Button = Op==TEXT("Left") ? EKeys::LeftMouseButton : EKeys::RightMouseButton;
+			if (Slate.IsDragDropping()) return;
+			const FKey Button = Op == TEXT("Right") ? EKeys::RightMouseButton : EKeys::LeftMouseButton;
 			const TSet<FKey> Held{Button}, Released;
 			const FPointerEvent Move(0,Position,Position,Released,EKeys::Invalid,0.f,FModifierKeysState());
 			Slate.RoutePointerMoveEvent(Path,Move,false);
 			const FPointerEvent Down(0,Position,Position,Held,Button,0.f,FModifierKeysState());
-			const FPointerEvent Up(0,Position,Position,Released,Button,0.f,FModifierKeysState());
-			const bool bDown = Slate.RoutePointerDownEvent(Path,Down).IsEventHandled();
-			const bool bUp = Slate.RoutePointerUpEvent(Path,Up).IsEventHandled();
+			const FVector2D End = bDrag ? FVector2D(Window->GetClientRectInScreen().GetTopLeft())
+				+ FVector2D(FCString::Atof(*Args[3]), FCString::Atof(*Args[4])) : Position;
+			const FWidgetPath Destination = bDrag ? Slate.LocateWindowUnderMouse(End, {Window}) : Path;
+			if (!Destination.IsValid() || Destination.GetWindow() != Window) return;
+			const bool bDown = Slate.RoutePointerDownEvent(Path, Down).IsEventHandled();
+			FVector2D Previous = Position;
+			if (bDrag)
+			{
+				// Exceed the drag threshold over the source, then cross to the drop target.
+				const FVector2D Start = Position + (End - Position).GetSafeNormal() * 12.0;
+				Slate.RoutePointerMoveEvent(Path, FPointerEvent(0, Start, Position, Held, EKeys::Invalid, 0.f, FModifierKeysState()), false);
+				Slate.RoutePointerMoveEvent(Destination, FPointerEvent(0, End, Start, Held, EKeys::Invalid, 0.f, FModifierKeysState()), false);
+				Previous = End;
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe drag active=%d target=%s"), Slate.IsDragDropping(),
+					*Destination.GetLastWidget()->GetTypeAsString());
+			}
+			const FPointerEvent Up(0, End, Previous, Released, Button, 0.f, FModifierKeysState());
+			const bool bUp = Slate.RoutePointerUpEvent(Destination, Up).IsEventHandled();
 			UE_LOG(LogTemp,Display,TEXT("FOLD probe click %s leaf=%s down=%d up=%d"),
 				*Local.ToString(),*Path.GetLastWidget()->GetTypeAsString(),bDown,bUp);
 			return;
