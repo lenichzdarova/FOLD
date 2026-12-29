@@ -117,5 +117,5 @@ public:
 	bool Migrate();
 	bool ValidateReferences() const;
 	static bool Encode(UFOLDSaveGame* Save, TArray<uint8>& Bytes);
-	static UFOLDSaveGame* Decode(TArray<uint8>& Bytes);
+	static UFOLDSaveGame* Decode(const TArray<uint8>& Bytes);
 };

@@ -23,7 +23,7 @@ FName UFOLDStatics::GetMapPackage(const TSoftObjectPtr<UWorld>& Map)
 
 AActor* UFOLDStatics::GetPlayerCharacter(UObject* WorldContext)
 {
-	UWorld* World = GetWorldFromContext(WorldContext);
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	if (!World) return nullptr;
 	UFOLDActorRefSubsystem* RefSubsystem = World->GetSubsystem<UFOLDActorRefSubsystem>();
 	return RefSubsystem ? RefSubsystem->GetActorByTag(FOLDTags::Player) : nullptr;
@@ -31,20 +31,10 @@ AActor* UFOLDStatics::GetPlayerCharacter(UObject* WorldContext)
 
 UFOLDParty* UFOLDStatics::GetPlayerParty(UObject* WorldContext)
 {
-	UWorld* World = GetWorldFromContext(WorldContext);
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(World);
 	if (Manager && Manager->GetExperience() && !Manager->GetExperience()->bUseCampaign) return nullptr;
 	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 	const auto* Campaign = GameInstance ? GameInstance->GetSubsystem<UFOLDCampaignSubsystem>() : nullptr;
 	return Campaign ? Campaign->GetPlayerParty() : nullptr;
-}
-
-UWorld* UFOLDStatics::GetWorldFromContext(const UObject* Context)
-{
-	if (!Context) return nullptr;
-	if ( UWorld* World = Context->GetWorld())
-	{
-		return World;
-	}
-	return GetWorldFromContext(Context->GetOuter());
 }

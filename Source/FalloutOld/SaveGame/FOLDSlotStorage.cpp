@@ -31,8 +31,7 @@ bool FOLDSlotStorage::Replace(const FString& Name, const TArray<uint8>& Bytes, F
 	{
 		TArray<uint8> Original;
 		if (!UGameplayStatics::LoadDataFromSlot(Original, Name, 0)) return false;
-		auto Payload = Original;
-		if (auto* Save = UFOLDSaveGame::Decode(Payload))
+		if (auto* Save = UFOLDSaveGame::Decode(Original))
 		{
 			// A failed migration must never overwrite a newer save or its fallback.
 			if (!Save->Migrate() || !Save->ValidateReferences()) return false;

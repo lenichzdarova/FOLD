@@ -7,7 +7,6 @@
 #include "Character/FOLDCharacterExtensionComponent.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
-#include "Contracts/StorableObject.h"
 #include "GameFramework/Character.h"
 #include "Mechanics/Interaction/InteractableActorComponent.h"
 #include "Actions/FOLDActionComponent.h"
@@ -21,7 +20,7 @@ struct FActorInitStateChangedParams;
 class UFOLDCharacterBodyComponent;
 
 UCLASS(Blueprintable)
-class FALLOUTOLD_API AFOLDCharacter : public ACharacter, public IStorableObject, public IAbilitySystemInterface, public IFOLDEntityProvider
+class FALLOUTOLD_API AFOLDCharacter : public ACharacter, public IAbilitySystemInterface, public IFOLDEntityProvider
 {
 	GENERATED_BODY()
 

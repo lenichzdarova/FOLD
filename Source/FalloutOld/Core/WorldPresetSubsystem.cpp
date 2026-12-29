@@ -23,13 +23,13 @@ bool UWorldPresetSubsystem::InitializeWorld(UWorld& World, FString& OutError)
 	return FFOLDWorldRestore::Apply(World, Preset, GlobalID, *Storage, OutError);
 }
 
-bool UWorldPresetSubsystem::MakePresetFromWorld(UWorld* World, bool bWritePlayerPartyToPreset)
+bool UWorldPresetSubsystem::MakePresetFromWorld(UWorld* World)
 {
 	if (bProcessing || !World || World->GetGameInstance() != GetGameInstance()) return false;
 	TGuardValue<bool> Guard(bProcessing, true);
 	auto* Storage = GetGameInstance()->GetSubsystem<UFOLDActorsDataStorage>();
 	const UFOLDParty* Party = UFOLDStatics::GetPlayerParty(World);
-	if (!Storage || (!Party && !bWritePlayerPartyToPreset)) return false;
+	if (!Storage || !Party) return false;
 
 	FWorldPreset Preset;
 	TSet<FGuid> Travellers;
@@ -45,7 +45,7 @@ bool UWorldPresetSubsystem::MakePresetFromWorld(UWorld* World, bool bWritePlayer
 			return false;
 		}
 		Actors.Add(ID, *It);
-		if (!bWritePlayerPartyToPreset && Party->ContainsMember(ID)) Travellers.Add(ID);
+		if (Party->ContainsMember(ID)) Travellers.Add(ID);
 		else Preset.GameplayActorsID.Add(ID);
 	}
 	if (!Storage->StoreActors(Actors)) return false;

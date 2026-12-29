@@ -17,17 +17,3 @@ UAbilitySystemComponent* AFOLDActor::GetAbilitySystemComponent() const
 {
 	return AbilitySystemComponent;
 }
-
-void AFOLDActor::PostLoadInit_Implementation()
-{
-	IStorableObject::PostLoadInit_Implementation();
-	TArray<UActorComponent*> Components;
-	GetComponents( Components);
-	for (const auto Component : Components)
-	{
-		if (Component->Implements<UStorableObject>())
-		{
-			IStorableObject::Execute_PostLoadInit(Component);
-		}
-	}
-}

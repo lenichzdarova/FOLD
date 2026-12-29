@@ -20,12 +20,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Entity")
 	AActor* GetActorByTag(FGameplayTag ActorTag) const;
 
-	UFUNCTION(BlueprintCallable, Category="Entity")
-	static AActor* GetActorByTagStatic(const UObject* WorldContext, FGameplayTag ActorTag);
-
-	UFUNCTION(BlueprintCallable, Category="Entity")
-	FGuid GetActorGuid(FGameplayTag ActorTag) const;
-
 private:
 	// Startup publishes the complete, validated role table before any PostLoadInit callback.
 	friend class FFOLDWorldRestore;

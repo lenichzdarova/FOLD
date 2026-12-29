@@ -17,7 +17,4 @@ public:
 	UFUNCTION(BlueprintCallable)
 	static AActor* GetPlayerCharacter(UObject* WorldContext);
 	static UFOLDParty* GetPlayerParty(UObject* WorldContext);
-
-private:
-	static UWorld* GetWorldFromContext(const UObject* Context);
 };

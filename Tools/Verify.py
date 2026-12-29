@@ -41,6 +41,7 @@ EXPECTED_TESTS = {
     "FOLD.Save.Recovery",
     "FOLD.Save.RoundTrip",
     "FOLD.Save.ActorRedirect",
+    "FOLD.Save.ObjectSnapshot",
     "FOLD.Save.WorldRestore",
     "FOLD.Travel.Route",
     "FOLD.Travel.Arrival",

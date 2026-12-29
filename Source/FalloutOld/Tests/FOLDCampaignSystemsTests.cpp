@@ -317,6 +317,11 @@ bool FFOLDSlotTest::RunTest(const FString& Parameters)
 	const auto Stack = Save->Characters[Hero].Items[0];
 	TArray<uint8> Bytes;
 	if (!TestTrue(TEXT("Encode"), UFOLDSaveGame::Encode(Save, Bytes))) return false;
+	const auto Before = Bytes;
+	TestFalse(TEXT("Reject empty save"), UFOLDSaveGame::Encode(nullptr, Bytes));
+	TestTrue(TEXT("Failed write leaves slot buffer intact"), Bytes == Before);
+	TestNotNull(TEXT("Read without consuming checksum"), UFOLDSaveGame::Decode(Bytes));
+	TestTrue(TEXT("Decoding leaves bytes intact"), Bytes == Before);
 	auto Damaged = Bytes;
 	Damaged[0] ^= 1;
 	TestNull(TEXT("Damaged input rejected before deserializing"), UFOLDSaveGame::Decode(Damaged));

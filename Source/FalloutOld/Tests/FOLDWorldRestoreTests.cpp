@@ -23,6 +23,25 @@
 #include "Items/FOLDItem.h"
 #include "World/FOLDWorldObjects.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDObjectSnapshotTest, "FOLD.Save.ObjectSnapshot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDObjectSnapshotTest::RunTest(const FString& Parameters)
+{
+	auto* Object = NewObject<UInteractableActorComponent>();
+	TArray<uint8> Bytes;
+	TestFalse(TEXT("Reject empty snapshot"), Serializer::DeserializeObject(Object, Bytes));
+	if (!TestTrue(TEXT("Capture component"), Serializer::SerializeObject(Object, Bytes))) return false;
+	const auto Before = Bytes;
+	TestFalse(TEXT("Reject missing source"), Serializer::SerializeObject(nullptr, Bytes));
+	TestTrue(TEXT("Keep previous snapshot"), Bytes == Before);
+	TestFalse(TEXT("Reject missing target"), Serializer::DeserializeObject(nullptr, Bytes));
+	TestTrue(TEXT("Read snapshot"), Serializer::DeserializeObject(Object, Bytes));
+	Bytes.Add(0);
+	TestFalse(TEXT("Reject trailing data"), Serializer::DeserializeObject(Object, Bytes));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDWorldRestoreTest, "FOLD.Save.WorldRestore",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

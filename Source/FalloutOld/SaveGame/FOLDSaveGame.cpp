@@ -168,23 +168,24 @@ bool UFOLDSaveGame::ValidateReferences() const
 
 bool UFOLDSaveGame::Encode(UFOLDSaveGame* Save, TArray<uint8>& Bytes)
 {
-	Bytes.Reset();
-	if (!IsValid(Save) || !UGameplayStatics::SaveGameToMemory(Save, Bytes)
-		|| Bytes.IsEmpty() || Bytes.Num() > MaxPayloadBytes) return false;
-	const uint32 Checksum = FCrc::MemCrc32(Bytes.GetData(), Bytes.Num());
-	Bytes.Append(reinterpret_cast<const uint8*>(&Checksum), sizeof(Checksum));
+	TArray<uint8> Payload;
+	if (!IsValid(Save) || !UGameplayStatics::SaveGameToMemory(Save, Payload)
+		|| Payload.IsEmpty() || Payload.Num() > MaxPayloadBytes) return false;
+	const uint32 Checksum = FCrc::MemCrc32(Payload.GetData(), Payload.Num());
+	Payload.Append(reinterpret_cast<const uint8*>(&Checksum), sizeof(Checksum));
+	Bytes = MoveTemp(Payload);
 	return true;
 }
 
-UFOLDSaveGame* UFOLDSaveGame::Decode(TArray<uint8>& Bytes)
+UFOLDSaveGame* UFOLDSaveGame::Decode(const TArray<uint8>& Bytes)
 {
 	const int32 Size = Bytes.Num() - static_cast<int32>(sizeof(uint32));
 	if (Size <= 0 || Size > MaxPayloadBytes) return nullptr;
 	uint32 Stored = 0;
 	FMemory::Memcpy(&Stored, Bytes.GetData() + Size, sizeof(Stored));
 	if (Stored != FCrc::MemCrc32(Bytes.GetData(), Size)) return nullptr;
-	Bytes.SetNum(Size);
 	auto Reader = UGameplayStatics::StripSaveGameHeader(Bytes);
+	Reader.SetLimitSize(Size);
 	if (Reader.IsError() || Reader.AtEnd()) return nullptr;
 	auto* Save = NewObject<UFOLDSaveGame>();
 	FFOLDSlotReader Archive(Reader);

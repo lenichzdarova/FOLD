@@ -83,7 +83,6 @@ void AFOLDGate::SetDoorState(bool bOpened)
 void AFOLDGate::PostLoadInit_Implementation()
 {
 	SetDoorState(bIsOpened);
-	Super::PostLoadInit_Implementation();
 }
 
 AFOLDStation::AFOLDStation()

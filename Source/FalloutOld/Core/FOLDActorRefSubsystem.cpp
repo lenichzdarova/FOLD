@@ -31,16 +31,3 @@ AActor* UFOLDActorRefSubsystem::GetActorByTag(FGameplayTag ActorTag) const
 	const auto* Identity = FindIdentity(ActorTag);
 	return Identity ? Identity->GetOwner() : nullptr;
 }
-
-AActor* UFOLDActorRefSubsystem::GetActorByTagStatic(const UObject* WorldContext, FGameplayTag ActorTag)
-{
-	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
-	auto* Registry = World ? World->GetSubsystem<UFOLDActorRefSubsystem>() : nullptr;
-	return Registry ? Registry->GetActorByTag(ActorTag) : nullptr;
-}
-
-FGuid UFOLDActorRefSubsystem::GetActorGuid(FGameplayTag ActorTag) const
-{
-	const auto* Identity = FindIdentity(ActorTag);
-	return Identity ? Identity->GetID() : FGuid();
-}

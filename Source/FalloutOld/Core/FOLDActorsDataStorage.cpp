@@ -23,9 +23,9 @@ bool UFOLDActorsDataStorage::StoreActors(const TMap<FGuid, TWeakObjectPtr<AActor
 			if (!Instance || Instance->GetInstanceID() != Entry.Key || Instance->GetRepresentation() != Actor) return false;
 		}
 		if (auto* Character = Cast<AFOLDCharacter>(Actor)) Character->CharacterExtension->CaptureState();
+		if (!IsValid(Actor) || Actor->IsActorBeingDestroyed()) return false;
 		auto& Data = Staged.Add(Entry.Key);
 		Data.Transform = Actor->GetActorTransform();
-		Data.ControlRotator = FRotator::ZeroRotator;
 		Data.ActorSubtype = Actor->GetClass();
 		if (!Serializer::SerializeObject(Actor, Data.SerializedData) || !IsValid(Actor)) return false;
 		// Component serialization can remove other components.
@@ -33,13 +33,14 @@ bool UFOLDActorsDataStorage::StoreActors(const TMap<FGuid, TWeakObjectPtr<AActor
 		TInlineComponentArray<UActorComponent*> Components(Actor);
 		for (UActorComponent* Component : Components)
 		{
-			if (!IsValid(Component)) return false;
+			if (!IsValid(Component) || Component->GetOwner() != Actor) return false;
 			if (Component->IsA<UFOLDCharacterFeatureComponent>() || (Visuals && Visuals->OwnsVisual(Component))) continue;
 			auto& Record = Data.Components.AddDefaulted_GetRef();
 			Record.ComponentSubtype = Component->GetClass();
 			Record.ComponentName = Component->GetFName();
 			Record.bRuntimeComponent = Component->CreationMethod == EComponentCreationMethod::Instance;
-			if (!Serializer::SerializeObject(Component, Record.SerializedData)) return false;
+			if (!Serializer::SerializeObject(Component, Record.SerializedData) || !IsValid(Component)
+				|| !IsValid(Actor) || Actor->IsActorBeingDestroyed()) return false;
 		}
 		if (!Data.IsRestorable()) return false;
 	}

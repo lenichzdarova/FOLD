@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Contracts/StorableObject.h"
 #include "GameplayActors/FOLDActor.h"
 #include "Mechanics/Interaction/FOLDInteraction.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbility.h"
@@ -11,7 +12,7 @@ class UInteractableActorComponent;
 class UStaticMeshComponent;
 
 UCLASS()
-class FALLOUTOLD_API AFOLDGate : public AFOLDActor, public IFOLDInteractionTarget
+class FALLOUTOLD_API AFOLDGate : public AFOLDActor, public IFOLDInteractionTarget, public IStorableObject
 {
 	GENERATED_BODY()
 

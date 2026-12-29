@@ -14,6 +14,7 @@ struct FALLOUTOLD_API FFOLDGameplayActorData
 	TSubclassOf<AActor> ActorSubtype;
 	UPROPERTY(SaveGame)
 	FTransform Transform;
+	// Existing slots carry this field. Player camera state is local to the current world.
 	UPROPERTY(SaveGame)
 	FRotator ControlRotator = FRotator::ZeroRotator;
 	UPROPERTY(SaveGame)

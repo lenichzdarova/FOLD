@@ -5,33 +5,23 @@
 #include "GameFramework/Actor.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
 #include "GameplayActors/FOLDIdentityComponent.h"
-#include "Contracts/StorableObject.h"
 #include "FOLDActor.generated.h"
 
 UCLASS(Abstract)
-class FALLOUTOLD_API AFOLDActor : public AActor, public IAbilitySystemInterface, public IStorableObject
+class FALLOUTOLD_API AFOLDActor : public AActor, public IAbilitySystemInterface
 {
 	GENERATED_BODY()
 
 public:
-
 	AFOLDActor();
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
-protected:
-
-	virtual void BeginPlay() override;
-
-public:
-	UPROPERTY(BlueprintReadWrite)
-	FGameplayTagContainer GameplayTags;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "ID", meta=(AllowPrivateAccess = "true"))
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Identity")
 	TObjectPtr<UFOLDIdentityComponent> IDComponent;
 
 protected:
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category= "Abilities", meta=(AllowPrivateAccess = "true"))
+	virtual void BeginPlay() override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Abilities")
 	TObjectPtr<UFOLDAbilitySystemComponent> AbilitySystemComponent;
-public:
-	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
-	virtual void PostLoadInit_Implementation() override;
 };
