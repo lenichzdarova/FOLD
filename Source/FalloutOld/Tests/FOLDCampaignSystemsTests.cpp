@@ -15,7 +15,6 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "Items/FOLDEconomy.h"
 #include "Items/FOLDItem.h"
-#include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Crc.h"
 #include "Serialization/MemoryReader.h"

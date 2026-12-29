@@ -10,6 +10,7 @@
 #include "Core/FOLDActorRefSubsystem.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
 #include "Items/FOLDItem.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/Script.h"
@@ -246,7 +247,12 @@ bool FFOLDNavAssetsTest::RunTest(const FString& Parameters)
 {
 	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
 	if (!TestNotNull(TEXT("Station world"), World)) return false;
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
 	auto* Arrival = World->SpawnActor<AFOLDPartyArrival>();
 	auto* Roles = World->GetSubsystem<UFOLDActorRefSubsystem>();
 	if (!TestNotNull(TEXT("Party arrival"), Arrival) || !TestNotNull(TEXT("Arrival registry"), Roles)) return false;

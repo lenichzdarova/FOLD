@@ -26,6 +26,7 @@
 #include "GameplayActors/FOLDIdentityComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Misc/AutomationTest.h"
+#include "UI/FOLDMenuScreen.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDExperienceDefaultsTest, "FOLD.Experience.Defaults",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
