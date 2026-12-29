@@ -88,7 +88,7 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter& Actor)
 		C.Key(138,Y,19,21,TEXT("−"),[Step]{ Step(-1); },Value>1);
 		C.Key(158,Y,19,21,TEXT("+"),[Step]{ Step(1); },Remaining>0 && Value<10);
 	}
-	auto Vitals = List();
+	auto Vitals = PageList(TEXT("Vitals"));
 	if (bCreate) Stat(Vitals,TEXT("Стартовые ОЗ"),Stats.StartingHealth);
 	else
 	{
@@ -112,7 +112,7 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter& Actor)
 	Stat(Vitals,TEXT("Защита от радиации, %"),Stats.RadiationResistance);
 	C.Put(205,48,151,221,Vitals);
 	C.Text(388,6,193,23,TEXT("НАВЫКИ"),11,Gold,true);
-	auto Skills = List();
+	auto Skills = PageList(TEXT("Skills"));
 	TArray<FGameplayTag> Order;
 	for (const auto& Formula : Rules->Skills)
 		if (bCreate || Stats.Skills.Contains(Formula.Skill)) Order.AddUnique(Formula.Skill);
@@ -216,7 +216,7 @@ void UFOLDCharacterScreen::Perks(AFOLDCharacter& Actor)
 	const auto* Catalog = Type ? Type->PerkCatalog.Get() : nullptr;
 	const auto* Rule = Catalog ? Catalog->Perks.Find(Perk) : nullptr;
 	C.Text(26,12,349,21,TEXT("ВЫБЕРИТЕ СПОСОБНОСТЬ"),11,Gold,true);
-	auto Rows = List();
+	auto Rows = PageList();
 	if (!Catalog || Catalog->Perks.IsEmpty()) Append(Rows,TEXT("Нет способностей"));
 	else for (const auto& Pair : Catalog->Perks)
 	{
@@ -248,7 +248,7 @@ void UFOLDCharacterScreen::Skilldex(AFOLDCharacter& Actor)
 	FCanvasView C(TEXT("Skilldex"));
 	C.Text(28,11,133,22,TEXT("НАВЫКИ"),14,Gold,true,HAlign_Center);
 	const auto Stats = Actor.CharacterExtension->GetCharacterInstance()->ReadStats();
-	auto Rows = List();
+	auto Rows = PageList();
 	for (const auto& Pair : Stats.Skills)
 	{
 		const auto Tag = Pair.Key;

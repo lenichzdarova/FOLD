@@ -23,6 +23,7 @@
 #include "UI/FOLDCharacterConsole.h"
 #include "UI/FOLDStartMenu.h"
 #include "UIExtensionSystem.h"
+#include "Widgets/Layout/SScrollBox.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDUIBootstrapTest, "FOLD.UI.Bootstrap",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -72,6 +73,45 @@ bool FFOLDUIBootstrapTest::RunTest(const FString& Parameters)
 	CheckRouting(NewObject<UFOLDStartMenu>());
 	CheckRouting(NewObject<UFOLDDialogueScreen>());
 	CheckRouting(NewObject<UFOLDInteractionPopup>());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDScreenStateTest, "FOLD.UI.ScreenState",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDScreenStateTest::RunTest(const FString& Parameters)
+{
+	auto* Screen = NewObject<UFOLDCharacterScreen>();
+	Screen->Page = EFOLDConsolePage::Barter;
+	TWeakPtr<SScrollBox> Old;
+	{
+		auto Left = Screen->PageList(TEXT("Left"));
+		Old = Left;
+		auto Right = Screen->PageList(TEXT("Right"));
+		Left->SetScrollOffset(96.f);
+		Right->SetScrollOffset(288.f);
+		Screen->RememberScroll();
+	}
+	TestFalse(TEXT("Navigation does not retain previous content"), Old.IsValid());
+	Screen->Page = EFOLDConsolePage::Loot;
+	TestEqual(TEXT("Other page starts at top"), Screen->PageList(TEXT("Left"))->GetScrollOffset(), 0.f);
+	Screen->RememberScroll();
+	Screen->Page = EFOLDConsolePage::Barter;
+	TestEqual(TEXT("Payment side restored"), Screen->PageList(TEXT("Left"))->GetScrollOffset(), 96.f);
+	TestEqual(TEXT("Goods side restored"), Screen->PageList(TEXT("Right"))->GetScrollOffset(), 288.f);
+
+	auto* Dialog = NewObject<UFOLDRetroConfirm>();
+	auto* Other = NewObject<UFOLDCharacterScreen>();
+	Dialog->Attach(*Screen, [this] { AddError(TEXT("Cancelled callback executed")); });
+	Dialog->Attach(*Other, [this] { AddError(TEXT("Stale callback executed")); });
+	Screen->OnDeactivated().Broadcast();
+	TestTrue(TEXT("Reused dialog ignores previous source"), Dialog->Origin.Get() == Other && !!Dialog->Confirm);
+	Other->OnDeactivated().Broadcast();
+	TestTrue(TEXT("Source closing drops pending confirmation and subscription"),
+		!Dialog->Confirm && !Dialog->Origin.IsValid() && !Other->OnDeactivated().IsBoundToObject(Dialog));
+	Screen->Message = TEXT("unchanged");
+	Screen->Complete(FGuid(), EFOLDActionResult::NotReady);
+	TestEqual(TEXT("Inactive screen rejects empty completion"), Screen->Message, FString(TEXT("unchanged")));
 	return true;
 }
 

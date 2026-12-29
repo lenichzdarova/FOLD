@@ -57,7 +57,7 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 		};
 		return Widget->TakeWidget();
 	};
-	auto Rows = List();
+	auto Rows = PageList();
 	bool bEmpty = true;
 	for (const auto& Entry : Bag.Items())
 	{

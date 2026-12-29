@@ -92,6 +92,7 @@ protected:
 	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 
 private:
+	friend class FFOLDScreenStateTest;
 	using EPage = EFOLDConsolePage;
 	using FCanvasView = FOLDRetro::FFOLDRetroCanvas;
 	void Navigate(EPage Next);
@@ -102,6 +103,14 @@ private:
 	UFUNCTION()
 	void ModeChanged(EFOLDPlayMode Before, EFOLDPlayMode After);
 	void Display(FCanvasView& Canvas);
+	TSharedRef<SScrollBox> PageList(FName Column = NAME_None);
+	void RememberScroll();
+	struct FListPosition
+	{
+		TWeakPtr<SScrollBox> Visible;
+		float Offset = 0.f;
+	};
+	TMap<TPair<EPage, FName>, FListPosition> Positions;
 	void Dispatch(FFOLDActionRequest Request, bool bClose);
 	void Submit(FFOLDCombatChoice Choice, AFOLDCharacter* Target=nullptr);
 	UFUNCTION()

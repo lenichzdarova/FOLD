@@ -36,7 +36,7 @@ class UFOLDRetroConfirm : public UFOLDMenuScreen
 	GENERATED_BODY()
 
 public:
-	static void Ask(APlayerController* Controller,const FString& Title,const FString& Detail,TFunction<void()> Accept);
+	static void Ask(UCommonActivatableWidget& Source,const FString& Title,const FString& Detail,TFunction<void()> Accept);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -49,6 +49,11 @@ protected:
 private:
 	UFUNCTION()
 	void Cancel();
+	void Attach(UCommonActivatableWidget& Source, TFunction<void()> Accept);
+	void Detach();
+	friend class FFOLDScreenStateTest;
+	TWeakObjectPtr<UCommonActivatableWidget> Origin;
+	FDelegateHandle SourceClosed;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> CancelButton;

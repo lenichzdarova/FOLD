@@ -29,6 +29,7 @@
 #include "HAL/FileManager.h"
 #include "InputCoreTypes.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "World/FOLDWorldState.h"
 #include "UI/FOLDCharacterConsole.h"
 #include "UI/FOLDInteractionPopup.h"
@@ -111,7 +112,8 @@ namespace FOLDPlayProbe
 			return;
 		}
 		const bool bDrag = Op == TEXT("Drag") && Args.Num() == 5;
-		if ((bDrag || ((Op == TEXT("Left") || Op == TEXT("Right")) && Args.Num() == 3)) && View && View->GetWindow())
+		const bool bWheel = Op == TEXT("Wheel") && Args.Num() == 4;
+		if ((bWheel || bDrag || ((Op == TEXT("Left") || Op == TEXT("Right")) && Args.Num() == 3)) && View && View->GetWindow())
 		{
 			// Limit synthetic input to the current PIE window, even with several editors running.
 			const auto Window = View->GetWindow().ToSharedRef();
@@ -125,6 +127,24 @@ namespace FOLDPlayProbe
 			const TSet<FKey> Held{Button}, Released;
 			const FPointerEvent Move(0,Position,Position,Released,EKeys::Invalid,0.f,FModifierKeysState());
 			Slate.RoutePointerMoveEvent(Path,Move,false);
+			if (bWheel)
+			{
+				const float Delta = FCString::Atof(*Args[3]);
+				if (Delta != 0.f)
+				{
+					const FPointerEvent Wheel(0,Position,Position,Released,EKeys::MouseWheelAxis,Delta,FModifierKeysState());
+					Slate.RouteMouseWheelOrGestureEvent(Path, Wheel);
+				}
+				for (int32 Index = 0; Index < Path.Widgets.Num(); ++Index)
+				{
+					const auto& Entry = Path.Widgets[Index];
+					if (Entry.Widget->GetType() != FName(TEXT("SScrollBox"))) continue;
+					const auto Rows = StaticCastSharedRef<SScrollBox>(Entry.Widget);
+					UE_LOG(LogTemp, Display, TEXT("FOLD probe wheel delta=%.1f offset=%.1f end=%.1f"),
+						Delta, Rows->GetScrollOffset(), Rows->GetScrollOffsetOfEnd());
+				}
+				return;
+			}
 			const FPointerEvent Down(0,Position,Position,Held,Button,0.f,FModifierKeysState());
 			const FVector2D End = bDrag ? FVector2D(Window->GetClientRectInScreen().GetTopLeft())
 				+ FVector2D(FCString::Atof(*Args[3]), FCString::Atof(*Args[4])) : Position;
@@ -166,8 +186,13 @@ namespace FOLDPlayProbe
 				UE_LOG(LogTemp,Display,TEXT("FOLD probe key=%s handled=%d"),*Args[1],Reply.IsEventHandled());
 			}
 			else if (Op == TEXT("Close")) Active->DeactivateWidget();
+			else if (Op == TEXT("CloseSource") && Active->IsA<UFOLDRetroConfirm>())
+			{
+				auto* Menu = Root->GetLayerWidget(FOLDTags::LayerMenu);
+				if (Menu && Menu->GetActiveWidget()) Menu->GetActiveWidget()->DeactivateWidget();
+			}
 			else if (Op == TEXT("Confirm"))
-				UFOLDRetroConfirm::Ask(PC,TEXT("ПОДТВЕРЖДЕНИЕ"),TEXT("Проверка возврата фокуса"),[]{});
+				UFOLDRetroConfirm::Ask(*Active,TEXT("ПОДТВЕРЖДЕНИЕ"),TEXT("Проверка возврата фокуса"),[]{});
 			else if (Op == TEXT("State"))
 				UE_LOG(LogTemp, Display, TEXT("FOLD probe top=%s depth=%d focus=%d"),*Active->GetName(),
 					Stack->GetNumWidgets(),Active->HasUserFocus(PC) || Active->HasUserFocusedDescendants(PC));
@@ -305,7 +330,7 @@ namespace FOLDPlayProbe
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs Command(TEXT("FOLD.PIE.Probe"),
-		TEXT("PIE only. Page name, Close, Confirm, Mode, State, Size W H, Drag X Y U V, Path X Y Z U V W, or actor label and interaction tag."),
+		TEXT("PIE only. Page name, Close, Confirm, Mode, State, Size W H, Drag X Y U V, Wheel X Y Delta, CloseSource, Path X Y Z U V W, or actor label and interaction tag."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Run));
 }
 #endif

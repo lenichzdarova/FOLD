@@ -62,6 +62,7 @@ namespace FOLDRetro
 	FWidget Line(const FString& Value, float Size, FLinearColor Color, bool bBold, bool bWrap)
 	{
 		auto Copy = SNew(STextBlock).Text(FText::FromString(Value)).AutoWrapText(bWrap)
+			.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
 			.Font(FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FMath::RoundToInt(1.5f*Size)))
 			.ColorAndOpacity(Color).ShadowOffset(FVector2D(1.6,2)).ShadowColorAndOpacity(FLinearColor(0,0,0,.8f))
 			.Visibility(EVisibility::HitTestInvisible);

@@ -52,6 +52,7 @@ EXPECTED_TESTS = {
     "FOLD.Combat.Rules",
     "FOLD.UI.Bootstrap",
     "FOLD.UI.Context",
+    "FOLD.UI.ScreenState",
     "FOLD.UI.Retro.Theme",
     "FOLD.UI.Retro.Layout",
     "FOLD.UI.Experience",

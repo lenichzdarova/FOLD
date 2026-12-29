@@ -101,16 +101,34 @@ void UFOLDStartMenu::StartGame()
 	UGameplayStatics::OpenLevelBySoftObjectPtr(this,Data->NewGameMap,true);
 }
 
-void UFOLDRetroConfirm::Ask(APlayerController* Controller,const FString& Title,const FString& Detail,TFunction<void()> Accept)
+void UFOLDRetroConfirm::Ask(UCommonActivatableWidget& Source, const FString& Title,
+	const FString& Detail, TFunction<void()> Accept)
 {
-	auto* Root = UPrimaryGameLayout::GetPrimaryGameLayout(Controller);
+	if (!Source.IsActivated()) return;
+	auto* Root = UPrimaryGameLayout::GetPrimaryGameLayout(Source.GetOwningPlayer());
 	if (!Root) return;
-	Root->PushWidgetToLayerStack<UFOLDRetroConfirm>(FOLDTags::LayerModal,StaticClass(),[&](UFOLDRetroConfirm& Screen)
+	Root->PushWidgetToLayerStack<UFOLDRetroConfirm>(FOLDTags::LayerModal, StaticClass(), [&](UFOLDRetroConfirm& Screen)
 	{
 		Screen.Prompt = Title;
 		Screen.Explanation = Detail;
-		Screen.Confirm = MoveTemp(Accept);
+		Screen.Attach(Source, MoveTemp(Accept));
 	});
+}
+
+void UFOLDRetroConfirm::Attach(UCommonActivatableWidget& Source, TFunction<void()> Accept)
+{
+	Detach();
+	Origin = &Source;
+	Confirm = MoveTemp(Accept);
+	SourceClosed = Source.OnDeactivated().AddUObject(this, &ThisClass::Cancel);
+}
+
+void UFOLDRetroConfirm::Detach()
+{
+	if (auto* Source = Origin.Get()) Source->OnDeactivated().Remove(SourceClosed);
+	SourceClosed.Reset();
+	Origin.Reset();
+	Confirm = nullptr;
 }
 
 void UFOLDRetroConfirm::NativeOnInitialized()
@@ -131,15 +149,16 @@ TSharedRef<SWidget> UFOLDRetroConfirm::RebuildWidget()
 void UFOLDRetroConfirm::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	if (!Host) return;
+	if (!Host || !Origin.IsValid() || !Origin->IsActivated()) return Cancel();
 	FFOLDRetroCanvas C(TEXT("Confirm"));
 	C.Text(29,15,203,26,Prompt,12,Gold,true);
 	C.Text(39,58,181,31,Explanation,11);
 	C.RedKey(25,117,95,TEXT("ДА"),[this]
 	{
 		auto Accepted = MoveTemp(Confirm);
+		const auto Source = Origin;
 		DeactivateWidget();
-		if (Accepted) Accepted();
+		if (Source.IsValid() && Source->IsActivated() && Accepted) Accepted();
 	});
 	C.Art(TEXT("HandButton"),143,117,20,20);
 	C.Text(167,117,77,20,TEXT("ОТМЕНА"),10,Gold,true);
@@ -151,6 +170,8 @@ void UFOLDRetroConfirm::NativeOnActivated()
 
 void UFOLDRetroConfirm::Cancel()
 {
+	// A covered source may disappear before the modal finishes activating.
+	Detach();
 	DeactivateWidget();
 }
 
@@ -161,7 +182,7 @@ UWidget* UFOLDRetroConfirm::NativeGetDesiredFocusTarget() const
 
 void UFOLDRetroConfirm::NativeOnDeactivated()
 {
-	Confirm = nullptr;
+	Detach();
 	if (Host) Host->SetContent(SNullWidget::NullWidget);
 	Super::NativeOnDeactivated();
 }

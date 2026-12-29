@@ -69,7 +69,7 @@ void UFOLDCharacterScreen::Journal()
 	C.Fill(128,110,336,1,Green*.45f);
 	C.Text(128,114,336,20,FString::Printf(TEXT("День %lld      %02d:%02d      Карма %+d"),Day,
 		int32(Time/60%24),int32(Time%60),State->Karma()),10,Gold,true,HAlign_Center);
-	auto Rows = List();
+	auto Rows = PageList();
 	if (bTasks || Page==EPage::Status)
 	{
 		if (!bTasks)
@@ -131,7 +131,7 @@ void UFOLDCharacterScreen::Map()
 		const auto Time = GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>()->GetMinutes();
 		C.Number(520,36,FString::Printf(TEXT("%02d%02d"),int32(Time/60%24),int32(Time%60)));
 		C.Text(36,30,407,27,Name,14,Ivory,true);
-		auto Rows = List();
+		auto Rows = PageList();
 		Stations(Rows,FOLDTags::Travel);
 		C.Put(488,188,128,119,Rows);
 		C.RedKey(510,378,114,TEXT("ГОРОД"),[this]{ Navigate(EPage::Town); });
@@ -144,7 +144,7 @@ void UFOLDCharacterScreen::Map()
 	C.Text(X,33,96,26,bTown ? TEXT("ГОРОД") : TEXT("КАРТА"),11,Gold,true);
 	if (bTown)
 	{
-		auto Rows = List();
+		auto Rows = PageList();
 		Stations(Rows,FOLDTags::Travel);
 		C.Put(45,99,415,302,Rows);
 	}

@@ -29,7 +29,7 @@ void UFOLDCharacterScreen::Options()
 		C.Key(30,121,158,42,TEXT("НАСТРОЙКИ"),[this]{ Navigate(EPage::Preferences); },true,{},13);
 		C.Key(30,169,158,42,TEXT("ВЫХОД"),[this]
 		{
-			UFOLDRetroConfirm::Ask(GetOwningPlayer(),TEXT("ВЫЙТИ ИЗ ИГРЫ?"),TEXT("Прогресс не сохранится."),
+			UFOLDRetroConfirm::Ask(*this,TEXT("ВЫЙТИ ИЗ ИГРЫ?"),TEXT("Прогресс не сохранится."),
 				[Weak=TWeakObjectPtr<UFOLDCharacterScreen>(this)]
 				{
 					if (Weak.IsValid() && Weak->IsActivated())
@@ -94,7 +94,7 @@ void UFOLDCharacterScreen::AccessSlot(bool bSave,bool bConfirmed)
 	const FString Name = GetDefault<UFOLDCampaignSettings>()->QuickSlotName;
 	if (bSave && !bConfirmed && FOLDSlotStorage::Exists(Name))
 	{
-		UFOLDRetroConfirm::Ask(GetOwningPlayer(),TEXT("ПЕРЕЗАПИСАТЬ ИГРУ?"),Name+TEXT(" будет заменена."),
+		UFOLDRetroConfirm::Ask(*this,TEXT("ПЕРЕЗАПИСАТЬ ИГРУ?"),Name+TEXT(" будет заменена."),
 			[Weak=TWeakObjectPtr<UFOLDCharacterScreen>(this),Name]
 			{
 				if (Weak.IsValid() && GetDefault<UFOLDCampaignSettings>()->QuickSlotName==Name)
@@ -128,7 +128,7 @@ void UFOLDCharacterScreen::PreviewSlots()
 	const bool bSave = Page==EPage::Save;
 	FCanvasView C(bSave ? TEXT("Save") : TEXT("Load"));
 	C.Text(40,21,485,28,bSave ? TEXT("СОХРАНЕНИЕ ИГРЫ") : TEXT("ЗАГРУЗКА ИГРЫ"),16,Gold,true);
-	auto Rows = List();
+	auto Rows = PageList();
 	for (int32 I=1; I<=10; ++I)
 		Rows->AddSlot()[SNew(SBox).HeightOverride(64).HAlign(HAlign_Left)
 			[Line(FString::Printf(TEXT("%02d    —"),I),12)]];

@@ -51,7 +51,10 @@ void UFOLDCharacterScreen::Exchange()
 	auto* Vendor = Cast<AFOLDCharacter>(Partner.Get());
 	auto& Buyer = *Customer->CharacterExtension->GetCharacterInstance()->Inventory;
 	const FString Name = Vendor ? Vendor->CharacterName() : TEXT("Тайник");
-	auto Left = List(), Right = List(), Payment = List(), Goods = List();
+	auto Left = PageList(TEXT("Left"));
+	auto Right = PageList(TEXT("Right"));
+	auto Payment = PageList(TEXT("Payment"));
+	auto Goods = PageList(TEXT("Goods"));
 	bool bHasStock = false;
 	auto Stack = [&](TSharedRef<SScrollBox> Column,const UFOLDItemDefinition* Type,int32 Quantity,
 		FClick Click,bool bChosen,bool bCan)
@@ -89,7 +92,7 @@ void UFOLDCharacterScreen::Exchange()
 					OfferedAmounts.Add(ID,Quantity);
 				}
 				Message.Reset();
-				Exchange();
+				Refresh();
 			},bChosen,!bPay || bBarter);
 		}
 		return Picked;
@@ -109,7 +112,7 @@ void UFOLDCharacterScreen::Exchange()
 				StoredType = Type;
 				StoredAmount = N;
 				Message.Reset();
-				Exchange();
+				Refresh();
 			},GoodsIndex==I,true);
 		}
 	}
@@ -156,7 +159,7 @@ void UFOLDCharacterScreen::Exchange()
 			// A refused offer is still editable. Never retry a changed stack implicitly.
 			Message = bBarter ? TEXT("Отказ. Измените предложение.") : TEXT("Не удалось взять выбранные вещи.");
 		}
-		Exchange();
+		Refresh();
 	};
 	if (bBarter)
 	{
@@ -199,7 +202,7 @@ void UFOLDCharacterScreen::Exchange()
 					ExchangeSelection.Goods.Add(Item->GetInstanceID());
 					OfferedAmounts.Add(Item->GetInstanceID(),Item->GetQuantity());
 				}
-			Exchange();
+			Refresh();
 		});
 	}
 	Display(C);

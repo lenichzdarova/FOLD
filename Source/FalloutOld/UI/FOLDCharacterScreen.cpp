@@ -77,6 +77,7 @@ void UFOLDCharacterScreen::NativeOnDeactivated()
 	if (Customer.IsValid()) Customer->Actions->OnFinished.RemoveDynamic(this,&ThisClass::Complete);
 	if (Host) Host->SetContent(SNullWidget::NullWidget);
 	Previous.Reset();
+	Positions.Reset();
 	Tiles.Reset();
 	OfferedAmounts.Reset();
 	ExchangeSelection = {};
@@ -161,6 +162,7 @@ void UFOLDCharacterScreen::Observe()
 	{
 		if (!Actor || !Actor->GetEntityInstance() || Pending.IsValid()) return DeactivateWidget();
 		Customer = Actor;
+		Positions.Reset();
 		Inspected.Reset();
 		Enemy.Reset();
 		bPicked = false;
@@ -188,9 +190,30 @@ void UFOLDCharacterScreen::Observe()
 	if (bInCombat!=GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) Refresh();
 }
 
+TSharedRef<SScrollBox> UFOLDCharacterScreen::PageList(FName Column)
+{
+	auto& Position = Positions.FindOrAdd(TPair<EPage, FName>(Page, Column));
+	auto Rows = FOLDRetro::List();
+	Rows->SetScrollOffset(Position.Offset);
+	Position.Visible = Rows;
+	return Rows;
+}
+
+void UFOLDCharacterScreen::RememberScroll()
+{
+	// Capture both mouse-wheel and arrow-button movement before replacing the content.
+	for (auto& Pair : Positions)
+	{
+		auto& Position = Pair.Value;
+		if (const auto Rows = Position.Visible.Pin()) Position.Offset = Rows->GetScrollOffset();
+		Position.Visible.Reset();
+	}
+}
+
 void UFOLDCharacterScreen::Refresh()
 {
 	if (!Host || !IsActivated()) return;
+	RememberScroll();
 	// These pages also depend on moving targets, reach, or an inspected item disappearing.
 	auto& Timers = GetWorld()->GetTimerManager();
 	const bool bObserveTarget = Page==EPage::Target || Page==EPage::Loot || Page==EPage::Barter
@@ -269,7 +292,7 @@ void UFOLDCharacterScreen::Dispatch(FFOLDActionRequest Request, bool bClose)
 
 void UFOLDCharacterScreen::Complete(FGuid RequestID,EFOLDActionResult Result)
 {
-	if (Pending!=RequestID) return;
+	if (!IsActivated() || !Pending.IsValid() || Pending != RequestID) return;
 	Pending.Invalidate();
 	if (Customer.IsValid()) Customer->Actions->OnFinished.RemoveDynamic(this,&ThisClass::Complete);
 	const bool bSuccess = Result==EFOLDActionResult::Success;
