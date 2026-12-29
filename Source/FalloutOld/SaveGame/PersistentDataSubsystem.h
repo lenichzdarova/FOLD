@@ -13,7 +13,7 @@ UENUM(BlueprintType)
 enum class EFOLDSlotResult : uint8
 {
 	Saved, TravelRequested, InvalidName, Busy, NotReady, WriteFailed, ReadFailed,
-	Corrupt, UnsupportedVersion, MissingContent
+	Corrupt, UnsupportedVersion, MissingContent, BackupTravelRequested
 };
 
 UCLASS()

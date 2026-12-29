@@ -1,4 +1,5 @@
 #include "SaveGame/PersistentDataSubsystem.h"
+#include "SaveGame/FOLDSlotStorage.h"
 
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
@@ -123,7 +124,7 @@ EFOLDSlotResult UPersistentDataSubsystem::SaveGame(const FString& Name)
 	TStrongObjectPtr<UFOLDSaveGame> Save(NewObject<UFOLDSaveGame>());
 	TArray<uint8> Bytes;
 	if (!Capture(*Save.Get()) || !UFOLDSaveGame::Encode(Save.Get(), Bytes)) return EFOLDSlotResult::WriteFailed;
-	return UGameplayStatics::SaveDataToSlot(Bytes, Name, 0) ? EFOLDSlotResult::Saved : EFOLDSlotResult::WriteFailed;
+	return FOLDSlotStorage::Replace(Name, Bytes, &UGameplayStatics::SaveDataToSlot) ? EFOLDSlotResult::Saved : EFOLDSlotResult::WriteFailed;
 }
 
 bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
@@ -189,9 +190,9 @@ EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 		return EFOLDSlotResult::NotReady;
 	TGuardValue<bool> Guard(bBusy, true);
 
-	TArray<uint8> Bytes;
-	if (!UGameplayStatics::LoadDataFromSlot(Bytes, Name, 0)) return EFOLDSlotResult::ReadFailed;
-	TStrongObjectPtr<UFOLDSaveGame> Save(UFOLDSaveGame::Decode(Bytes));
+	if (!FOLDSlotStorage::Exists(Name)) return EFOLDSlotResult::ReadFailed;
+	bool bRecovered = false;
+	TStrongObjectPtr<UFOLDSaveGame> Save(FOLDSlotStorage::Read(Name, bRecovered));
 	if (!Save.IsValid()) return EFOLDSlotResult::Corrupt;
 	if (!Save->Migrate()) return EFOLDSlotResult::UnsupportedVersion;
 	if (!Save->ValidateReferences()) return EFOLDSlotResult::Corrupt;
@@ -218,7 +219,8 @@ EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 	Ticket = FGuid::NewGuid();
 	GEngine->OnTravelFailure().AddUObject(this, &UPersistentDataSubsystem::TravelFailed);
 	UGameplayStatics::OpenLevel(GetWorld(), Save->CurrentLevel, true, TEXT("FOLDLoad=") + Ticket.ToString());
-	return Pending ? EFOLDSlotResult::TravelRequested : EFOLDSlotResult::ReadFailed;
+	if (!Pending) return EFOLDSlotResult::ReadFailed;
+	return bRecovered ? EFOLDSlotResult::BackupTravelRequested : EFOLDSlotResult::TravelRequested;
 }
 
 bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options, FString& OutError)

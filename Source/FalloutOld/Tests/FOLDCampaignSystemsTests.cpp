@@ -2,6 +2,9 @@
 #include "Core/FOLDPlayModeSubsystem.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "SaveGame/FOLDSlotStorage.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/ScopeExit.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Character/FOLDProgressionSettings.h"
 #include "Dialogue/FOLDDialogueMemory.h"
@@ -170,10 +173,7 @@ bool FFOLDStoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDSlotTest, "FOLD.Save.RoundTrip",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FFOLDSlotTest::RunTest(const FString& Parameters)
+static UFOLDSaveGame* MakeVersionOneSave()
 {
 	auto* Save = NewObject<UFOLDSaveGame>();
 	Save->Version = 1;
@@ -200,6 +200,62 @@ bool FFOLDSlotTest::RunTest(const FString& Parameters)
 	FFOLDConsequence Recovery;
 	Recovery.KarmaDelta = 5;
 	Save->Simulation.Schedule(7, Recovery);
+	return Save;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDRecoveryTest, "FOLD.Save.Recovery",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDRecoveryTest::RunTest(const FString& Parameters)
+{
+	const FString Slot = TEXT("FOLDTest_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	const FString Backup = Slot + TEXT(".previous");
+	if (!TestFalse(TEXT("New isolated slot"), FOLDSlotStorage::Exists(Slot))) return false;
+	ON_SCOPE_EXIT
+	{
+		for (const auto& Key : {Slot, Backup})
+			if (UGameplayStatics::DoesSaveGameExist(Key,0)) UGameplayStatics::DeleteGameInSlot(Key,0);
+	};
+	bool bRecovered = false;
+	TestNull(TEXT("Missing slot"), FOLDSlotStorage::Read(Slot,bRecovered));
+	auto* Original = MakeVersionOneSave();
+	const FGuid Campaign = Original->CampaignID;
+	TArray<uint8> Bytes;
+	if (!UFOLDSaveGame::Encode(Original,Bytes)
+		|| !TestTrue(TEXT("First write"), FOLDSlotStorage::Replace(Slot,Bytes,&UGameplayStatics::SaveDataToSlot))) return false;
+	Original->CampaignID = FGuid::NewGuid();
+	if (!UFOLDSaveGame::Encode(Original,Bytes)) return false;
+	auto Truncate = [](const TArray<uint8>& Data,const FString& Name,int32 User)
+	{
+		return UGameplayStatics::SaveDataToSlot(TArray<uint8>{1,2},Name,User);
+	};
+	TestFalse(TEXT("Short backup aborts before overwrite"), FOLDSlotStorage::Replace(Slot,Bytes,Truncate));
+	auto* Old = FOLDSlotStorage::Read(Slot,bRecovered);
+	TestTrue(TEXT("Primary preserved"), Old && !bRecovered && Old->CampaignID == Campaign);
+	auto FailPrimary = [&](const TArray<uint8>& Data,const FString& Name,int32 User)
+	{
+		if (Name != Slot) return UGameplayStatics::SaveDataToSlot(Data,Name,User);
+		Truncate(Data,Name,User);
+		return false;
+	};
+	TestFalse(TEXT("Interrupted overwrite"), FOLDSlotStorage::Replace(Slot,Bytes,FailPrimary));
+	auto* Restored = FOLDSlotStorage::Read(Slot,bRecovered);
+	TestTrue(TEXT("Recover and migrate previous schema"), Restored && bRecovered && Restored->CampaignID == Campaign
+		&& Restored->Migrate() && Restored->ValidateReferences());
+	TestTrue(TEXT("Retry after interruption"), FOLDSlotStorage::Replace(Slot,Bytes,&UGameplayStatics::SaveDataToSlot));
+	auto* Latest = FOLDSlotStorage::Read(Slot,bRecovered);
+	TestTrue(TEXT("Valid primary wins"), Latest && !bRecovered && Latest->CampaignID == Original->CampaignID);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDSlotTest, "FOLD.Save.RoundTrip",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDSlotTest::RunTest(const FString& Parameters)
+{
+	auto* Save = MakeVersionOneSave();
+	const auto Hero = Save->Party[0];
+	const auto Stack = Save->Characters[Hero].Items[0];
 	TArray<uint8> Bytes;
 	if (!TestTrue(TEXT("Encode"), UFOLDSaveGame::Encode(Save, Bytes))) return false;
 	auto Damaged = Bytes;

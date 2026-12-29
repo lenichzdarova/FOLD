@@ -36,6 +36,7 @@ EXPECTED_TESTS = {
     "FOLD.Settlement.Delivery",
     "FOLD.Settlement.Restore",
     "FOLD.Story.Branch",
+    "FOLD.Save.Recovery",
     "FOLD.Save.RoundTrip",
     "FOLD.Save.WorldRestore",
     "FOLD.Travel.Route",
