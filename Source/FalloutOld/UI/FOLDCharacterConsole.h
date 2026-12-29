@@ -98,6 +98,9 @@ private:
 	void Back();
 	void Refresh();
 	void Observe();
+	void ScheduleObservation();
+	UFUNCTION()
+	void ModeChanged(EFOLDPlayMode Before, EFOLDPlayMode After);
 	void Display(FCanvasView& Canvas);
 	void Dispatch(FFOLDActionRequest Request, bool bClose);
 	void Submit(FFOLDCombatChoice Choice, AFOLDCharacter* Target=nullptr);
@@ -108,6 +111,8 @@ private:
 	TArray<EPage> Previous;
 	EPage Page = EPage::Sheet;
 	FTimerHandle Watch;
+	FTimerHandle QueuedObservation;
+	TWeakObjectPtr<UFOLDSelectionComponent> Selection;
 	TWeakObjectPtr<AFOLDCharacter> Customer;
 	TWeakObjectPtr<AActor> Partner;
 	FString Message;

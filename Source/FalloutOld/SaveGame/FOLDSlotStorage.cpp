@@ -47,12 +47,14 @@ UFOLDSaveGame* FOLDSlotStorage::Read(const FString& Name, bool& bRecovered)
 {
 	bRecovered = false;
 	TArray<uint8> Bytes;
-	if (UGameplayStatics::LoadDataFromSlot(Bytes, Name, 0))
+	if (UGameplayStatics::DoesSaveGameExist(Name, 0) && UGameplayStatics::LoadDataFromSlot(Bytes, Name, 0))
 	{
 		if (auto* Primary = UFOLDSaveGame::Decode(Bytes)) return Primary;
 	}
 	Bytes.Reset();
-	if (!UGameplayStatics::LoadDataFromSlot(Bytes, PreviousSlot(Name), 0)) return nullptr;
+	const FString Backup = PreviousSlot(Name);
+	if (!UGameplayStatics::DoesSaveGameExist(Backup, 0)
+		|| !UGameplayStatics::LoadDataFromSlot(Bytes, Backup, 0)) return nullptr;
 	auto* Previous = UFOLDSaveGame::Decode(Bytes);
 	bRecovered = Previous != nullptr;
 	return Previous;

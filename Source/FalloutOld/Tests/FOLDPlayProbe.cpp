@@ -110,6 +110,8 @@ namespace FOLDPlayProbe
 			if (!Path.IsValid() || Path.GetWindow()!=Window) return;
 			const FKey Button = Op==TEXT("Left") ? EKeys::LeftMouseButton : EKeys::RightMouseButton;
 			const TSet<FKey> Held{Button}, Released;
+			const FPointerEvent Move(0,Position,Position,Released,EKeys::Invalid,0.f,FModifierKeysState());
+			Slate.RoutePointerMoveEvent(Path,Move,false);
 			const FPointerEvent Down(0,Position,Position,Held,Button,0.f,FModifierKeysState());
 			const FPointerEvent Up(0,Position,Position,Released,Button,0.f,FModifierKeysState());
 			const bool bDown = Slate.RoutePointerDownEvent(Path,Down).IsEventHandled();

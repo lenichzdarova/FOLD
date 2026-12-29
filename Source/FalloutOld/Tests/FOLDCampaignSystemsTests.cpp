@@ -83,7 +83,11 @@ bool FFOLDTradeTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Stock"), Buyer->AddItem(Coins) && Seller->AddItem(Goods))) return false;
 	auto* Part = Buyer->Inventory->Split(Coins, 1);
 	if (!TestNotNull(TEXT("Split"), Part)) return false;
+	TestTrue(TEXT("Only the item slot is available"), Buyer->Inventory->CanEquipIn(Part,Type->Slot)
+		&& !Buyer->Inventory->CanEquipIn(Part,FOLDTags::MainHand)
+		&& !Buyer->Inventory->CanEquipIn(Part,FOLDTags::BodyArmor));
 	TestTrue(TEXT("Equip"), Buyer->Inventory->Equip(Part));
+	TestFalse(TEXT("Occupied slot is no longer an offer"), Buyer->Inventory->CanEquipIn(Part,Type->Slot));
 	TestFalse(TEXT("Equipped items cannot be traded"), Buyer->Inventory->Exchange(Seller->Inventory, { Part }, {}));
 	TestFalse(TEXT("Equipped items cannot be consumed"), Buyer->ConsumeItems(Type, 5));
 	TestTrue(TEXT("Unequip"), Buyer->Inventory->Unequip(Type->Slot));

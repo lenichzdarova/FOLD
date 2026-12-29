@@ -7,6 +7,7 @@
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "PlayerController/FOLDSelectionComponent.h"
 #include "TimerManager.h"
 #include "Widgets/SNullWidget.h"
 
@@ -53,14 +54,26 @@ void UFOLDCharacterScreen::NativeOnActivated()
 {
 	Super::NativeOnActivated();
 	if (!IsActivated()) return;
+	if (auto* PC = GetOwningPlayer())
+	{
+		Selection = PC->FindComponentByClass<UFOLDSelectionComponent>();
+		if (Selection.IsValid()) Selection->OnSelectionChanged.AddUObject(this,&ThisClass::ScheduleObservation);
+	}
+	GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->OnModeChanged.AddUniqueDynamic(this,&ThisClass::ModeChanged);
 	Refresh();
-	if (!IsActivated()) return;
-	GetWorld()->GetTimerManager().SetTimer(Watch,this,&ThisClass::Observe,.25f,true);
 }
 
 void UFOLDCharacterScreen::NativeOnDeactivated()
 {
-	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(Watch);
+	if (Selection.IsValid()) Selection->OnSelectionChanged.RemoveAll(this);
+	Selection.Reset();
+	if (auto* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(Watch);
+		World->GetTimerManager().ClearTimer(QueuedObservation);
+		if (auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>())
+			Modes->OnModeChanged.RemoveDynamic(this,&ThisClass::ModeChanged);
+	}
 	if (Customer.IsValid()) Customer->Actions->OnFinished.RemoveDynamic(this,&ThisClass::Complete);
 	if (Host) Host->SetContent(SNullWidget::NullWidget);
 	Previous.Reset();
@@ -122,6 +135,19 @@ void UFOLDCharacterScreen::Back()
 	Refresh();
 }
 
+void UFOLDCharacterScreen::ModeChanged(EFOLDPlayMode, EFOLDPlayMode)
+{
+	ScheduleObservation();
+}
+
+void UFOLDCharacterScreen::ScheduleObservation()
+{
+	// Party selection can navigate in the same call. Read the resulting page once it has settled.
+	if (!IsActivated()) return;
+	if (auto* World = GetWorld(); World && !World->GetTimerManager().TimerExists(QueuedObservation))
+		QueuedObservation = World->GetTimerManager().SetTimerForNextTick(this,&ThisClass::Observe);
+}
+
 void UFOLDCharacterScreen::Observe()
 {
 	if (!IsActivated()) return;
@@ -154,13 +180,23 @@ void UFOLDCharacterScreen::Observe()
 			|| View.DamageOnHit!=LastAim.DamageOnHit || TargetCount!=Targets.Num() || bLiveTarget!=Targets.Contains(Enemy.Get())
 			|| AttackSource.Get()!=FFOLDAttackOptions(*Actor).Source()) return Refresh();
 	}
-	if (Page==EPage::Inventory && Inspected.IsStale()) return Refresh();
+	if (Page==EPage::Inventory && Inspected.IsStale())
+	{
+		Inspected.Reset();
+		return Refresh();
+	}
 	if (bInCombat!=GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) Refresh();
 }
 
 void UFOLDCharacterScreen::Refresh()
 {
 	if (!Host || !IsActivated()) return;
+	// These pages also depend on moving targets, reach, or an inspected item disappearing.
+	auto& Timers = GetWorld()->GetTimerManager();
+	const bool bObserveTarget = Page==EPage::Target || Page==EPage::Loot || Page==EPage::Barter
+		|| (Page==EPage::Inventory && Inspected.IsValid());
+	if (bObserveTarget && !Timers.TimerExists(Watch)) Timers.SetTimer(Watch,this,&ThisClass::Observe,.25f,true);
+	if (!bObserveTarget && Timers.TimerExists(Watch)) Timers.ClearTimer(Watch);
 	bInCombat = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat();
 	Tiles.Reset();
 	auto* Actor = Customer.Get();

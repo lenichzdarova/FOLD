@@ -118,6 +118,8 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 		const auto Current = Bag.Gear().SlotOf(Item);
 		auto Offer = [&](FGameplayTag Where,const FString& Caption)
 		{
+			// Only offer usable destinations. Preview can still explain an AP or turn restriction.
+			if (Where.IsValid() && !Bag.CanEquipIn(Item,Where)) return;
 			FFOLDCombatChoice Choice;
 			Choice.Action = Where.IsValid() ? EFOLDCombatAction::Equip : EFOLDCombatAction::Unequip;
 			Choice.Item = Item;
