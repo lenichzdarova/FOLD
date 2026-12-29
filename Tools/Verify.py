@@ -112,7 +112,10 @@ def commands(engine, report, system, *, setup_only=False, validate_only=False, n
     ]
     steps[0].append(f"-Log={report / 'Build.log'}")
     if no_unity:
-        steps[0].append("-DisableUnity")
+        # Installed UE 5.8 shares the editor makefile across build modes.
+        # -DisableUnity alone is consumed before UBT compares target arguments.
+        # The adaptive flag also invalidates a cached unity plan on mode changes.
+        steps[0].extend(("-DisableUnity", "-DisableAdaptiveUnity"))
     launch = [str(editor), str(PROJECT), "-unattended", "-nop4", "-nosplash", "-NullRHI", "-nosound"]
     foundation = [*launch, "-run=FOLDFoundation", "-stdout", "-FullStdOutLogOutput"]
     if not validate_only:

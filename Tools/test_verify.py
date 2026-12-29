@@ -16,7 +16,9 @@ class VerificationTests(unittest.TestCase):
             with self.subTest(system=system, setup=setup, validate=validate, no_unity=no_unity):
                 steps = commands(Path("UE 5.8/Engine"), Path("Report"), system,
                                  setup_only=setup, validate_only=validate, no_unity=no_unity)
-                self.assertEqual("-DisableUnity" in steps[0], no_unity)
+                for flag in ("-DisableUnity", "-DisableAdaptiveUnity"):
+                    self.assertEqual(steps[0].count(flag), int(no_unity))
+                    self.assertFalse(any(flag in step for step in steps[1:]))
                 self.assertIn("-ValidateOnly", steps[-1 if setup else -2])
                 self.assertEqual(len(steps), 5 - setup - 2 * validate)
                 imports = [i for i, step in enumerate(steps) if "-run=FOLDRetroImport" in step]
