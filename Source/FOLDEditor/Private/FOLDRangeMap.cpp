@@ -18,6 +18,7 @@
 #include "Travel/FOLDPartyArrival.h"
 #include "Items/FOLDItem.h"
 #include "NavigationSystem.h"
+#include "NavigationData.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 
 namespace
@@ -166,12 +167,17 @@ namespace
 		Shape->Y = 2400.f;
 		Shape->Z = 600.f;
 		UActorFactory::CreateBrushForVolumeActor(Bounds, Shape);
-		if (!World.GetNavigationSystem())
-			FNavigationSystem::AddNavigationSystemToWorld(World, FNavigationSystemRunMode::EditorMode);
+		// CreateWorld allocates a navigation system without initializing it for the new world.
+		// Initialize after the brush exists so Recast sees the bounds on its first build.
+		FNavigationSystem::AddNavigationSystemToWorld(World, FNavigationSystemRunMode::EditorMode);
 		auto* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(&World);
 		if (!Navigation) return false;
-		Navigation->OnNavigationBoundsUpdated(Bounds);
-		Navigation->Build();
+		// Editor initialization starts the first rebuild when automatic updates are enabled.
+		// Wait for that work instead of requesting another build during the async load lock.
+		if (!Navigation->GetIsAutoUpdateEnabled()) Navigation->Build();
+		auto* NavData = Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate);
+		if (!NavData) return false;
+		NavData->EnsureBuildCompletion();
 		FNavLocation Projected;
 		if (!Navigation->ProjectPointToNavigation(FVector::ZeroVector, Projected, FVector(50, 50, 150),
 			static_cast<const FNavAgentProperties*>(nullptr), FSharedConstNavQueryFilter())) return false;
