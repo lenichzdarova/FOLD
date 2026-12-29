@@ -1,0 +1,51 @@
+[
+	{
+		"Name": "1",
+		"NPC_Male": "Ты дурак",
+		"NPC_Female": "Ты дура",
+		"PlayerResponse": [
+			{
+				"Condition":
+				{
+					"Condition": "Intelligence",
+					"ConditionValue": "10"
+				},
+				"Responce": "Нет, ты.",
+				"NextNode": 2
+			},
+			{
+				"Condition":
+				{
+					"Condition": "Gender",
+					"ConditionValue": "Male"
+				},
+				"Responce": "Да Да Я!",
+				"NextNode": 3
+			},
+			{
+				"Condition":
+				{
+					"Condition": "Default",
+					"ConditionValue": ""
+				},
+				"Responce": "",
+				"NextNode": 3
+			},
+			{
+				"Condition":
+				{
+					"Condition": "Default",
+					"ConditionValue": ""
+				},
+				"Responce": "",
+				"NextNode": 0
+			}
+		]
+	},
+	{
+		"Name": "2",
+		"NPC_Male": "",
+		"NPC_Female": "",
+		"PlayerResponse": []
+	}
+]
