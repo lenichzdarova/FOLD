@@ -96,6 +96,11 @@ bool FFOLDTradeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No partial transfer"), Buyer->CountItems(Type) == 5 && Seller->CountItems(Type) == 2);
 	FFOLDExchangeSelection Selection;
 	Selection.Goods.Add(Goods->GetInstanceID());
+	Selection.Payment.Add(Part->GetInstanceID());
+	TestFalse(TEXT("Refuse an insufficient offer"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));
+	TestTrue(TEXT("A refused offer keeps both selections"),
+		Selection.Goods.Contains(Goods->GetInstanceID()) && Selection.Payment.Contains(Part->GetInstanceID()));
+	Selection.Payment.Remove(Part->GetInstanceID());
 	Selection.Payment.Add(Coins->GetInstanceID());
 	TestFalse(TEXT("Cannot collect a paid selection as loot"), Selection.CollectLoot(*Buyer->Inventory, *Seller->Inventory));
 	const auto Missing = FGuid::NewGuid();

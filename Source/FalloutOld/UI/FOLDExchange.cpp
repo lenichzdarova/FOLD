@@ -117,14 +117,15 @@ void UFOLDCharacterScreen::Exchange()
 	{
 		if (!ExchangeAllowed()) return DeactivateWidget();
 		auto& To = *Customer->CharacterExtension->GetCharacterInstance()->Inventory;
+		bool bCurrent = false;
 		bool bSuccess = false;
 		if (auto* Station = Cast<AFOLDStation>(Partner.Get()))
 		{
 			if (Station->Goods.IsValidIndex(GoodsIndex))
 			{
 				const auto& GoodsEntry = Station->Goods[GoodsIndex];
-				bSuccess = GoodsEntry.Item && GoodsEntry.Item==StoredType.Get() && GoodsEntry.Amount==StoredAmount
-					&& Station->Take(*Customer.Get(),GoodsIndex);
+				bCurrent = GoodsEntry.Item && GoodsEntry.Item == StoredType.Get() && GoodsEntry.Amount == StoredAmount;
+				bSuccess = bCurrent && Station->Take(*Customer.Get(),GoodsIndex);
 			}
 		}
 		else
@@ -138,14 +139,23 @@ void UFOLDCharacterScreen::Exchange()
 						&& OfferedAmounts.FindRef(Item->GetInstanceID())==Item->GetQuantity()) ++Found;
 				return Found==Side.Num();
 			};
-			if (Unchanged(From,ExchangeSelection.Goods) && Unchanged(To,ExchangeSelection.Payment))
+			bCurrent = Unchanged(From,ExchangeSelection.Goods) && Unchanged(To,ExchangeSelection.Payment);
+			if (bCurrent)
 				bSuccess = bBarter ? ExchangeSelection.CommitTrade(To,From) : ExchangeSelection.CollectLoot(To,From);
 		}
-		Message = bSuccess ? TEXT("Готово") : bBarter ? TEXT("Отказ. Проверьте цену, вещи и место в рюкзаке.")
-			: TEXT("Не удалось взять. Проверьте вещи и место в рюкзаке.");
-		ExchangeSelection = {};
-		OfferedAmounts.Reset();
-		GoodsIndex = INDEX_NONE;
+		if (!bCurrent || bSuccess)
+		{
+			Message = bSuccess ? TEXT("Готово") : TEXT("Состав изменился. Выберите вещи заново.");
+			ExchangeSelection = {};
+			OfferedAmounts.Reset();
+			GoodsIndex = INDEX_NONE;
+			StoredType.Reset();
+		}
+		else
+		{
+			// A refused offer is still editable. Never retry a changed stack implicitly.
+			Message = bBarter ? TEXT("Отказ. Измените предложение.") : TEXT("Не удалось взять выбранные вещи.");
+		}
 		Exchange();
 	};
 	if (bBarter)
