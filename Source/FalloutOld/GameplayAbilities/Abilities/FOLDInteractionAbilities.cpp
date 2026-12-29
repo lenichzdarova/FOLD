@@ -4,7 +4,7 @@
 #include "Dialogue/FOLDDialogueSubsystem.h"
 #include "Engine/World.h"
 #include "GameplayActors/FOLDCharacter.h"
-#include "GameplayActors/Doors/DoorBase.h"
+#include "World/FOLDWorldObjects.h"
 #include "Core/FOLDGameplayTags.h"
 
 UFOLDInspectInteraction::UFOLDInspectInteraction()
@@ -15,7 +15,7 @@ UFOLDInspectInteraction::UFOLDInspectInteraction()
 bool UFOLDInspectInteraction::PrepareExecution(const FGameplayEventData* Event)
 {
 	const auto* Hit = GetTargetHit(Event);
-	const auto* Door = Hit ? Cast<ADoorBase>(Hit->GetActor()) : nullptr;
+	const auto* Door = Hit ? Cast<AFOLDGate>(Hit->GetActor()) : nullptr;
 	if (!IsValid(Door)) return false;
 	Message = Door->IsOpen() ? NSLOCTEXT("FOLD", "DoorOpen", "Дверь открыта.")
 		: NSLOCTEXT("FOLD", "DoorClosed", "Дверь закрыта.");
@@ -32,8 +32,8 @@ void UFOLDInspectInteraction::ExecuteAbility()
 
 bool UFOLDDoorInteraction::PrepareExecution(const FGameplayEventData* Event)
 {
-	auto* Door = Cast<ADoorBase>(GetAvatarActorFromActorInfo());
-	if (!Event || !Door || Event->Target.Get() != Door || Door->IsMoving()) return false;
+	auto* Door = Cast<AFOLDGate>(GetAvatarActorFromActorInfo());
+	if (!Event || !Door || Event->Target.Get() != Door) return false;
 	bOpen = Event->EventTag == FOLDTags::OpenDoor.GetTag();
 	return (bOpen || Event->EventTag == FOLDTags::CloseDoor.GetTag()) && bOpen != Door->IsOpen()
 		&& (!bOpen || Door->CanOpen(Event->Instigator.Get()));
@@ -41,14 +41,13 @@ bool UFOLDDoorInteraction::PrepareExecution(const FGameplayEventData* Event)
 
 void UFOLDDoorInteraction::ExecuteAbility()
 {
-	auto* Door = Cast<ADoorBase>(GetAvatarActorFromActorInfo());
-	if (!IsValid(Door) || Door->IsMoving() || Door->IsOpen() == bOpen)
+	auto* Door = Cast<AFOLDGate>(GetAvatarActorFromActorInfo());
+	if (!IsValid(Door) || Door->IsOpen() == bOpen)
 	{
 		FinishExecution(false);
 		return;
 	}
-	if (bOpen) Door->Open();
-	else Door->Close();
+	Door->SetDoorState(bOpen);
 	FinishExecution(true);
 }
 

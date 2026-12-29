@@ -279,7 +279,7 @@ namespace FOLDPlayProbe
 		{
 			auto* Target = *It;
 			if (!Target->IsA<AFOLDCharacter>() && !Target->IsA<AFOLDStation>()
-				&& !Target->IsA<ADoorBase>() && !Target->IsA<AFOLDItemActor>()) continue;
+				&& !Target->IsA<AFOLDGate>() && !Target->IsA<AFOLDItemActor>()) continue;
 			if (Target == Hero) continue;
 			FFOLDInteractionQuery Query;
 			Query.Interactor = Hero;

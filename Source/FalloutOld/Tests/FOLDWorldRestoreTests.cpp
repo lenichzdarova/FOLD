@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/FOLDActorRefSubsystem.h"
 #include "Core/FOLDActorsDataStorage.h"
 #include "Core/FOLDGameplayTags.h"
@@ -15,6 +16,7 @@
 #include "Mechanics/Interaction/InteractableActorComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/Script.h"
 #include "Engine/StaticMeshActor.h"
 #include "SaveGame/Serializer.h"
 #include "SaveGame/WorldPreset.h"
@@ -81,7 +83,12 @@ bool FFOLDWorldRestoreTest::RunTest(const FString& Parameters)
 		return nullptr;
 	};
 	FString Error;
-	auto Restore = [&]() { return FFOLDWorldRestore::Apply(*World, &Location, {}, *Storage, Error); };
+	auto Restore = [&]()
+	{
+		// This transient world has no initialized actors. Allow the real PostLoadInit interface event.
+		FEditorScriptExecutionGuard ScriptGuard;
+		return FFOLDWorldRestore::Apply(*World, &Location, {}, *Storage, Error);
+	};
 	auto CheckUnchanged = [&]()
 	{
 		TestTrue(TEXT("Original transform"), First->GetOwner()->GetActorLocation().Equals(Original));
@@ -154,6 +161,13 @@ bool FFOLDSettlementRestoreTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("Gate"), Gate) || !TestNotNull(TEXT("Cache"), Cache)
 		|| !TestNotNull(TEXT("Serum definition"), Serum)) return false;
 
+	FFOLDInteractionQuery Query;
+	Gate->Key = Serum;
+	const auto Locked = Gate->GatherInteractionOptions_Implementation(Query);
+	TestTrue(TEXT("A locked gate still permits inspection"), Locked.Num() == 1 && Locked[0].Action == FOLDTags::Inspect);
+	Gate->Key = nullptr;
+	const auto Unlocked = Gate->GatherInteractionOptions_Implementation(Query);
+	TestTrue(TEXT("An unlocked gate permits opening"), Unlocked.Num() == 2 && Unlocked[0].Action == FOLDTags::OpenDoor);
 	const auto GateID = Gate->IDComponent->GetID();
 	const auto CacheID = Cache->IDComponent->GetID();
 	TMap<FGuid, TWeakObjectPtr<AActor>> Actors;
@@ -164,23 +178,36 @@ bool FFOLDSettlementRestoreTest::RunTest(const FString& Parameters)
 	Location.GameplayActorsID.Add(CacheID);
 	auto* Storage = NewObject<UFOLDActorsDataStorage>(NewObject<UGameInstance>());
 	FString Error;
-	auto Restore = [&]() { return FFOLDWorldRestore::Apply(*World, &Location, {}, *Storage, Error); };
+	auto Restore = [&]()
+	{
+		// This transient world has no initialized actors. Allow the real PostLoadInit interface event.
+		FEditorScriptExecutionGuard ScriptGuard;
+		return FFOLDWorldRestore::Apply(*World, &Location, {}, *Storage, Error);
+	};
 
-	Gate->Open();
+	Gate->SetDoorState(true);
 	Cache->Goods.Add({Serum, 1});
 	if (!TestTrue(TEXT("Capture open gate and medicine"), Storage->StoreActors(Actors))) return false;
-	Gate->Close();
+	Gate->SetDoorState(false);
 	Cache->Goods.Reset();
 	if (!TestTrue(TEXT("Restore first snapshot"), Restore())) return false;
+	TestTrue(TEXT("A restored open gate lets pawns pass"),
+		Gate->Panel->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Ignore
+		&& Gate->Panel->GetRelativeLocation().Equals(Gate->OpenOffset));
+	const auto Open = Gate->GatherInteractionOptions_Implementation(Query);
+	TestTrue(TEXT("An open gate permits closing"), Open.Num() == 2 && Open[0].Action == FOLDTags::CloseDoor);
 	TestTrue(TEXT("Restore item definition and quantity"), Gate->IsOpen() && Cache->Goods.Num() == 1
 		&& Cache->Goods[0].Item == Serum && Cache->Goods[0].Amount == 1);
 
-	Gate->Close();
+	Gate->SetDoorState(false);
 	Cache->Goods.Reset();
 	if (!TestTrue(TEXT("Capture empty cache"), Storage->StoreActors(Actors))) return false;
-	Gate->Open();
+	Gate->SetDoorState(true);
 	Cache->Goods.Add({Serum, 1});
 	TestTrue(TEXT("No duplicate medicine on return"), Restore() && !Gate->IsOpen() && Cache->Goods.IsEmpty());
+	TestTrue(TEXT("A restored closed gate blocks pawns"),
+		Gate->Panel->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block
+		&& Gate->Panel->GetRelativeLocation().IsNearlyZero());
 	TestTrue(TEXT("Retain placed identities"), GateID == Gate->IDComponent->GetID() && CacheID == Cache->IDComponent->GetID());
 	return true;
 }

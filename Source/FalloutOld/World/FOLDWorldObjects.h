@@ -1,24 +1,31 @@
 #pragma once
 
-#include "GameplayActors/Doors/DoorBase.h"
+#include "GameplayActors/FOLDActor.h"
+#include "Mechanics/Interaction/FOLDInteraction.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbility.h"
 #include "FOLDWorldObjects.generated.h"
 
 class AFOLDCharacter;
 class UFOLDItemDefinition;
+class UInteractableActorComponent;
 class UStaticMeshComponent;
 
 UCLASS()
-class FALLOUTOLD_API AFOLDGate : public ADoorBase
+class FALLOUTOLD_API AFOLDGate : public AFOLDActor, public IFOLDInteractionTarget
 {
 	GENERATED_BODY()
 
 public:
 	AFOLDGate();
-	virtual bool CanOpen(const AActor* User) const override;
-	virtual void SetDoorState(bool bOpened) override;
-	virtual void Open() override;
-	virtual void Close() override;
+	bool CanOpen(const AActor* User) const;
+	bool IsOpen() const { return bIsOpened; }
+
+	UFUNCTION(BlueprintCallable, Category="Door")
+	void SetDoorState(bool bOpened);
+
+	virtual void PostLoadInit_Implementation() override;
+	virtual TArray<FFOLDInteractionOption> GatherInteractionOptions_Implementation(
+		const FFOLDInteractionQuery& Query) const override;
 
 	UPROPERTY(EditAnywhere, Category="Lock")
 	TObjectPtr<UFOLDItemDefinition> Key;
@@ -34,6 +41,15 @@ public:
 
 	UPROPERTY(EditAnywhere, Category="Gate")
 	FVector OpenOffset = FVector(100, 100, 0);
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY(SaveGame, EditAnywhere, Category="Door")
+	bool bIsOpened = false;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Interaction")
+	TObjectPtr<UInteractableActorComponent> InteractableComponent;
 };
 
 USTRUCT(BlueprintType)

@@ -3,7 +3,6 @@
 #include "GameplayAbilities/Abilities/FOLDGameplayAbility.h"
 #include "FOLDInteractionAbilities.generated.h"
 
-class ADoorBase;
 class AFOLDCharacter;
 
 UCLASS()

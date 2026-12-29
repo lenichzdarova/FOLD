@@ -9,6 +9,8 @@
 #include "Engine/World.h"
 #include "Entities/FOLDEntitySpawnSubsystem.h"
 #include "GameplayActors/FOLDCharacter.h"
+#include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
+#include "Mechanics/Interaction/InteractableActorComponent.h"
 #include "Items/FOLDItem.h"
 #include "Travel/LevelTransitionSubsystem.h"
 #include "Contracts/FOLDInteractionView.h"
@@ -19,10 +21,45 @@
 
 AFOLDGate::AFOLDGate()
 {
+	InteractableComponent = CreateDefaultSubobject<UInteractableActorComponent>(TEXT("Interactable component"));
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Hinge")));
 	Panel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Panel"));
 	Panel->SetupAttachment(GetRootComponent());
 	Panel->SetCanEverAffectNavigation(false);
+}
+
+void AFOLDGate::BeginPlay()
+{
+	Super::BeginPlay();
+	SetDoorState(bIsOpened);
+	if (!AbilitySystemComponent->FindAbilitySpecFromClass(UFOLDDoorInteraction::StaticClass()))
+	{
+		AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(UFOLDDoorInteraction::StaticClass(), 1));
+	}
+}
+
+TArray<FFOLDInteractionOption> AFOLDGate::GatherInteractionOptions_Implementation(
+	const FFOLDInteractionQuery& Query) const
+{
+	TArray<FFOLDInteractionOption> Options;
+	if (bIsOpened || CanOpen(Query.Interactor))
+	{
+		auto& Toggle = Options.AddDefaulted_GetRef();
+		Toggle.Action = bIsOpened ? FOLDTags::CloseDoor.GetTag() : FOLDTags::OpenDoor.GetTag();
+		Toggle.Cursor = InteractableComponent->InteractionContextTag.IsValid()
+			? InteractableComponent->InteractionContextTag : FOLDTags::OpenDoor.GetTag();
+		Toggle.Label = bIsOpened ? NSLOCTEXT("FOLD", "Close", "Закрыть") : NSLOCTEXT("FOLD", "Open", "Открыть");
+		Toggle.Priority = 100;
+		Toggle.Executor = EFOLDInteractionExecutor::Target;
+		Toggle.Ability = UFOLDDoorInteraction::StaticClass();
+	}
+	auto& Inspect = Options.AddDefaulted_GetRef();
+	Inspect.Action = FOLDTags::Inspect;
+	Inspect.Cursor = FOLDTags::Inspect;
+	Inspect.Label = NSLOCTEXT("FOLD", "Inspect", "Осмотреть");
+	Inspect.Range = 1200.f;
+	Inspect.Ability = UFOLDInspectInteraction::StaticClass();
+	return Options;
 }
 
 bool AFOLDGate::CanOpen(const AActor* User) const
@@ -36,16 +73,18 @@ bool AFOLDGate::CanOpen(const AActor* User) const
 
 void AFOLDGate::SetDoorState(bool bOpened)
 {
-	Super::SetDoorState(bOpened);
+	bIsOpened = bOpened;
 	Panel->SetCollisionEnabled(bOpened ? ECollisionEnabled::QueryOnly : ECollisionEnabled::QueryAndPhysics);
 	Panel->SetCollisionResponseToChannel(ECC_Pawn, bOpened ? ECR_Ignore : ECR_Block);
 	Panel->SetRelativeRotation(FRotator(0, bOpened ? 90 : 0, 0));
 	Panel->SetRelativeLocation(bOpened ? OpenOffset : FVector::ZeroVector);
 }
 
-void AFOLDGate::Open() { SetDoorState(true); }
-void AFOLDGate::Close() { SetDoorState(false); }
-
+void AFOLDGate::PostLoadInit_Implementation()
+{
+	SetDoorState(bIsOpened);
+	Super::PostLoadInit_Implementation();
+}
 
 AFOLDStation::AFOLDStation()
 {
