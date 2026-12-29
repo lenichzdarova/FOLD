@@ -13,6 +13,7 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "Items/FOLDItem.h"
 #include "Misc/AutomationTest.h"
+#include "AIController.h"
 #include "Misc/ScopeExit.h"
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -192,6 +193,8 @@ bool FFOLDEntityCharacterTest::RunTest(const FString& Parameters)
 {
 	UClass* Type = LoadClass<AFOLDCharacter>(nullptr, TEXT("/Game/Blueprints/BP_DefaultCharacter.BP_DefaultCharacter_C"));
 	if (!TestNotNull(TEXT("Character Blueprint"), Type)) return false;
+	TestTrue(TEXT("Character Blueprint resolves its saved AI controller"),
+		Type->GetDefaultObject<AFOLDCharacter>()->AIControllerClass == AAIController::StaticClass());
 	auto* GI = NewObject<UGameInstance>();
 	auto* Registry = NewObject<UFOLDEntitySubsystem>(GI);
 	auto* Character = Registry->ResolveCharacter(FGuid::NewGuid(), NewObject<UFOLDCharacterDefinition>());

@@ -1,5 +1,5 @@
 #include "GameplayActors/FOLDCharacter.h"
-#include "AI/FOLDAIController.h"
+#include "AIController.h"
 #include "Character/FOLDCharacterBody.h"
 #include "Character/FOLDCharacterFeatures.h"
 #include "Components/CapsuleComponent.h"
@@ -17,7 +17,7 @@
 AFOLDCharacter::AFOLDCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
-	AIControllerClass = AFOLDAIController::StaticClass();
+	AIControllerClass = AAIController::StaticClass();
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	Body = CreateDefaultSubobject<UFOLDCharacterBodyComponent>(TEXT("Body"));
 	Body->ApplyGeometry(*GetDefault<UFOLDCharacterBodyFragment>());
