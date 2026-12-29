@@ -16,7 +16,7 @@ GridNavigation был модулем Runtime проекта, зарегистр�
 | Высокий | NavObstacleHandler заполнял занятость однократно. Подписка на перемещения была закомментирована | При планировании и перед шагом выполняются навигационная трассировка и проверка капсулой с параметрами персонажа |
 | Средний | GraphBuilder сканировал весь объём уровня. TraceVertex вычислял смещение по Z, но передавал в трассу исходные точки. Нулевой шаг мог зациклить построение | Соседи запрашиваются по мере поиска. Число раскрытых узлов ограничено |
 | Средний | FNavPathQuery разыменовывал слабую ссылку без проверки. PopNextPathPoint мог вернуть неинициализированную точку | Проверка цели и индекса, обход массива без удаления из начала |
-| Миграция | BP_GridActor и карты TestVillageEntrance и TestVillageTradersGuild содержат ссылки на GridNavigation. Отладочный BP_container был последним потребителем NavTargetActor | После удаления прототипа остался AGridActor, сохранены GridMesh и имя подкомпонента StaticMesh. Для старого пакета зарегистрирован PackageRedirects |
+| Миграция | Ссылки на старый модуль оставались только в прототипах деревни | После удаления уровней убраны BP_GridActor, AGridActor и перенаправление пакета GridNavigation. Рабочие карты используют NavMesh и FOLDGrid |
 
 Статический поиск по 54 файлам в Content/Blueprints, Maps, Data и TEST не нашёл вызовов FindPathSync или ссылок на GridNavigationSubsystem. Анализ строк пакетов не заменяет загрузку в редакторе. Удалённые API прототипа UMovement и UGridNavigationSubsystem не поддерживаются для сторонних ассетов.
 
@@ -83,11 +83,11 @@ GridNavigation был модулем Runtime проекта, зарегистр�
 
 ## Проверки
 
-После обновления проекта пересоздать файлы решения и собрать FalloutOldEditor. [Tools/Verify.py](../../Tools/Verify.py) запускает в том числе FOLD.Grid.ShortestPath, FOLD.Grid.CombatPlacement, FOLD.Grid.Floors, FOLD.Grid.ReachableArea, FOLD.Grid.Reservations, FOLD.Navigation.BlueprintParents, FOLD.PlayMode.Transitions и FOLD.PlayMode.Input.
+После обновления проекта пересоздать файлы решения и собрать FalloutOldEditor. [Tools/Verify.py](../../Tools/Verify.py) запускает в том числе FOLD.Grid.ShortestPath, FOLD.Grid.CombatPlacement, FOLD.Grid.Floors, FOLD.Grid.ReachableArea, FOLD.Grid.Reservations, FOLD.Navigation.ArrivalAndStation, FOLD.PlayMode.Transitions и FOLD.PlayMode.Input.
 
 | Сценарий в PIE | Ожидаемый результат |
 | --- | --- |
-| Загрузить обе карты деревни и BP_GridActor | Родитель разрешается, ошибок загрузки старого модуля нет |
+| Нанять спутника в L_FOLDSettlement, перейти в L_FOLDDepot и обратно | Группа сохраняет состав, оба участника появляются у входа в своих позициях |
 | Кликнуть в произвольную точку, повернуть камеру, повторить | Вне боя нет привязки к центрам. Поворот камеры не меняет мировую сетку |
 | Нажать и удерживать Enter при открытом меню | Меню закрывается, уведомление «Бой» появляется один раз. После отпускания и следующего нажатия появляется «Исследование» |
 | Встать у края занятой клетки и нажать Enter | Герой сразу в центре ближайшей доступной клетки, без потери ОД. Капсула над полом, скорость сброшена |
