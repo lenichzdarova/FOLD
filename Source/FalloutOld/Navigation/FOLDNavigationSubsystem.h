@@ -98,10 +98,6 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	UFUNCTION(BlueprintCallable, Category="Navigation", meta=(DeprecatedFunction,
-		DeprecationMessage="Use FOLDPlayModeSubsystem.SetMode"))
-	void SetCombatMode(bool bEnabled);
-
 	UFUNCTION(BlueprintPure, Category="Navigation")
 	bool IsInCombat() const;
 

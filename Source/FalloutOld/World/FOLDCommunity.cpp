@@ -8,7 +8,6 @@
 #include "Character/FOLDCharacterInstance.h"
 #include "Character/FOLDCharacterFeatures.h"
 #include "Combat/FOLDCombatSubsystem.h"
-#include "Combat/FOLDEncounterRoster.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/FOLDGameplayTags.h"
@@ -180,9 +179,8 @@ void UFOLDCommunity::Pulse()
 		if (!bFollower && Profile->bGuard && Attitude <= Profile->HostileBelow
 			&& CanSee(*Actor, *Player, Profile->SightRadius))
 		{
-			TArray<AFOLDCharacter*> Allies, Opponents;
-			if (UFOLDEncounterRoster::ForWorld(World).ResolveTeams(Player, Actor, Allies, Opponents))
-				World->GetSubsystem<UFOLDCombatSubsystem>()->TryStart(Allies, Opponents, [] { return true; }, Actor);
+			if (auto* Combat = World->GetSubsystem<UFOLDCombatSubsystem>())
+				Combat->StartHostilities(Player, Actor, Actor);
 			return;
 		}
 		if (Actor->Actions->GetActiveID().IsValid()) continue;

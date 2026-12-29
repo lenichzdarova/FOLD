@@ -432,6 +432,7 @@ bool FFOLDEncounterTest::RunTest(const FString& Parameters)
 	if (TestNotNull(TEXT("Combat subsystem"), Fight))
 	{
 		TestFalse(TEXT("No empty encounter"), Fight->Start({}, {}));
+		TestFalse(TEXT("Missing actors cannot start hostilities"), Fight->StartHostilities(nullptr, nullptr, nullptr));
 		bool bCommitted = false;
 		const auto Result = Fight->TryStart({nullptr}, {nullptr}, [&bCommitted]() { bCommitted = true; return true; });
 		TestTrue(TEXT("Invalid allies reported"), Result == EFOLDEncounterStart::InvalidAllies);

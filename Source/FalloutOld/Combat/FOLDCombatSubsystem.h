@@ -46,6 +46,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	bool Start(const TArray<AFOLDCharacter*>& Allies, const TArray<AFOLDCharacter*>& Opponents);
 
+	// Player side first, regardless of which participant provoked the encounter.
+	UFUNCTION(BlueprintCallable, Category="Combat")
+	bool StartHostilities(AFOLDCharacter* Player, AFOLDCharacter* Opponent, AFOLDCharacter* Initiator);
+
 	// Run the caller's final prerequisite once, after validating both teams and
 	// before publishing the new mode. A refusal leaves the current mode untouched.
 	EFOLDEncounterStart TryStart(const TArray<AFOLDCharacter*>& Allies, const TArray<AFOLDCharacter*>& Opponents,

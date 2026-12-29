@@ -4,6 +4,7 @@
 #include "AI/FOLDTactics.h"
 #include "Combat/FOLDCombatRules.h"
 #include "Combat/FOLDCombatPlan.h"
+#include "Combat/FOLDEncounterRoster.h"
 #include "GameplayAbilities/FOLDAbilitySystemComponent.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Core/FOLDGameplayTags.h"
@@ -27,6 +28,16 @@ namespace
 bool UFOLDCombatSubsystem::Start(const TArray<AFOLDCharacter*>& Allies, const TArray<AFOLDCharacter*>& Opponents)
 {
 	return TryStart(Allies, Opponents, []() { return true; }) == EFOLDEncounterStart::Started;
+}
+
+bool UFOLDCombatSubsystem::StartHostilities(AFOLDCharacter* Player, AFOLDCharacter* Opponent, AFOLDCharacter* Initiator)
+{
+	if (!IsValid(Player) || !IsValid(Opponent) || Player == Opponent
+		|| (Initiator != Player && Initiator != Opponent)
+		|| Player->GetWorld() != GetWorld() || Opponent->GetWorld() != GetWorld()) return false;
+	TArray<AFOLDCharacter*> Allies, Opponents;
+	if (!UFOLDEncounterRoster::ForWorld(GetWorld()).ResolveTeams(Player, Opponent, Allies, Opponents)) return false;
+	return TryStart(Allies, Opponents, [] { return true; }, Initiator) == EFOLDEncounterStart::Started;
 }
 
 EFOLDEncounterStart UFOLDCombatSubsystem::TryStart(const TArray<AFOLDCharacter*>& Allies,

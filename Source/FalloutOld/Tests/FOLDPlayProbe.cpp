@@ -12,8 +12,9 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "NavigationSystem.h"
+#include "NavigationPath.h"
+#include "PlayerController/FOLDNavigationPreview.h"
 #include "AIController.h"
-#include "Core/GameTimeSubsystem.h"
 #include "GameFramework/PlayerController.h"
 #include "UnrealClient.h"
 #include "GameplayActors/FOLDCharacter.h"
@@ -78,6 +79,18 @@ namespace FOLDPlayProbe
 	void Run(const TArray<FString>& Args, UWorld* World)
 	{
 		if (!World || World->WorldType != EWorldType::PIE || Args.IsEmpty()) return;
+		// A transit map can have a navigation mesh before a party arrives.
+		if (Args[0] == TEXT("Path") && Args.Num() == 7)
+		{
+			const auto Point = [&Args](int32 Index)
+			{
+				return FVector(FCString::Atod(*Args[Index]), FCString::Atod(*Args[Index + 1]), FCString::Atod(*Args[Index + 2]));
+			};
+			const auto* Route = UNavigationSystemV1::FindPathToLocationSynchronously(World, Point(1), Point(4));
+			UE_LOG(LogTemp, Display, TEXT("FOLD probe path valid=%d partial=%d length=%.2f"),
+				Route && Route->IsValid(), Route && Route->IsPartial(), Route ? Route->GetPathLength() : 0.);
+			return;
+		}
 		auto* PC = World->GetFirstPlayerController();
 		auto* Root = PC ? UPrimaryGameLayout::GetPrimaryGameLayout(PC) : nullptr;
 		auto* Selection = PC ? PC->FindComponentByClass<UFOLDSelectionComponent>() : nullptr;
@@ -189,8 +202,8 @@ namespace FOLDPlayProbe
 			{
 				if (*It != Hero && (Args.Num()==1 || Args[1]==It->GetActorLabel()))
 				{
-					World->GetGameInstance()->GetSubsystem<UGameTimeSubsystem>()->StartCombat(Hero,*It);
-					UE_LOG(LogTemp,Display,TEXT("FOLD probe encounter %s"),*It->GetActorLabel());
+					const bool bStarted = World->GetSubsystem<UFOLDCombatSubsystem>()->StartHostilities(Hero, *It, Hero);
+					UE_LOG(LogTemp, Display, TEXT("FOLD probe encounter %s started=%d"), *It->GetActorLabel(), bStarted);
 					return;
 				}
 			}
@@ -219,6 +232,8 @@ namespace FOLDPlayProbe
 			auto* ASC = Hero->GetAbilitySystemComponent();
 			auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
 			FNavLocation Location;
+			const auto* Preview = PC->FindComponentByClass<UFOLDNavigationPreview>();
+			UE_LOG(LogTemp, Display, TEXT("FOLD probe preview tick=%d"), Preview && Preview->IsComponentTickEnabled());
 			const bool bNav = Nav && Nav->ProjectPointToNavigation(Hero->GetActorLocation(),Location,FVector(60,60,160));
 			UE_LOG(LogTemp,Display,TEXT("FOLD probe nav=%d controller=%s mode=%d canAct=%d enemies=%d"), bNav,
 				*GetNameSafe(Hero->GetController()),World->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat(),
@@ -288,7 +303,7 @@ namespace FOLDPlayProbe
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs Command(TEXT("FOLD.PIE.Probe"),
-		TEXT("PIE only. Page name, Close, Confirm, Mode, State, Size W H, or actor label and interaction tag."),
+		TEXT("PIE only. Page name, Close, Confirm, Mode, State, Size W H, Drag X Y U V, Path X Y Z U V W, or actor label and interaction tag."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Run));
 }
 #endif

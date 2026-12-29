@@ -207,14 +207,6 @@ void UFOLDNavigationSubsystem::InvalidateRoutes()
 	Reservations.Reset();
 }
 
-void UFOLDNavigationSubsystem::SetCombatMode(bool bEnabled)
-{
-	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>())
-	{
-		Modes->SetMode(bEnabled ? EFOLDPlayMode::Combat : EFOLDPlayMode::Exploration);
-	}
-}
-
 bool UFOLDNavigationSubsystem::IsInCombat() const
 {
 	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();

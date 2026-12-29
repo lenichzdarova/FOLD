@@ -4,6 +4,7 @@
 #include "AbilitySystemGlobals.h"
 #include "Actions/FOLDActionComponent.h"
 #include "Engine/World.h"
+#include "Core/FOLDPlayModeSubsystem.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -15,12 +16,43 @@
 UFOLDNavigationPreview::UFOLDNavigationPreview()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 	PrimaryComponentTick.bAllowTickOnDedicatedServer = false;
 	PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
 }
 
+void UFOLDNavigationPreview::BeginPlay()
+{
+	Super::BeginPlay();
+	const auto* PC = Cast<APlayerController>(GetOwner());
+	if (!PC || !PC->IsLocalController()) return;
+	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>())
+	{
+		Modes->OnModeChanged.AddUniqueDynamic(this, &ThisClass::ModeChanged);
+		SetComponentTickEnabled(Modes->IsInCombat());
+	}
+}
+
+void UFOLDNavigationPreview::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>())
+		Modes->OnModeChanged.RemoveDynamic(this, &ThisClass::ModeChanged);
+	Clear();
+	Super::EndPlay(Reason);
+}
+
+void UFOLDNavigationPreview::ModeChanged(EFOLDPlayMode, EFOLDPlayMode Current)
+{
+	Clear();
+	SetComponentTickEnabled(Current == EFOLDPlayMode::Combat);
+}
+
 void UFOLDNavigationPreview::Clear()
 {
+	CellSize = 0.f;
+	Target.Reset();
+	bSearching = false;
+	CostLabel.Reset();
 	Agent.Reset();
 	DisplayedCells.Reset();
 	PendingArea = {};
@@ -36,15 +68,7 @@ void UFOLDNavigationPreview::TickComponent(float DeltaTime, ELevelTick TickType,
 	Super::TickComponent(DeltaTime, TickType, TickFunction);
 	auto* PC = Cast<APlayerController>(GetOwner());
 	auto* Navigation = GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>();
-	if (!PC || !PC->IsLocalController() || !Navigation || !Navigation->IsInCombat())
-	{
-		if (CellSize > 0.f)
-		{
-			Clear();
-			CellSize = 0.f;
-		}
-		return;
-	}
+	if (!PC || !Navigation || !Navigation->IsInCombat()) return Clear();
 
 	const auto* Selection = PC->FindComponentByClass<UFOLDSelectionComponent>();
 	const auto* Cursor = PC->FindComponentByClass<UFOLDCursorComponent>();

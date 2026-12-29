@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Contracts/FOLDPlayMode.h"
 #include "Navigation/FOLDNavigationSubsystem.h"
 #include "FOLDNavigationPreview.generated.h"
 
@@ -19,7 +20,13 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 	void Draw(AHUD& HUD, float Width, float Height) const;
 
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
 private:
+	UFUNCTION()
+	void ModeChanged(EFOLDPlayMode Previous, EFOLDPlayMode Current);
 	void Clear();
 	void UpdateArea(UFOLDNavigationSubsystem& Navigation, APawn& Pawn, double Now);
 	void UpdateRoute(UFOLDNavigationSubsystem& Navigation, AAIController& Controller,
