@@ -4,7 +4,7 @@
 
 [Аудит по Lyra 5.8](Architecture/LyraAudit.md) · [Интерфейс](Architecture/UI.md) · [Диалоги и правила](Architecture/Dialogue.md) · [План работ](Roadmap.md) · [Системы кампании](Architecture/Campaign.md) · [Правила разработки](CodingStandards.md) · [Сущности](Architecture/Entities.md) · [Персонаж и предметы](Architecture/Character.md) · [Взаимодействия](Architecture/Interaction.md) · [Навигация](Architecture/Navigation.md)
 
-[Аудит старых систем](LegacyAudit.md) · [Проверка UE 5.8](Verification.md) · [Экраны Retro](Retro.md)
+[Аудит старых систем](LegacyAudit.md) · [Решения по 168 исходникам прототипа](SourceAudit.md) · [Проверка UE 5.8](Verification.md) · [Экраны Retro](Retro.md)
 
 [Отдельный тестовый уровень и стартовые предметы](Range.md)
 
