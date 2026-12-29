@@ -7,9 +7,6 @@
 #include "Engine/World.h"
 #include "Actions/FOLDActionComponent.h"
 #include "Rules/FOLDRuleScope.h"
-#include "Mechanics/Interaction/Interactable.h"
-#include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
-#include "Core/FOLDGameplayTags.h"
 #include "World/FOLDWorldObjects.h"
 
 namespace
@@ -73,15 +70,6 @@ TArray<FFOLDInteractionOption> FOLDInteraction::Gather(const FFOLDInteractionQue
 	UFOLDWorldInteraction::Gather(Query, Options);
 	TInlineComponentArray<UActorComponent*> Components(Target);
 	for (auto* Component : Components) Collect(Component, Query, Options);
-
-	// Bridge existing Blueprint-only targets such as BP_container.
-	if (Options.IsEmpty() && Target->Implements<UInteractable>() && !Target->Implements<UFOLDInteractionTarget>())
-	{
-		auto& Use = Options.AddDefaulted_GetRef();
-		Use.Label = NSLOCTEXT("FOLD", "Use", "Использовать");
-		Use.Action = FOLDTags::Use;
-		Use.Ability = UFOLDUseInteraction::StaticClass();
-	}
 
 	FGameplayTagContainer Tags;
 	SourceASC->GetOwnedGameplayTags(Tags);

@@ -19,7 +19,6 @@ public:
 	virtual void SetDoorState(bool bOpened) override;
 	virtual void Open() override;
 	virtual void Close() override;
-	virtual void Interact_Implementation(const AActor* InInstigator) override;
 
 	UPROPERTY(EditAnywhere, Category="Lock")
 	TObjectPtr<UFOLDItemDefinition> Key;

@@ -2,19 +2,17 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
-#if WITH_EDITOR
-#include "EdGraph/EdGraph.h"
-#include "EdGraph/EdGraphNode.h"
-#include "EdGraph/EdGraphPin.h"
-#include "Engine/Blueprint.h"
-#endif
-#include "Mechanics/Interaction/Interactable.h"
 #include "Misc/AutomationTest.h"
 #include "Navigation/FOLDGridPath.h"
 #include "Navigation/FOLDGridReservations.h"
 #include "Navigation/FOLDNavigationSubsystem.h"
 #include "Navigation/GridActor.h"
-#include "Navigation/NavTargetActor.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Engine/World.h"
+#include "Items/FOLDItem.h"
+#include "Misc/ScopeExit.h"
+#include "UObject/Script.h"
+#include "World/FOLDWorldObjects.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDApproachTest, "FOLD.Navigation.Approach",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -246,24 +244,31 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDNavAssetsTest, "FOLD.Navigation.BlueprintP
 bool FFOLDNavAssetsTest::RunTest(const FString& Parameters)
 {
 	const UClass* Grid = LoadClass<AActor>(nullptr, TEXT("/Game/Blueprints/BP_GridActor.BP_GridActor_C"));
-	const UClass* Container = LoadClass<AActor>(nullptr, TEXT("/Game/Blueprints/BP_container.BP_container_C"));
 	TestTrue(TEXT("Grid actor redirect"), Grid && Grid->IsChildOf(AGridActor::StaticClass()));
-	TestTrue(TEXT("Container interface"), Container && Container->ImplementsInterface(UNavTargetActor::StaticClass()));
-	TestTrue(TEXT("Container interaction"), Container && Container->ImplementsInterface(UInteractable::StaticClass()));
-#if WITH_EDITOR
-	const auto* Blueprint = Container ? Cast<UBlueprint>(Container->ClassGeneratedBy) : nullptr;
-	if (!TestNotNull(TEXT("Container Blueprint"), Blueprint)) return false;
-	bool bConnected = false;
-	for (const UEdGraph* Graph : Blueprint->UbergraphPages)
+
+	// The playable crate is a station. It must not advertise a fallback Use when empty.
+	auto* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("Station world"), World)) return false;
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	auto* Station = World->SpawnActor<AFOLDStation>();
+	if (!TestNotNull(TEXT("Station"), Station)) return false;
+	FFOLDInteractionQuery Query;
+	Query.Interactor = World->SpawnActor<AActor>();
+	Query.Hit = FHitResult(Station, nullptr, Station->GetActorLocation(), FVector::UpVector);
+	Query.Hit.bBlockingHit = true;
+	const auto Gather = [&]
 	{
-		for (const UEdGraphNode* Node : Graph->Nodes)
-		{
-			const auto* Pin = Node->FindPin(TEXT("Instigator"), EGPD_Output);
-			if (Pin && !Pin->bOrphanedPin && !Pin->LinkedTo.IsEmpty()) bConnected = true;
-		}
-	}
-	TestTrue(TEXT("Interact keeps the original Interactor connection on Instigator"), bConnected);
-#endif
+		// This transient world has not begun play. Enable ProcessEvent only for the interface call.
+		FEditorScriptExecutionGuard ScriptGuard;
+		return IFOLDInteractionTarget::Execute_GatherInteractionOptions(Station, Query);
+	};
+	TestTrue(TEXT("Empty crate"), Gather().IsEmpty());
+	Station->Goods.Add({NewObject<UFOLDItemDefinition>(), 1});
+	const auto Options = Gather();
+	TestTrue(TEXT("Single live loot operation"), Options.Num() == 1 && Options[0].Action == FOLDTags::Loot
+		&& !Options[0].Label.IsEmptyOrWhitespace() && Options[0].Ability == UFOLDWorldInteraction::StaticClass());
+	Station->Goods.Reset();
+	TestTrue(TEXT("No stale crate action"), Gather().IsEmpty());
 	return true;
 }
 #endif

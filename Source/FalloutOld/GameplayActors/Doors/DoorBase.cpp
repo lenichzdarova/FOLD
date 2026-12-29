@@ -85,8 +85,3 @@ void ADoorBase::PostLoadInit_Implementation()
 	if (HasActorBegunPlay()) SetDoorState(bIsOpened);
 	Super::PostLoadInit_Implementation();
 }
-
-void ADoorBase::Interact_Implementation(const AActor* InInstigator)
-{
-	if (bIsOpened || CanOpen(InInstigator)) Animate(!bIsOpened);
-}

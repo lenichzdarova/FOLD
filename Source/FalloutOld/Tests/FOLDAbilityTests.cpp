@@ -83,7 +83,7 @@ bool FFOLDGrantSourcesTest::RunTest(const FString& Parameters)
 	Inventory.BindAbilities(ASC);
 
 	const TSubclassOf<UGameplayAbility> Shared = UFOLDInspectInteraction::StaticClass();
-	const TSubclassOf<UGameplayAbility> Unique = UFOLDUseInteraction::StaticClass();
+	const TSubclassOf<UGameplayAbility> Unique = UFOLDDoorInteraction::StaticClass();
 	const TSubclassOf<UGameplayAbility> Innate = UFOLDTalkInteraction::StaticClass();
 	const FGuid BaseID = FGuid::NewGuid();
 	ASC->GrantAbilities(BaseID, *Character, {Innate});
@@ -246,7 +246,7 @@ bool FFOLDCostConfigurationTest::RunTest(const FString& Parameters)
 	FString Error;
 	auto* Move = NewObject<UFOLDGameplayAbilityMove>();
 	auto* Approach = NewObject<UFOLDGameplayAbilityInteract>();
-	auto* Use = NewObject<UFOLDUseInteraction>();
+	auto* Use = NewObject<UFOLDInspectInteraction>();
 	TestTrue(TEXT("Movement has no activation cost"), Move->ValidateCosts(Error));
 	Move->AdditionalCosts.Add(NewObject<UFOLDAbilityCostActionPoints>(Move));
 	Approach->AdditionalCosts.Add(NewObject<UFOLDAbilityCostActionPoints>(Approach));

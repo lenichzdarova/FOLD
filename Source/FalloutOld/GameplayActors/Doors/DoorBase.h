@@ -3,12 +3,11 @@
 #include "CoreMinimal.h"
 #include "GameplayActors/FOLDActor.h"
 #include "GameplayActors/Doors/DoorBehaviourComponentBase.h"
-#include "Mechanics/Interaction/Interactable.h"
 #include "Mechanics/Interaction/InteractableActorComponent.h"
 #include "DoorBase.generated.h"
 
 UCLASS(Abstract)
-class FALLOUTOLD_API ADoorBase : public AFOLDActor, public IInteractable, public IFOLDInteractionTarget
+class FALLOUTOLD_API ADoorBase : public AFOLDActor, public IFOLDInteractionTarget
 {
 	GENERATED_BODY()
 
@@ -29,7 +28,6 @@ public:
 	bool IsMoving() const { return IsValid(Longest); }
 
 	virtual void PostLoadInit_Implementation() override;
-	virtual void Interact_Implementation(const AActor* InInstigator) override;
 	virtual TArray<FFOLDInteractionOption> GatherInteractionOptions_Implementation(
 		const FFOLDInteractionQuery& Query) const override;
 

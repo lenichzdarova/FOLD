@@ -46,11 +46,6 @@ void AFOLDGate::SetDoorState(bool bOpened)
 void AFOLDGate::Open() { SetDoorState(true); }
 void AFOLDGate::Close() { SetDoorState(false); }
 
-void AFOLDGate::Interact_Implementation(const AActor* InInstigator)
-{
-	if (IsOpen()) Close();
-	else if (CanOpen(InInstigator)) Open();
-}
 
 AFOLDStation::AFOLDStation()
 {

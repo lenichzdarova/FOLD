@@ -38,7 +38,7 @@ bool FFOLDInteractionOrderTest::RunTest(const FString& Parameters)
 	Changed.Executor = EFOLDInteractionExecutor::Interactor;
 	TestFalse(TEXT("Cannot silently switch executor"), Changed.Matches(Open));
 	Changed = Open;
-	Changed.Ability = UFOLDUseInteraction::StaticClass();
+	Changed.Ability = UFOLDTalkInteraction::StaticClass();
 	TestFalse(TEXT("Cannot silently switch ability"), Changed.Matches(Open));
 	return true;
 }
@@ -51,7 +51,7 @@ bool FFOLDInteractionRulesTest::RunTest(const FString& Parameters)
 	FFOLDInteractionOption Option;
 	Option.Action = FOLDTags::Use;
 	Option.Label = FText::FromString(TEXT("Use"));
-	Option.Ability = UFOLDUseInteraction::StaticClass();
+	Option.Ability = UFOLDTalkInteraction::StaticClass();
 	Option.RequiredTags.AddTag(FOLDTags::Player);
 	Option.BlockedTags.AddTag(FOLDTags::Interact);
 	FFOLDRuleScope Scope(nullptr);
@@ -72,7 +72,7 @@ bool FFOLDInteractionRulesTest::RunTest(const FString& Parameters)
 	Tags.RemoveTag(FOLDTags::Interact);
 	Option.Ability = UFOLDGameplayAbilityInteract::StaticClass();
 	TestFalse(TEXT("No recursive command"), Option.Allows(Tags, Scope));
-	Option.Ability = UFOLDUseInteraction::StaticClass();
+	Option.Ability = UFOLDTalkInteraction::StaticClass();
 	Option.Range = 0.f;
 	TestFalse(TEXT("Range must be positive"), Option.Allows(Tags, Scope));
 	const FFOLDInteractionQuery Missing;
@@ -89,7 +89,7 @@ bool FFOLDInteractionCompletionTest::RunTest(const FString& Parameters)
 	auto* Actions = NewObject<UFOLDActionComponent>();
 	auto* Target = NewObject<UAbilitySystemComponent>();
 	const FGameplayAbilitySpec Inspect(UFOLDInspectInteraction::StaticClass(), 1);
-	const FGameplayAbilitySpec Other(UFOLDUseInteraction::StaticClass(), 1);
+	const FGameplayAbilitySpec Other(UFOLDTalkInteraction::StaticClass(), 1);
 	const auto ID = FGuid::NewGuid();
 	Actions->Active.RequestID = ID;
 	Actions->Active.ActionTag = FOLDTags::Inspect;

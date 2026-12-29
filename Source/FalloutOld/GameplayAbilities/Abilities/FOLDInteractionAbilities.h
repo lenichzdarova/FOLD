@@ -20,22 +20,6 @@ private:
 };
 
 UCLASS()
-class FALLOUTOLD_API UFOLDUseInteraction : public UFOLDGameplayAbility
-{
-	GENERATED_BODY()
-
-public:
-	UFOLDUseInteraction();
-
-protected:
-	virtual bool PrepareExecution(const FGameplayEventData* Event) override;
-	virtual void ExecuteAbility() override;
-
-private:
-	TWeakObjectPtr<AActor> Target;
-};
-
-UCLASS()
 class FALLOUTOLD_API UFOLDInspectInteraction : public UFOLDGameplayAbility
 {
 	GENERATED_BODY()

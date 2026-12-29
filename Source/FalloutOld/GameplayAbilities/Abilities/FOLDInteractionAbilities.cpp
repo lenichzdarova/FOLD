@@ -6,25 +6,6 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "GameplayActors/Doors/DoorBase.h"
 #include "Core/FOLDGameplayTags.h"
-#include "Mechanics/Interaction/Interactable.h"
-
-UFOLDUseInteraction::UFOLDUseInteraction()
-{
-	SetAssetTags(FGameplayTagContainer(FOLDTags::Use.GetTag()));
-}
-
-bool UFOLDUseInteraction::PrepareExecution(const FGameplayEventData* Event)
-{
-	const auto* Hit = GetTargetHit(Event);
-	Target = Hit ? Hit->GetActor() : nullptr;
-	return Target.IsValid() && Target->Implements<UInteractable>();
-}
-
-void UFOLDUseInteraction::ExecuteAbility()
-{
-	if (Target.IsValid()) IInteractable::Execute_Interact(Target.Get(), GetAvatarActorFromActorInfo());
-	FinishExecution(true);
-}
 
 UFOLDInspectInteraction::UFOLDInspectInteraction()
 {
