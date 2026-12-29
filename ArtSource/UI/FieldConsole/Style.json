@@ -219,6 +219,202 @@
         0.18,
         0.16
       ]
+    },
+    "Ammo": {
+      "file": "PNG/Ammo.png",
+      "width": 361,
+      "height": 382,
+      "drawAs": "Image"
+    },
+    "Antidote": {
+      "file": "PNG/Antidote.png",
+      "width": 187,
+      "height": 368,
+      "drawAs": "Image"
+    },
+    "Bandage": {
+      "file": "PNG/Bandage.png",
+      "width": 399,
+      "height": 293,
+      "drawAs": "Image"
+    },
+    "Cartridge": {
+      "file": "PNG/Cartridge.png",
+      "width": 670,
+      "height": 445,
+      "drawAs": "Image"
+    },
+    "Checked": {
+      "file": "PNG/Checked.png",
+      "width": 344,
+      "height": 338,
+      "drawAs": "Image"
+    },
+    "Coins": {
+      "file": "PNG/Coins.png",
+      "width": 342,
+      "height": 310,
+      "drawAs": "Image"
+    },
+    "Depot": {
+      "file": "PNG/Depot.png",
+      "width": 1672,
+      "height": 941,
+      "drawAs": "Image"
+    },
+    "DoorKey": {
+      "file": "PNG/DoorKey.png",
+      "width": 306,
+      "height": 368,
+      "drawAs": "Image"
+    },
+    "GuardScan": {
+      "file": "PNG/GuardScan.png",
+      "width": 384,
+      "height": 900,
+      "drawAs": "Image"
+    },
+    "Left": {
+      "file": "PNG/Left.png",
+      "width": 359,
+      "height": 349,
+      "drawAs": "Image"
+    },
+    "Medkit": {
+      "file": "PNG/Medkit.png",
+      "width": 384,
+      "height": 366,
+      "drawAs": "Image"
+    },
+    "Minus": {
+      "file": "PNG/Minus.png",
+      "width": 359,
+      "height": 349,
+      "drawAs": "Image"
+    },
+    "Notebook": {
+      "file": "PNG/Notebook.png",
+      "width": 489,
+      "height": 492,
+      "drawAs": "Image"
+    },
+    "Optics": {
+      "file": "PNG/Optics.png",
+      "width": 390,
+      "height": 348,
+      "drawAs": "Image"
+    },
+    "Pack": {
+      "file": "PNG/Pack.png",
+      "width": 384,
+      "height": 405,
+      "drawAs": "Image"
+    },
+    "Plus": {
+      "file": "PNG/Plus.png",
+      "width": 359,
+      "height": 349,
+      "drawAs": "Image"
+    },
+    "Radio": {
+      "file": "PNG/Radio.png",
+      "width": 684,
+      "height": 492,
+      "drawAs": "Image"
+    },
+    "Reticle": {
+      "file": "PNG/Reticle.png",
+      "width": 364,
+      "height": 361,
+      "drawAs": "Image"
+    },
+    "Right": {
+      "file": "PNG/Right.png",
+      "width": 359,
+      "height": 349,
+      "drawAs": "Image"
+    },
+    "Slot": {
+      "file": "PNG/Slot.png",
+      "width": 346,
+      "height": 342,
+      "drawAs": "Image"
+    },
+    "SlotActive": {
+      "file": "PNG/SlotActive.png",
+      "width": 346,
+      "height": 342,
+      "drawAs": "Image"
+    },
+    "Unchecked": {
+      "file": "PNG/Unchecked.png",
+      "width": 344,
+      "height": 338,
+      "drawAs": "Image"
+    },
+    "Vest": {
+      "file": "PNG/Vest.png",
+      "width": 335,
+      "height": 390,
+      "drawAs": "Image"
+    },
+    "Wordmark": {
+      "file": "PNG/Wordmark.png",
+      "width": 699,
+      "height": 309,
+      "drawAs": "Image"
+    }
+  },
+  "screens": {
+    "hud": "HUD",
+    "sheet": "Персонаж",
+    "dialogue": "Диалог",
+    "inventory": "Инвентарь и экипировка",
+    "trade": "Торговля",
+    "loot": "Обыск",
+    "targeting": "Прицельный выстрел",
+    "creation": "Создание персонажа",
+    "journal": "Задания",
+    "combat": "Боевой журнал",
+    "menu": "Главное меню",
+    "saves": "Сохранения и загрузка",
+    "confirm": "Подтверждение перезаписи"
+  },
+  "targeting": {
+    "image": "GuardScan",
+    "anchorsNormalized": {
+      "Head": [
+        0.46,
+        0.035
+      ],
+      "Eyes": [
+        0.52,
+        0.088
+      ],
+      "Torso": [
+        0.5,
+        0.253
+      ],
+      "RightArm": [
+        0.1,
+        0.315
+      ],
+      "LeftArm": [
+        0.955,
+        0.377
+      ],
+      "Groin": [
+        0.51,
+        0.49
+      ],
+      "LeftLeg": [
+        0.75,
+        0.735
+      ],
+      "RightLeg": [
+        0.27,
+        0.742
+      ]
     }
   }
 }
