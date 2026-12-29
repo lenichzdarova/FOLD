@@ -38,4 +38,9 @@ private:
 	FReply DeleteSelected();
 	FReply MakeEntry();
 	FReply PreviewSelection();
+	FReply Locate(bool bReturn);
+	TSharedPtr<class SEditableTextBox> QuestionBox;
+	TSharedPtr<class SEditableTextBox> AnswerBox;
+	FReply AddQuestion();
+	FReply MoveReplyUp();
 };

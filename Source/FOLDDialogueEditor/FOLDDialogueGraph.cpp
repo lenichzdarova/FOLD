@@ -44,6 +44,21 @@ FText UFOLDDialogueGraphNode::GetNodeTitle(ENodeTitleType::Type TitleType) const
 	FString Label = Graph && Graph->IsEntry(NodeGuid) ? TEXT("▶  ") : TEXT("");
 	Label += Title(Data.Kind) + TEXT("    ") + NodeGuid.ToString().Left(8);
 	if (Data.Kind == EKind::Speech) Label += TEXT("\n") + ShortLine(Data.Text);
+	if (Data.Kind == EKind::Call)
+	{
+		for (const auto& Output : {First,Second})
+		{
+			const auto* Pin = FindPin(Output,EGPD_Output);
+			const auto* Dest = Pin && Pin->LinkedTo.Num()==1
+				? Cast<UFOLDDialogueGraphNode>(Pin->LinkedTo[0]->GetOwningNode()) : nullptr;
+			if (Dest)
+			{
+				Label += Output == First ? TEXT("\n→ ") : TEXT("\n↩ ");
+				Label += Dest->Data.Kind == EKind::Speech ? ShortLine(Dest->Data.Text)
+					: Title(Dest->Data.Kind) + TEXT(" ") + Dest->NodeGuid.ToString().Left(8);
+			}
+		}
+	}
 	if (Data.Kind == EKind::End) Label += TEXT("   ") + StaticEnum<EFOLDDialogueExit>()->GetNameStringByValue(int64(Data.Exit));
 	return FText::FromString(Label);
 }
@@ -262,6 +277,41 @@ void UFOLDDialogueGraph::Compile()
 			Asset->Nodes.Add(Node->NodeGuid, Node->ExportNode());
 	}
 	OnCompiled.Broadcast();
+}
+
+UFOLDDialogueGraphNode* UFOLDDialogueGraph::AddQuestion(UFOLDDialogueGraphNode& Parent,
+	const FText& Question, const FText& Answer)
+{
+	if (Parent.GetGraph() != this || Parent.Data.Kind != EKind::Speech
+		|| Question.IsEmptyOrWhitespace() || Answer.IsEmptyOrWhitespace()) return nullptr;
+
+	// Leave existing links and answer IDs intact. A local round trip does
+	// not consume the continuation of an enclosing Call.
+	FVector2f Location(Parent.NodePosX + 470.f, Parent.NodePosY);
+	while (Nodes.ContainsByPredicate([&Location](const UEdGraphNode* Node)
+	{
+		return Node && FMath::Abs(Node->NodePosX - Location.X) < 450
+			&& FMath::Abs(Node->NodePosY - Location.Y) < 250;
+	})) Location.Y += 320.f;
+	Modify();
+	Parent.Modify();
+	FFOLDDialogueNode Line;
+	Line.Kind = EKind::Speech;
+	Line.Text = Answer;
+	Line.Speaker = Parent.Data.Speaker;
+	auto& Back = Line.Replies.AddDefaulted_GetRef();
+	Back.ID = FGuid::NewGuid();
+	Back.Text = NSLOCTEXT("FOLD","ResumeTopic","Вернёмся к разговору.");
+	auto* Target = Insert(Line,Location,false);
+	auto& Reply = Parent.Data.Replies.AddDefaulted_GetRef();
+	Reply.ID = FGuid::NewGuid();
+	Reply.Text = Question;
+	Parent.AllocateDefaultPins();
+	Parent.FindPinChecked(AnswerPin(Reply),EGPD_Output)->MakeLinkTo(Target->FindPinChecked(Input,EGPD_Input));
+	Target->FindPinChecked(AnswerPin(Back),EGPD_Output)->MakeLinkTo(Parent.FindPinChecked(Input,EGPD_Input));
+	Compile();
+	NotifyGraphChanged();
+	return Target;
 }
 
 void UFOLDDialogueGraph::SetEntry(FGuid ID)

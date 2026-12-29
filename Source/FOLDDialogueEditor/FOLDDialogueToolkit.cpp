@@ -10,6 +10,7 @@
 #include "ScopedTransaction.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SSplitter.h"
 #include "Widgets/SBoxPanel.h"
 
@@ -79,6 +80,15 @@ TSharedRef<SDockTab> FFOLDDialogueToolkit::Spawn(const FSpawnTabArgs& Args)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[SNew(SButton).Text(FText::FromString(TEXT("С выбранного узла"))).OnClicked(this, &FFOLDDialogueToolkit::PreviewSelection)]
 			+ SHorizontalBox::Slot().AutoWidth()
+			[SNew(SButton).Text(FText::FromString(TEXT("К реплике"))).OnClicked(this, &FFOLDDialogueToolkit::Locate, false)]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[SNew(SButton).Text(FText::FromString(TEXT("К возврату"))).OnClicked(this, &FFOLDDialogueToolkit::Locate, true)
+				.IsEnabled_Lambda([Weak=TWeakPtr<SFOLDDialoguePreview>(Preview)]
+				{
+					const auto Panel = Weak.Pin();
+					return Panel && Panel->Continuation().IsValid();
+				})]
+			+ SHorizontalBox::Slot().AutoWidth()
 			[SNew(SButton).Text(FText::FromString(TEXT("Весь граф"))).OnClicked_Lambda([Weak = TWeakPtr<SGraphEditor>(Canvas)]()
 			{
 				if (auto Editor = Weak.Pin()) Editor->ZoomToFit(false);
@@ -86,6 +96,29 @@ TSharedRef<SDockTab> FFOLDDialogueToolkit::Spawn(const FSpawnTabArgs& Args)
 			})]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[SNew(SButton).Text(FText::FromString(TEXT("Удалить"))).OnClicked(this, &FFOLDDialogueToolkit::DeleteSelected)]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(4,0,4,4)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(.3f)
+			[SAssignNew(QuestionBox,SEditableTextBox).HintText(NSLOCTEXT("FOLD","Question","Вопрос игрока к выбранной реплике"))]
+			+ SHorizontalBox::Slot().FillWidth(.7f)
+			[SAssignNew(AnswerBox,SEditableTextBox).HintText(NSLOCTEXT("FOLD","Answer","Ответ собеседника"))]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[SNew(SButton).Text(NSLOCTEXT("FOLD","AddTopic","Добавить вопрос с возвратом"))
+				.IsEnabled_Lambda([this]
+				{
+					const auto* Parent = Cast<UFOLDDialogueGraphNode>(Canvas->GetSingleSelectedNode());
+					return Parent && Parent->Data.Kind == EFOLDDialogueKind::Speech
+						&& !QuestionBox->GetText().IsEmptyOrWhitespace() && !AnswerBox->GetText().IsEmptyOrWhitespace();
+				}).OnClicked(this,&FFOLDDialogueToolkit::AddQuestion)]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[SNew(SButton).Text(NSLOCTEXT("FOLD","Promote","Последний ответ наверх"))
+				.IsEnabled_Lambda([this]
+				{
+					const auto* Parent = Cast<UFOLDDialogueGraphNode>(Canvas->GetSingleSelectedNode());
+					return Parent && Parent->Data.Kind == EFOLDDialogueKind::Speech && Parent->Data.Replies.Num()>1;
+				}).OnClicked(this,&FFOLDDialogueToolkit::MoveReplyUp)]
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f)
 		[
@@ -127,6 +160,53 @@ FReply FFOLDDialogueToolkit::PreviewSelection()
 	return FReply::Handled();
 }
 
+FReply FFOLDDialogueToolkit::Locate(bool bReturn)
+{
+	const FGuid ID = bReturn ? Preview->Continuation() : Preview->CurrentNode();
+	if (Graph.IsValid() && ID.IsValid())
+	{
+		for (const auto& Node : Graph->Nodes)
+		{
+			if (Node && Node->NodeGuid == ID)
+			{
+				Canvas->JumpToNode(Node);
+				break;
+			}
+		}
+	}
+	return FReply::Handled();
+}
+
+FReply FFOLDDialogueToolkit::AddQuestion()
+{
+	auto* Parent = Cast<UFOLDDialogueGraphNode>(Canvas->GetSingleSelectedNode());
+	if (!Parent || !Graph.IsValid()) return FReply::Handled();
+	const FScopedTransaction Transaction(NSLOCTEXT("FOLD","AddQuestion","Добавить вопрос"));
+	if (Graph->AddQuestion(*Parent,QuestionBox->GetText(),AnswerBox->GetText()))
+	{
+		QuestionBox->SetText(FText::GetEmpty());
+		AnswerBox->SetText(FText::GetEmpty());
+		Details->ForceRefresh();
+	}
+	return FReply::Handled();
+}
+
+FReply FFOLDDialogueToolkit::MoveReplyUp()
+{
+	auto* Parent = Cast<UFOLDDialogueGraphNode>(Canvas->GetSingleSelectedNode());
+	if (!Parent || !Graph.IsValid() || Parent->Data.Replies.Num()<2) return FReply::Handled();
+	const FScopedTransaction Transaction(NSLOCTEXT("FOLD","PromoteReply","Переместить ответ"));
+	Parent->Modify();
+	auto& Replies = Parent->Data.Replies;
+	auto Reply = Replies.Pop();
+	Replies.Insert(MoveTemp(Reply),0);
+	Parent->AllocateDefaultPins();
+	Graph->Compile();
+	Graph->NotifyGraphChanged();
+	Details->ForceRefresh();
+	return FReply::Handled();
+}
+
 FReply FFOLDDialogueToolkit::DeleteSelected()
 {
 	RemoveSelection();
@@ -154,7 +234,7 @@ void FFOLDDialogueToolkit::RemoveSelection()
 
 void FFOLDDialogueToolkit::Refresh()
 {
-	if (Preview) Preview->Restart();
+	if (Preview) Preview->Recompile();
 }
 
 void FFOLDDialogueToolkit::PostUndo(bool bSuccess)

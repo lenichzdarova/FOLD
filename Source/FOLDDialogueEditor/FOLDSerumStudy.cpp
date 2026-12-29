@@ -2,6 +2,12 @@
 
 #include "Dialogue/FOLDDialogueSession.h"
 #include "FOLDDialogueToolkit.h"
+#include "FOLDDialoguePreview.h"
+#include "Dialogue/FOLDDialogueSubsystem.h"
+#include "Engine/World.h"
+#include "Misc/PackageName.h"
+#include "UObject/Package.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "HAL/IConsoleManager.h"
 #include "Story/FOLDStoryDefinition.h"
 #include "Misc/AutomationTest.h"
@@ -118,11 +124,51 @@ namespace FOLDSerumStudy
 		return Source && Build(*D, *Source) ? D : nullptr;
 	}
 
-	static FAutoConsoleCommand Preview(TEXT("FOLD.Dialogue.OpenSerumStudy"),
-		TEXT("Open a temporary branching version of the settlement doctor's dialogue."),
-		FConsoleCommandDelegate::CreateLambda([]()
+	static constexpr TCHAR StudyPackage[] = TEXT("/Game/Developers/FOLDStudy/DLG_NightShiftStudy");
+
+	UFOLDDialogueDefinition* OpenCopy()
+	{
+		const FString Path(StudyPackage);
+		const FString Name = FPackageName::GetLongPackageAssetName(Path);
+		const FString ObjectPath = Path + TEXT(".") + Name;
+		if (auto* Existing = FindObject<UFOLDDialogueDefinition>(nullptr,*ObjectPath)) return Existing;
+		if (FPackageName::DoesPackageExist(Path)) return LoadObject<UFOLDDialogueDefinition>(nullptr,*ObjectPath);
+		auto* Source = MakeStudy();
+		if (!Source || FindPackage(nullptr,*Path)) return nullptr;
+		auto* Package = CreatePackage(*Path);
+		Package->FullyLoad();
+		auto* Copy = NewObject<UFOLDDialogueDefinition>(Package,FName(*Name),RF_Public | RF_Standalone | RF_Transactional);
+		Copy->Entry = Source->Entry;
+		Copy->Nodes = Source->Nodes;
+		Copy->Portrait = Source->Portrait;
+		UFOLDDialogueGraph::Open(*Copy);
+		FAssetRegistryModule::AssetCreated(Copy);
+		Copy->MarkPackageDirty();
+		return Copy;
+	}
+
+	static FAutoConsoleCommandWithWorld BindStudy(TEXT("FOLD.Dialogue.UseSerumStudy"),
+		TEXT("Use the saved study for the doctor in the current PIE world only."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
 		{
-			if (auto* Study = MakeStudy())
+			if (!World || World->WorldType != EWorldType::PIE || UFOLDDialogueSubsystem::IsTalking(World)) return;
+			auto* Source = LoadObject<UFOLDDialogueDefinition>(nullptr,TEXT("/Game/Dialogues/DLG_Serum.DLG_Serum"));
+			auto* System = World->GetSubsystem<UFOLDDialogueSubsystem>();
+			auto* Study = FPackageName::DoesPackageExist(StudyPackage) ? OpenCopy() : nullptr;
+			TArray<FString> Errors, Warnings;
+			if (System && Source && Study && Study->Validate(Errors,Warnings))
+			{
+				System->PreviewOverrides.Add(Source, Study);
+				UE_LOG(LogTemp, Display, TEXT("PIE dialogue override: %s"),*Study->GetPathName());
+			}
+			else UE_LOG(LogTemp, Error, TEXT("Save and validate the study copy before binding to PIE."));
+		}));
+
+	static FAutoConsoleCommand Preview(TEXT("FOLD.Dialogue.OpenSerumStudy"),
+		TEXT("Open a temporary study. Add Copy to create or reopen an editable developer asset."),
+		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
+		{
+			if (auto* Study = Args.Contains(TEXT("Copy")) ? OpenCopy() : MakeStudy())
 			{
 				auto Toolkit = MakeShared<FFOLDDialogueToolkit>();
 				Toolkit->Open(*Study, EToolkitMode::Standalone, nullptr);
@@ -194,6 +240,35 @@ bool FFOLDSerumStudyTest::RunTest(const FString& Parameters)
 	const auto Active = Session.Describe(*D, Plan.State);
 	TestTrue(TEXT("Only exit and locked delivery without medicine"), Active.Responses.Num() == 2
 		&& Active.Responses[0].bEnabled && !Active.Responses[1].bEnabled);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDDialogueReplayTest, "FOLD.Dialogue.Replay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDDialogueReplayTest::RunTest(const FString& Parameters)
+{
+	auto* D = FOLDSerumStudy::MakeStudy();
+	if (!TestNotNull(TEXT("Study"),D)) return false;
+	auto Preview = SNew(SFOLDDialoguePreview,D);
+	for (int32 I=0; I<6; ++I)
+	{
+		const auto View = Preview->Session.Describe(*D,Preview->Plan.State);
+		if (!TestFalse(TEXT("Deep route available"),View.Responses.IsEmpty())) return false;
+		Preview->Respond(View.Responses[0].Token);
+	}
+	const auto Current = Preview->CurrentNode();
+	const auto Stack = Preview->Session.Returns;
+	if (!TestEqual(TEXT("Depth"), Stack.Num(),4)) return false;
+	auto& Entry = D->Nodes.FindChecked(D->Entry);
+	Entry.Replies.Swap(0,1);
+	Preview->Recompile();
+	TestTrue(TEXT("Reorder preserves path and continuations"),
+		Preview->CurrentNode()==Current && Preview->Session.Returns==Stack);
+	Entry.Replies[1].ID = FGuid::NewGuid();
+	Preview->Recompile();
+	TestTrue(TEXT("Stop before missing response"), Preview->CurrentNode()==D->Entry
+		&& Preview->Path.IsEmpty() && Preview->Session.Returns.IsEmpty());
 	return true;
 }
 #endif

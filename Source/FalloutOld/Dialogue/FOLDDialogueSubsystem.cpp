@@ -36,7 +36,12 @@ UFOLDDialogueDefinition* UFOLDDialogueSubsystem::Select(const UFOLDDialogueFragm
 {
 	for (const auto& Offer : Fragment.Offers)
 	{
-		if (IsValid(Offer.Dialogue) && Offer.Condition.Meets(Context)) return Offer.Dialogue;
+		if (!IsValid(Offer.Dialogue) || !Offer.Condition.Meets(Context)) continue;
+#if WITH_EDITORONLY_DATA
+		if (GetWorld()->WorldType == EWorldType::PIE)
+			if (auto* Preview = PreviewOverrides.Find(Offer.Dialogue)) return Preview->Get();
+#endif
+		return Offer.Dialogue;
 	}
 	return nullptr;
 }

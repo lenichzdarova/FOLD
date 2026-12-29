@@ -31,8 +31,12 @@ public:
 
 	void Construct(const FArguments& Args, UFOLDDialogueDefinition* Definition);
 	void Restart(FGuid From = FGuid());
+	void Recompile();
+	FGuid CurrentNode() const { return Session.Current; }
+	FGuid Continuation() const { return Session.Returns.IsEmpty() ? FGuid() : Session.Returns.Last(); }
 
 private:
+	friend class FFOLDDialogueReplayTest;
 	TWeakObjectPtr<UFOLDDialogueDefinition> Asset;
 	TStrongObjectPtr<UFOLDDialogueProfile> Profile;
 	TSharedPtr<IDetailsView> Details;
@@ -42,6 +46,8 @@ private:
 	FFOLDDialogueSession Session;
 	TArray<FString> Diagnostics;
 	FGuid StartNode;
+	TArray<FGuid> Path;
+	TArray<int32> Encounters;
 
 	FReply ResetPreview();
 	FReply RepeatPreview();

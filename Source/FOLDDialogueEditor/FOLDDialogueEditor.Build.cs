@@ -8,8 +8,8 @@ public class FOLDDialogueEditor : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new[]
 		{
 			"Core", "CoreUObject", "Engine", "FalloutOld", "GameplayTags",
-			"UnrealEd", "AssetDefinition", "GraphEditor", "PropertyEditor",
-			"Slate", "SlateCore", "InputCore", "ToolMenus"
+			"UnrealEd", "AssetRegistry", "AssetDefinition", "GraphEditor", "PropertyEditor",
+			"Slate", "SlateCore", "InputCore"
 		});
 	}
 }

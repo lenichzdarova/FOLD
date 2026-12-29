@@ -37,6 +37,7 @@ public:
 	FSimpleMulticastDelegate OnCompiled;
 	void Compile();
 	void SetEntry(FGuid ID);
+	UFOLDDialogueGraphNode* AddQuestion(UFOLDDialogueGraphNode& Parent, const FText& Question, const FText& Answer);
 	bool IsEntry(FGuid ID) const { return EntryID == ID; }
 
 private:

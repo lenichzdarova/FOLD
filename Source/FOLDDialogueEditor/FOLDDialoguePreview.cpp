@@ -69,6 +69,7 @@ FReply SFOLDDialoguePreview::ResetPreview()
 
 FReply SFOLDDialoguePreview::RepeatPreview()
 {
+	Encounters.Add(Path.Num());
 	auto Inputs = Plan.State;
 	Inputs.Local.Reset();
 	BeginPreview(FGuid(), MoveTemp(Inputs));
@@ -77,13 +78,54 @@ FReply SFOLDDialoguePreview::RepeatPreview()
 
 void SFOLDDialoguePreview::Restart(FGuid From)
 {
+	Path.Reset();
+	Encounters.Reset();
 	BeginPreview(From, Profile->Inputs);
+}
+
+void SFOLDDialoguePreview::Recompile()
+{
+	if (!Asset.IsValid()) return;
+	const auto Steps = Path;
+	const auto Meetings = Encounters;
+	BeginPreview(StartNode, Profile->Inputs);
+	// Retain the path during an incomplete edit (e.g. creating a node before linking it).
+	if (!Session.ID.IsValid()) return;
+	FEditorScriptExecutionGuard ScriptGuard;
+	int32 NextMeeting = 0;
+	for (int32 Index = 0; Index <= Steps.Num(); ++Index)
+	{
+		while (Meetings.IsValidIndex(NextMeeting) && Meetings[NextMeeting] == Index)
+		{
+			++NextMeeting;
+			Plan.State.Local.Reset();
+			auto Previous = MoveTemp(Plan.State);
+			Plan = {};
+			Plan.State = MoveTemp(Previous);
+			if (!Session.Start(*Asset.Get(),Plan,Profile->Roll))
+			{
+				Stop(TEXT("Не удалось повторить встречу"));
+				return;
+			}
+		}
+		if (Index == Steps.Num()) break;
+		if (!Session.Choose(*Asset.Get(), {Session.ID,Session.Step,Steps[Index]}, Plan, Profile->Roll))
+		{
+			Path.SetNum(Index);
+			Encounters.SetNum(NextMeeting);
+			Diagnostics.Insert(FString::Printf(TEXT("Шаг %d · ответ %s больше недоступен"),
+				Index+1,*Steps[Index].ToString().Left(8)),0);
+			break;
+		}
+	}
+	Display();
 }
 
 void SFOLDDialoguePreview::BeginPreview(FGuid From, FFOLDRuleContext Inputs)
 {
 	if (!Asset.IsValid()) return;
 	StartNode = From;
+	Diagnostics.Reset();
 	Plan = {};
 	Plan.State = MoveTemp(Inputs);
 	Session = {};
@@ -114,6 +156,7 @@ void SFOLDDialoguePreview::Respond(FFOLDChoiceToken Token)
 			+ FString::Join(Session.TransitionTrace, TEXT("\n"))));
 		return;
 	}
+	Path.Add(Token.Reply);
 	Display();
 }
 
@@ -122,6 +165,13 @@ void SFOLDDialoguePreview::Display()
 	TArray<FString> Lines;
 	Lines.Add(FString::Printf(TEXT("Узел %s   ·   Шаг %d   ·   Бросок %d   ·   Выбрано ответов %d"),
 		*Session.Current.ToString().Left(8), Session.Step, Profile->Roll, Plan.State.ChosenReplies.Num()));
+	for (int32 I = Session.Returns.Num()-1; I >= 0; --I)
+	{
+		const auto ID = Session.Returns[I];
+		const auto* Next = Asset->Nodes.Find(ID);
+		Lines.Add(FString::Printf(TEXT("↩ %s   %s"),*ID.ToString().Left(8),
+			Next ? *Next->Text.ToString().Left(54) : TEXT("?")));
+	}
 	Lines.Append(Diagnostics);
 	Lines.Append(Session.TransitionTrace);
 	Lines.Add(FString::Printf(TEXT("Опыт %d   ·   Память %s   ·   Факты %s"), Plan.State.Experience,

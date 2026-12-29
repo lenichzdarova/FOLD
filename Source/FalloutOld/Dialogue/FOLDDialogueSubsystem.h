@@ -18,6 +18,12 @@ class FALLOUTOLD_API UFOLDDialogueSubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 
 public:
+#if WITH_EDITORONLY_DATA
+	// Scoped to this play world. Never alter the NPC definition shared with the editor.
+	UPROPERTY(Transient)
+	TMap<TObjectPtr<UFOLDDialogueDefinition>, TObjectPtr<UFOLDDialogueDefinition>> PreviewOverrides;
+#endif
+
 	static bool IsTalking(const UWorld* World);
 	bool CanTalk(AFOLDCharacter* Player, AFOLDCharacter* Target) const;
 	bool Start(AFOLDCharacter* Player, AFOLDCharacter* Target);
