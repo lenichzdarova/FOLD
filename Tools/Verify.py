@@ -108,6 +108,8 @@ def commands(engine, report, system, *, setup_only=False, validate_only=False, n
     foundation = [*launch, "-run=FOLDFoundation", "-stdout", "-FullStdOutLogOutput"]
     if not validate_only:
         steps.append([*foundation, f"-abslog={report / 'Foundation.log'}"])
+        # Bind the theme only once its gameplay definitions have been created.
+        steps.append([*launch, "-run=FOLDRetroImport", f"-abslog={report / 'RetroImport.log'}"])
     # Reload serialized packages in a fresh process, including on first install.
     steps.append([*foundation, "-ValidateOnly", f"-abslog={report / 'Validate.log'}"])
     if not setup_only:

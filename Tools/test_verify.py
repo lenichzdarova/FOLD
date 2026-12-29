@@ -18,7 +18,12 @@ class VerificationTests(unittest.TestCase):
                                  setup_only=setup, validate_only=validate, no_unity=no_unity)
                 self.assertEqual("-DisableUnity" in steps[0], no_unity)
                 self.assertIn("-ValidateOnly", steps[-1 if setup else -2])
-                self.assertEqual(len(steps), 4 - setup - validate)
+                self.assertEqual(len(steps), 5 - setup - 2 * validate)
+                imports = [i for i, step in enumerate(steps) if "-run=FOLDRetroImport" in step]
+                self.assertEqual(imports, [] if validate else [2])
+                if imports:
+                    self.assertIn("-run=FOLDFoundation", steps[1])
+                    self.assertNotIn("-UpdateLayout", steps[2])
                 self.assertEqual("-ExecCmds=Automation RunTests FOLD." in steps[-1], not setup)
                 logs = [arg.split("=", 1)[1] for step in steps for arg in step
                         if arg.startswith(("-Log=", "-abslog="))]

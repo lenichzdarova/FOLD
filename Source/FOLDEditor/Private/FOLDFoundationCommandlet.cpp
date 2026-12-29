@@ -28,7 +28,7 @@ namespace
 		{
 			if (GIsEditor && !IsRunningCommandlet() && !FApp::IsUnattended() && !IsRunningGame())
 			{
-				InitHandle = FCoreDelegates::OnPostEngineInit.AddLambda([]()
+				InitHandle = FCoreDelegates::GetOnPostEngineInit().AddLambda([]()
 				{
 					if (FOLDFoundation::NeedsSetup()) RunFoundation(FOLDFoundation::EMode::CreateMissing);
 				});
@@ -37,7 +37,7 @@ namespace
 
 		virtual void ShutdownModule() override
 		{
-			FCoreDelegates::OnPostEngineInit.Remove(InitHandle);
+			FCoreDelegates::GetOnPostEngineInit().Remove(InitHandle);
 		}
 
 	private:

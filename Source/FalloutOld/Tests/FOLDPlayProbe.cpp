@@ -27,6 +27,8 @@
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "InputCoreTypes.h"
+#include "Framework/Application/SlateApplication.h"
+#include "World/FOLDWorldState.h"
 #include "UI/FOLDCharacterConsole.h"
 #include "UI/FOLDInteractionPopup.h"
 #include "UI/FOLDPrimaryGameLayout.h"
@@ -95,6 +97,25 @@ namespace FOLDPlayProbe
 		{
 			View->GetWindow()->Resize(FVector2D(FMath::Clamp(FCString::Atoi(*Args[1]),800,3840),
 				FMath::Clamp(FCString::Atoi(*Args[2]),600,2160) - FMath::RoundToInt(View->Viewport->GetSizeXY().Y - View->GetWindow()->GetClientSizeInScreen().Y)));
+			return;
+		}
+		if ((Op == TEXT("Left") || Op == TEXT("Right")) && Args.Num()==3 && View && View->GetWindow())
+		{
+			// Limit synthetic input to the current PIE window, even with several editors running.
+			const auto Window = View->GetWindow().ToSharedRef();
+			const FVector2D Local(FCString::Atof(*Args[1]),FCString::Atof(*Args[2]));
+			const FVector2D Position = FVector2D(Window->GetClientRectInScreen().GetTopLeft()) + Local;
+			auto& Slate = FSlateApplication::Get();
+			const FWidgetPath Path = Slate.LocateWindowUnderMouse(Position,{Window});
+			if (!Path.IsValid() || Path.GetWindow()!=Window) return;
+			const FKey Button = Op==TEXT("Left") ? EKeys::LeftMouseButton : EKeys::RightMouseButton;
+			const TSet<FKey> Held{Button}, Released;
+			const FPointerEvent Down(0,Position,Position,Held,Button,0.f,FModifierKeysState());
+			const FPointerEvent Up(0,Position,Position,Released,Button,0.f,FModifierKeysState());
+			const bool bDown = Slate.RoutePointerDownEvent(Path,Down).IsEventHandled();
+			const bool bUp = Slate.RoutePointerUpEvent(Path,Up).IsEventHandled();
+			UE_LOG(LogTemp,Display,TEXT("FOLD probe click %s leaf=%s down=%d up=%d"),
+				*Local.ToString(),*Path.GetLastWidget()->GetTypeAsString(),bDown,bUp);
 			return;
 		}
 		for (FGameplayTag Layer : {FOLDTags::LayerModal.GetTag(),FOLDTags::LayerMenu.GetTag(),
@@ -166,6 +187,12 @@ namespace FOLDPlayProbe
 		if (Op == TEXT("State"))
 		{
 			auto* Instance = Hero->CharacterExtension->GetCharacterInstance();
+			auto* State = World->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+			UE_LOG(LogTemp, Display, TEXT("FOLD probe xp=%d settlers=%d karma=%d minutes=%lld"),
+				Instance->Progression.Experience, State->Reputation(FOLDTags::Settlers),State->Karma(),State->GetMinutes());
+			for (const auto& Item : Instance->Inventory->Items())
+				if (Item) UE_LOG(LogTemp, Display, TEXT("FOLD probe item=%s amount=%d"),
+					*GetNameSafe(Item->GetDefinition()),Item->GetQuantity());
 			auto* Weapon = Instance->Inventory->Gear().Weapon();
 			auto* Fight = World->GetSubsystem<UFOLDCombatSubsystem>();
 			const auto Size = View && View->Viewport ? View->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
