@@ -21,6 +21,7 @@ EXPECTED_TESTS = {
     "FOLD.Dialogue.Flow",
     "FOLD.Dialogue.Responses",
     "FOLD.Dialogue.Graph",
+    "FOLD.Dialogue.SerumStudy",
     "FOLD.Progression.Training",
     "FOLD.Progression.Special",
     "FOLD.Progression.SkillBudget",

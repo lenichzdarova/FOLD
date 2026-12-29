@@ -35,7 +35,7 @@ bool FFOLDInteractionOption::Matches(const FFOLDInteractionOption& Other) const
 
 bool FFOLDInteractionOption::Allows(const FGameplayTagContainer& Tags, FFOLDRuleScope& Scope) const
 {
-	return Action.IsValid() && !Label.IsEmpty() && Range > 0.f && FMath::IsFinite(Range)
+	return Action.IsValid() && !Label.IsEmptyOrWhitespace() && Range > 0.f && FMath::IsFinite(Range)
 		&& Ability && !Ability->HasAnyClassFlags(CLASS_Abstract)
 		&& !Ability->IsChildOf(UFOLDGameplayAbilityInteract::StaticClass())
 		&& Tags.HasAll(RequiredTags) && !Tags.HasAny(BlockedTags) && Scope.Meets(Condition);

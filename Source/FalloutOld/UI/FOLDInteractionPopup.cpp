@@ -7,6 +7,7 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SNullWidget.h"
+#include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
 void UFOLDInteractionPopup::Configure(TArray<FText> Labels, FOnChoice Callback)
@@ -47,10 +48,10 @@ void UFOLDInteractionPopup::NativeOnActivated()
 
 TSharedRef<SWidget> UFOLDInteractionPopup::BuildMenu()
 {
-	auto List = SNew(SScrollBox);
+	auto List = SNew(SVerticalBox);
 	for (int32 Index = 0; Index < Rows.Num(); ++Index)
 	{
-		List->AddSlot().Padding(0, 1)
+		List->AddSlot().AutoHeight().Padding(0, 1)
 		[
 			SNew(SButton)
 			.ContentPadding(FMargin(12, 7))
@@ -60,16 +61,26 @@ TSharedRef<SWidget> UFOLDInteractionPopup::BuildMenu()
 				SNew(STextBlock)
 				.Font(FCoreStyle::GetDefaultFontStyle(Index == 0 ? "Bold" : "Regular", 11))
 				.ColorAndOpacity(FLinearColor(0.82f, 0.95f, 0.76f))
+				.WrapTextAt(196.f)
 				.Text(Rows[Index])
 			]
 		];
+	}
+	// A short menu should have exactly the combined height of its buttons.
+	TSharedRef<SWidget> Body = List;
+	List->SlatePrepass(1.f);
+	if (List->GetDesiredSize().Y > 270.f)
+	{
+		auto Scroll = SNew(SScrollBox);
+		Scroll->AddSlot()[List];
+		Body = Scroll;
 	}
 	return SNew(SBorder)
 		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 		.BorderBackgroundColor(FLinearColor(0.012f, 0.023f, 0.019f, 0.98f))
 		.Padding(4)
 		[
-			SNew(SBox).WidthOverride(220.f).MaxDesiredHeight(270.f)[List]
+			SNew(SBox).WidthOverride(220.f).MaxDesiredHeight(270.f)[Body]
 		];
 }
 
