@@ -21,7 +21,6 @@
 
 AFOLDGameMode::AFOLDGameMode()
 {
-	bUseSeamlessTravel = true;
 	GameStateClass = AFOLDGameState::StaticClass();
 	PlayerControllerClass = AFOLDPlayerController::StaticClass();
 	// The player owns an isometric view. Party members keep their AI controllers.

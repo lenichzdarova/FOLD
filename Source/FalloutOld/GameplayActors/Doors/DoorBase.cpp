@@ -62,12 +62,8 @@ void ADoorBase::Animate(bool bOpened)
 			(!Longest || Longest->GetEvaluationTime() < Behaviour->GetEvaluationTime())) Longest = Behaviour;
 	}
 	bIsOpened = bOpened;
-	if (Longest) Longest->OnEvaluationComplete.AddUniqueDynamic(this, &ADoorBase::OnEvaluationCompleted);
-	for (auto* Behaviour : Behaviours)
-	{
-		if (bOpened) Behaviour->StartOpen();
-		else Behaviour->StartClose();
-	}
+	if (Longest) Longest->OnEvaluationComplete.AddUObject(this, &ADoorBase::OnEvaluationCompleted);
+	for (auto* Behaviour : Behaviours) Behaviour->Start(bOpened);
 }
 
 void ADoorBase::SetDoorState(bool bOpened)

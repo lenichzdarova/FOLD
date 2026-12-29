@@ -5,6 +5,7 @@ APlayerView::APlayerView()
 {
 
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("RootComponent"));
 
 	//SpringArm setup
@@ -33,44 +34,25 @@ void APlayerView::BeginPlay()
 void APlayerView::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if(RotationDelta!=0)
+	const float Step = FMath::FInterpConstantTo(0.f, RotationDelta, DeltaTime, 180.f);
+	AddActorWorldRotation(FRotator(0, Step, 0));
+	RotationDelta -= Step;
+	if (FMath::IsNearlyZero(RotationDelta))
 	{
-		Rotate();
+		RotationDelta = 0.f;
+		SetActorTickEnabled(false);
 	}
 }
 
 void APlayerView::Move(FVector2D Value)
 {
 	Value *= MoveSensitivity;
-	FVector Offset{Value.X, Value.Y, 0};
-	AddActorLocalOffset(Offset);
+	AddActorLocalOffset(FVector(Value.X, Value.Y, 0));
 }
 
-void APlayerView::SetRotation(float value)
+void APlayerView::SetRotation(float Value)
 {
-	if(RotationDelta == 0)
-	{
-		RotationDelta = value * RotationValue;
-	}
-}
-
-void APlayerView::Rotate()
-{
-	FRotator rotator = GetActorRotation();
-	float currentRotationValue = FMath::Lerp(0,RotationDelta,0.05f);
-	if(RotationDelta < 0)
-	{
-		currentRotationValue = FMath::Clamp(currentRotationValue, RotationDelta,-MinRotationValueAbs);
-	}
-	else
-	{
-		currentRotationValue = FMath::Clamp(currentRotationValue, MinRotationValueAbs,RotationDelta);
-	}
-	if((FMath::Abs(RotationDelta) - FMath::Abs(currentRotationValue)) < 0)
-	{
-		currentRotationValue = RotationDelta;
-	}
-	rotator.Add(0,currentRotationValue,0);
-	SetActorRotation(rotator);
-	RotationDelta -= currentRotationValue;
+	if (RotationDelta != 0.f || !FMath::IsFinite(Value) || FMath::IsNearlyZero(Value)) return;
+	RotationDelta = Value * RotationValue;
+	SetActorTickEnabled(true);
 }

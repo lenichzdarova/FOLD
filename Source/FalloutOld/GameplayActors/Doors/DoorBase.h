@@ -45,7 +45,6 @@ protected:
 private:
 	void Animate(bool bOpened);
 
-	UFUNCTION()
 	void OnEvaluationCompleted();
 
 	UPROPERTY(Transient)

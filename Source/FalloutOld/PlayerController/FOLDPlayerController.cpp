@@ -51,6 +51,13 @@ void AFOLDPlayerController::BeginPlay()
 	InitializeControls(*Experience->ControllerConfig);
 }
 
+void AFOLDPlayerController::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (IsValid(PlayerView) && PlayerView->GetOwner() == this) PlayerView->Destroy();
+	PlayerView = nullptr;
+	Super::EndPlay(Reason);
+}
+
 void AFOLDPlayerController::InitializeControls(const UPlayerControllerConfig& Config)
 {
 	auto* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
@@ -58,7 +65,9 @@ void AFOLDPlayerController::InitializeControls(const UPlayerControllerConfig& Co
 
 	const AActor* PlayerActor = UFOLDStatics::GetPlayerCharacter(GetWorld());
 	const FTransform InitialView = PlayerActor ? PlayerActor->GetActorTransform() : FTransform::Identity;
-	PlayerView = GetWorld()->SpawnActor<APlayerView>(InitialView.GetLocation(), InitialView.Rotator());
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	PlayerView = GetWorld()->SpawnActor<APlayerView>(InitialView.GetLocation(), InitialView.Rotator(), Params);
 	if (!PlayerView) return;
 	bAutoManageActiveCameraTarget = false;
 	SetViewTarget(PlayerView);
