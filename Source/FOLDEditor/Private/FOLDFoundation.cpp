@@ -68,15 +68,15 @@ namespace
 		}
 
 		const auto* Controller = Experience.ControllerConfig.Get();
-		if (!Controller || !Controller->IsUsable() || !Controller->InputConfig->FindToggleCombatAction())
+		if (!Controller || !Controller->IsUsable())
 		{
-			Error = FString::Printf(TEXT("Missing controller or combat binding in %s"), Spec.Package);
+			Error = FString::Printf(TEXT("Invalid controller configuration in %s"), Spec.Package);
 			return false;
 		}
 		for (FGameplayTag Key : {FOLDTags::InputCursorAction.GetTag(), FOLDTags::InputCursorContext.GetTag(),
-			FOLDTags::InputCancel.GetTag(), FOLDTags::InputCameraMove.GetTag(), FOLDTags::InputCameraRotate.GetTag()})
+			FOLDTags::InputToggleCombat.GetTag(), FOLDTags::InputCancel.GetTag(), FOLDTags::InputCameraMove.GetTag(), FOLDTags::InputCameraRotate.GetTag()})
 		{
-			if (!Controller->InputConfig->InputActions.FindRef(Key))
+			if (!Controller->InputConfig->FindAction(Key))
 			{
 				Error = FString::Printf(TEXT("Missing %s in %s"), *Key.ToString(), Spec.Package);
 				return false;

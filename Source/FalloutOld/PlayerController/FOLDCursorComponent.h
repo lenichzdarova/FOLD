@@ -5,6 +5,10 @@
 #include "Mechanics/Interaction/FOLDInteraction.h"
 #include "FOLDCursorComponent.generated.h"
 
+class UPlayerControllerConfig;
+class UWidgetCursor;
+class UGameViewportClient;
+
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class FALLOUTOLD_API UFOLDCursorComponent : public UActorComponent
 {
@@ -12,6 +16,8 @@ class FALLOUTOLD_API UFOLDCursorComponent : public UActorComponent
 
 public:
 	UFOLDCursorComponent();
+	void Initialize(const UPlayerControllerConfig& InConfig);
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 	void Refresh();
 	const FString& GetHint() const { return Hint; }
@@ -23,6 +29,17 @@ public:
 	TArray<FFOLDInteractionOption> GetFocusedOptions() const { return Options; }
 
 private:
+	void SetIcon(FGameplayTag Tag);
+
+	UPROPERTY(Transient)
+	TObjectPtr<const UPlayerControllerConfig> Config;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidgetCursor> Widget;
+
+	TWeakObjectPtr<UGameViewportClient> Viewport;
+	TWeakPtr<SWidget> InstalledCursor;
+	FGameplayTag CurrentIcon;
 	FString Hint;
 	bool bAttack = false;
 

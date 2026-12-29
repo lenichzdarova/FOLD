@@ -6,7 +6,9 @@
 #include "Core/FOLDGameplayTags.h"
 #include "Engine/World.h"
 #include "UI/FOLDPresentation.h"
-#include "PlayerController/CursorController.h"
+#include "Engine/GameViewportClient.h"
+#include "PlayerController/PlayerControllerConfig.h"
+#include "UI/WidgetCursor.h"
 #include "PlayerController/FOLDSelectionComponent.h"
 #include "GameFramework/PlayerController.h"
 
@@ -14,6 +16,49 @@ UFOLDCursorComponent::UFOLDCursorComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.TickInterval = 0.08f;
+}
+
+void UFOLDCursorComponent::Initialize(const UPlayerControllerConfig& InConfig)
+{
+	auto* PC = Cast<APlayerController>(GetOwner());
+	if (!PC || !PC->IsLocalController() || Config) return;
+	Config = &InConfig;
+	PC->bShowMouseCursor = true;
+	Viewport = PC->GetWorld()->GetGameViewport();
+	if (!Viewport.IsValid() || !Config->CursorWidget) return;
+	Widget = CreateWidget<UWidgetCursor>(PC, Config->CursorWidget);
+	if (!Widget) return;
+	SetIcon(FOLDTags::DefaultCursor);
+	Viewport->SetSoftwareCursorWidget(EMouseCursor::Default, Widget.Get());
+	InstalledCursor = Viewport->GetSoftwareCursorWidget(EMouseCursor::Default);
+}
+
+void UFOLDCursorComponent::EndPlay(const EEndPlayReason::Type Reason)
+{
+	// A new controller can already own this viewport during map travel.
+	if (Viewport.IsValid() && InstalledCursor.IsValid()
+		&& Viewport->GetSoftwareCursorWidget(EMouseCursor::Default) == InstalledCursor.Pin())
+	{
+		Viewport->SetSoftwareCursorWidget(EMouseCursor::Default, TSharedPtr<SWidget>());
+	}
+	InstalledCursor.Reset();
+	Viewport.Reset();
+	CurrentIcon = {};
+	Widget = nullptr;
+	Config = nullptr;
+	Super::EndPlay(Reason);
+}
+
+void UFOLDCursorComponent::SetIcon(FGameplayTag Tag)
+{
+	if (!Widget || !Config) return;
+	if (!Config->CursorIcons.FindRef(Tag)) Tag = FOLDTags::DefaultCursor;
+	if (Tag == CurrentIcon) return;
+	if (auto* Texture = Config->CursorIcons.FindRef(Tag).Get())
+	{
+		Widget->SetCursorAppearance(Texture);
+		CurrentIcon = Tag;
+	}
 }
 
 void UFOLDCursorComponent::TickComponent(float DeltaTime, ELevelTick TickType,
@@ -38,10 +83,7 @@ void UFOLDCursorComponent::Refresh()
 	if (!Hero || (View && View->BlocksGameplay()))
 	{
 		if (View) View->Highlight(nullptr);
-		if (auto* Cursor = PC->FindComponentByClass<UCursorController>())
-		{
-			Cursor->SetCursorContextGameplayTag(FGameplayTag());
-		}
+		SetIcon(FOLDTags::DefaultCursor);
 		return;
 	}
 	Focus.Interactor = Hero->GetOwner();
@@ -62,10 +104,7 @@ void UFOLDCursorComponent::Refresh()
 	}
 	else if (!Options.IsEmpty()) Hint = Options[0].Label.ToString();
 	if (View) View->Highlight(Hint.IsEmpty() ? nullptr : Focus.Hit.GetComponent());
-	if (auto* Cursor = PC->FindComponentByClass<UCursorController>())
-	{
-		FGameplayTag Icon = bAttack ? FOLDTags::Attack.GetTag() : FGameplayTag();
-		if (!Options.IsEmpty()) Icon = Options[0].Cursor.IsValid() ? Options[0].Cursor : Options[0].Action;
-		Cursor->SetCursorContextGameplayTag(Icon);
-	}
+	FGameplayTag Icon = bAttack ? FOLDTags::Attack.GetTag() : FOLDTags::DefaultCursor.GetTag();
+	if (!Options.IsEmpty()) Icon = Options[0].Cursor.IsValid() ? Options[0].Cursor : Options[0].Action;
+	SetIcon(Icon);
 }

@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "PlayerController/FOLDCursorComponent.h"
-#include "PlayerController/CursorController.h"
+#include "UI/WidgetCursor.h"
 #include "PlayerController/FOLDInputComponent.h"
 #include "Engine/DataAsset.h"
 #include "PlayerControllerConfig.generated.h"
@@ -13,27 +13,28 @@ class FALLOUTOLD_API UPlayerControllerConfig : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditDefaultsOnly, Category="Controls")
 	TSubclassOf<UFOLDInputComponent> InputHandlerClass;
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditDefaultsOnly, Category="Controls")
 	TObjectPtr<UInputConfig> InputConfig;
 
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditDefaultsOnly, Category="Controls")
 	TSubclassOf<UFOLDCursorComponent> CursorContextClass;
 
-	UPROPERTY(EditAnywhere)
-	TSubclassOf<UCursorController> CursorController;
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditDefaultsOnly, Category="Controls")
 	TSubclassOf<UWidgetCursor> CursorWidget;
-	UPROPERTY(EditAnywhere)
-	TMap<FGameplayTag, UTexture2D*> CursorIcons;
+	UPROPERTY(EditDefaultsOnly, Category="Controls")
+	TMap<FGameplayTag, TObjectPtr<UTexture2D>> CursorIcons;
+
+	UPROPERTY(EditDefaultsOnly, Category="Camera", meta=(ClampMin="1", Units="cm/s"))
+	float CameraSpeed = 3000.f;
 
 	bool IsUsable() const
 	{
 		return InputHandlerClass && !InputHandlerClass->HasAnyClassFlags(CLASS_Abstract)
 			&& CursorContextClass && !CursorContextClass->HasAnyClassFlags(CLASS_Abstract)
-			&& (!CursorController || !CursorController->HasAnyClassFlags(CLASS_Abstract))
 			&& (!CursorWidget || !CursorWidget->HasAnyClassFlags(CLASS_Abstract))
+			&& FMath::IsFinite(CameraSpeed) && CameraSpeed > 0.f
 			&& InputConfig && InputConfig->InputMappingContext;
 	}
 };

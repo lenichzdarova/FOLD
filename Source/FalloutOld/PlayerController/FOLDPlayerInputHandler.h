@@ -1,5 +1,5 @@
 #pragma once
-#include "EnhancedInputComponent.h"
+#include "InputActionValue.h"
 #include "PlayerController/FOLDInputComponent.h"
 #include "FOLDPlayerInputHandler.generated.h"
 
@@ -12,17 +12,7 @@ protected:
 	virtual void BindInputEvents() override;
 
 private:
-	UPROPERTY()
-	UInputAction* Action;
-	UPROPERTY()
-	UInputAction* RequestContext;
-	UPROPERTY()
-	UInputAction* Cancel;
-	UPROPERTY()
-	UInputAction* CameraMove;
-	UPROPERTY()
-	UInputAction* CameraRotate;
-
+	class AFOLDPlayerView* GetCamera() const;
 	bool IsGameplayBlocked() const;
 	void OnToggleCombat();
 	void OnCursorAction(const FInputActionValue& InputValue);

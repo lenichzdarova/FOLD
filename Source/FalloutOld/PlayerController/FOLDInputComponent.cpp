@@ -30,11 +30,6 @@ void UFOLDInputComponent::Initialize(UEnhancedInputComponent* InInputComponent, 
 	BindInputEvents();
 }
 
-UInputAction* UFOLDInputComponent::GetInputActionFromConfig(FGameplayTag KeyTag)
-{
-	return Config ? Config->InputActions.FindRef(KeyTag).Get() : nullptr;
-}
-
 void UFOLDInputComponent::ReleaseBindings()
 {
 	if (IsValid(InputComponent.Get())) InputComponent->ClearBindingsForObject(this);

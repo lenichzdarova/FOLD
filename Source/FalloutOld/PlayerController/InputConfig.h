@@ -13,10 +13,11 @@ class FALLOUTOLD_API UInputConfig : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
-	const UInputAction* FindToggleCombatAction() const;
+	const UInputAction* FindAction(FGameplayTag Tag) const { return InputActions.FindRef(Tag).Get(); }
 
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditDefaultsOnly, Category="Input")
 	TObjectPtr<UInputMappingContext> InputMappingContext;
-	UPROPERTY(EditAnywhere)
+
+	UPROPERTY(EditDefaultsOnly, Category="Input", meta=(Categories="Input"))
 	TMap<FGameplayTag, TObjectPtr<UInputAction>> InputActions;
 };

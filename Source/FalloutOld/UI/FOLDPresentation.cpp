@@ -6,7 +6,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Core/Misc/FOLDStatics.h"
-#include "Core/Misc/PlayerView.h"
+#include "PlayerController/FOLDPlayerView.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
@@ -24,7 +24,7 @@ void UFOLDPresentation::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 {
 	Super::TickComponent(DeltaTime, TickType, TickFunction);
 	auto* PC = Cast<APlayerController>(GetOwner());
-	auto* Camera = PC ? Cast<APlayerView>(PC->GetViewTarget()) : nullptr;
+	auto* Camera = PC ? Cast<AFOLDPlayerView>(PC->GetViewTarget()) : nullptr;
 	if (!Camera || !CameraTarget.IsValid() || !bFollowCombat)
 	{
 		SetComponentTickEnabled(false);

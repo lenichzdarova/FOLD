@@ -22,8 +22,7 @@ public:
 	void Initialize(UEnhancedInputComponent* InInputComponent, UInputConfig* InConfig);
 
 protected:
-	virtual void BindInputEvents(){}
-	UInputAction* GetInputActionFromConfig(FGameplayTag KeyTag);
+	virtual void BindInputEvents() PURE_VIRTUAL(UFOLDInputComponent::BindInputEvents, );
 
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 

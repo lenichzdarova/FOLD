@@ -9,27 +9,27 @@
 #include "EnhancedInputComponent.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "GameFramework/PlayerController.h"
-#include "Core/Misc/PlayerView.h"
+#include "PlayerController/FOLDPlayerView.h"
 
 void UFOLDPlayerInputHandler::BindInputEvents()
 {
-	Super::BindInputEvents();
-
-	Action = GetInputActionFromConfig(FOLDTags::InputCursorAction);
-	RequestContext = GetInputActionFromConfig(FOLDTags::InputCursorContext);
-	Cancel = GetInputActionFromConfig(FOLDTags::InputCancel);
-	CameraMove = GetInputActionFromConfig(FOLDTags::InputCameraMove);
-	CameraRotate = GetInputActionFromConfig(FOLDTags::InputCameraRotate);
-
-	if (const auto* ToggleCombat = Config->FindToggleCombatAction())
+	if (const auto* Toggle = Config->FindAction(FOLDTags::InputToggleCombat))
 	{
-		InputComponent->BindAction(ToggleCombat, ETriggerEvent::Started, this, &UFOLDPlayerInputHandler::OnToggleCombat);
+		InputComponent->BindAction(Toggle, ETriggerEvent::Started, this, &UFOLDPlayerInputHandler::OnToggleCombat);
 	}
-	if (Action) InputComponent->BindAction(Action, ETriggerEvent::Started, this, &UFOLDPlayerInputHandler::OnCursorAction);
-	if (RequestContext) InputComponent->BindAction(RequestContext, ETriggerEvent::Started, this, &UFOLDPlayerInputHandler::OnCursorContext);
-	if (Cancel) InputComponent->BindAction(Cancel, ETriggerEvent::Started, this, &UFOLDPlayerInputHandler::OnCancel);
-	if (CameraMove) InputComponent->BindAction(CameraMove,ETriggerEvent::Triggered, this, &UFOLDPlayerInputHandler::OnCameraMove);
-	if (CameraRotate) InputComponent->BindAction(CameraRotate, ETriggerEvent::Triggered, this, &UFOLDPlayerInputHandler::OnCameraRotate);
+	auto Bind = [this](FGameplayTag Tag, void (UFOLDPlayerInputHandler::*Handler)(const FInputActionValue&),
+		ETriggerEvent Trigger = ETriggerEvent::Started)
+	{
+		if (const auto* Action = Config->FindAction(Tag))
+		{
+			InputComponent->BindAction(Action, Trigger, this, Handler);
+		}
+	};
+	Bind(FOLDTags::InputCursorAction, &UFOLDPlayerInputHandler::OnCursorAction);
+	Bind(FOLDTags::InputCursorContext, &UFOLDPlayerInputHandler::OnCursorContext);
+	Bind(FOLDTags::InputCancel, &UFOLDPlayerInputHandler::OnCancel);
+	Bind(FOLDTags::InputCameraMove, &UFOLDPlayerInputHandler::OnCameraMove, ETriggerEvent::Triggered);
+	Bind(FOLDTags::InputCameraRotate, &UFOLDPlayerInputHandler::OnCameraRotate, ETriggerEvent::Triggered);
 }
 
 bool UFOLDPlayerInputHandler::IsGameplayBlocked() const
@@ -73,32 +73,20 @@ void UFOLDPlayerInputHandler::OnCancel(const FInputActionValue& InputValue)
 	if (auto* Cursor = GetOwner()->FindComponentByClass<UFOLDInteractionPresenter>()) Cursor->Cancel();
 }
 
+AFOLDPlayerView* UFOLDPlayerInputHandler::GetCamera() const
+{
+	const auto* PC = Cast<APlayerController>(GetOwner());
+	return PC && !IsGameplayBlocked() ? Cast<AFOLDPlayerView>(PC->GetViewTarget()) : nullptr;
+}
+
 void UFOLDPlayerInputHandler::OnCameraMove(const FInputActionValue& InputValue)
 {
-	if (IsGameplayBlocked()) return;
-	if (InputValue.GetValueType() == EInputActionValueType::Axis2D)
-	{
-		FVector2D Value = InputValue.Get<FVector2D>();
-		auto* PC = Cast<APlayerController>(GetOwner());
-		AActor* ViewTarget = PC ? PC->GetViewTarget() : nullptr;
-		if (APlayerView* PlayerView = Cast<APlayerView>(ViewTarget))
-		{
-			PlayerView->Move(Value);
-		}
-	}
+	if (InputValue.GetValueType() != EInputActionValueType::Axis2D) return;
+	if (auto* View = GetCamera()) View->Pan(InputValue.Get<FVector2D>(), GetWorld()->GetDeltaSeconds());
 }
 
 void UFOLDPlayerInputHandler::OnCameraRotate(const FInputActionValue& InputValue)
 {
-	if (IsGameplayBlocked()) return;
-	if (InputValue.GetValueType() == EInputActionValueType::Axis1D)
-	{
-		float Value = InputValue.Get<float>();
-		auto* PC = Cast<APlayerController>(GetOwner());
-		AActor* ViewTarget = PC ? PC->GetViewTarget() : nullptr;
-		if (APlayerView* PlayerView = Cast<APlayerView>(ViewTarget))
-		{
-			PlayerView->SetRotation(Value);
-		}
-	}
+	if (InputValue.GetValueType() != EInputActionValueType::Axis1D) return;
+	if (auto* View = GetCamera()) View->Turn(InputValue.Get<float>());
 }

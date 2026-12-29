@@ -91,6 +91,7 @@ EXPECTED_TESTS = {
     "FOLD.Grid.ReachableArea",
     "FOLD.Grid.Reservations",
     "FOLD.Navigation.ArrivalAndStation",
+    "FOLD.Camera.Motion",
     "FOLD.PlayMode.Input",
     "FOLD.PlayMode.Transitions",
     "FOLD.Travel.Snapshot",

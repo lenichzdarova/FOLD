@@ -12,7 +12,7 @@
 #include "PlayerController/FOLDSelectionComponent.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
 #include "PlayerController/PlayerControllerConfig.h"
-#include "Core/Misc/PlayerView.h"
+#include "PlayerController/FOLDPlayerView.h"
 #include "Engine/World.h"
 #include "Core/Misc/FOLDStatics.h"
 
@@ -67,8 +67,9 @@ void AFOLDPlayerController::InitializeControls(const UPlayerControllerConfig& Co
 	const FTransform InitialView = PlayerActor ? PlayerActor->GetActorTransform() : FTransform::Identity;
 	FActorSpawnParameters Params;
 	Params.Owner = this;
-	PlayerView = GetWorld()->SpawnActor<APlayerView>(InitialView.GetLocation(), InitialView.Rotator(), Params);
+	PlayerView = GetWorld()->SpawnActor<AFOLDPlayerView>(InitialView.GetLocation(), FRotator(0., 45., 0.), Params);
 	if (!PlayerView) return;
+	PlayerView->SetPanSpeed(Config.CameraSpeed);
 	bAutoManageActiveCameraTarget = false;
 	SetViewTarget(PlayerView);
 
@@ -78,8 +79,5 @@ void AFOLDPlayerController::InitializeControls(const UPlayerControllerConfig& Co
 
 	auto* Cursor = NewObject<UFOLDCursorComponent>(this, Config.CursorContextClass);
 	Cursor->RegisterComponent();
-	auto* CursorController = NewObject<UCursorController>(this,
-		Config.CursorController ? Config.CursorController.Get() : UCursorController::StaticClass());
-	CursorController->RegisterComponent();
-	CursorController->Init(Config.CursorWidget, Config.CursorIcons);
+	Cursor->Initialize(Config);
 }
