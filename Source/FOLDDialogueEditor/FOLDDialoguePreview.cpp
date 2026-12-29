@@ -44,7 +44,7 @@ void SFOLDDialoguePreview::Construct(const FArguments& Args, UFOLDDialogueDefini
 			[
 				SNew(SButton).Text(FText::FromString(TEXT("Повторная встреча")))
 				.ToolTipText(FText::FromString(TEXT("Начать с точки входа, сохранив память и последствия симуляции")))
-				.IsEnabled_Lambda([this]() { return Session.ID.IsValid(); })
+				.IsEnabled(this, &SFOLDDialoguePreview::CanRepeat)
 				.OnClicked(this, &SFOLDDialoguePreview::RepeatPreview)
 			]
 		]
@@ -72,7 +72,7 @@ FReply SFOLDDialoguePreview::RepeatPreview()
 	Encounters.Add(Path.Num());
 	auto Inputs = Plan.State;
 	Inputs.Local.Reset();
-	BeginPreview(FGuid(), MoveTemp(Inputs));
+	if (BeginPreview(FGuid(), MoveTemp(Inputs))) Display();
 	return FReply::Handled();
 }
 
@@ -80,22 +80,20 @@ void SFOLDDialoguePreview::Restart(FGuid From)
 {
 	Path.Reset();
 	Encounters.Reset();
-	BeginPreview(From, Profile->Inputs);
+	StartNode = From;
+	if (BeginPreview(From, Profile->Inputs)) Display();
 }
 
 void SFOLDDialoguePreview::Recompile()
 {
 	if (!Asset.IsValid()) return;
-	const auto Steps = Path;
-	const auto Meetings = Encounters;
-	BeginPreview(StartNode, Profile->Inputs);
-	// Retain the path during an incomplete edit (e.g. creating a node before linking it).
-	if (!Session.ID.IsValid()) return;
+	// Keep the initial selection and all meetings across incomplete edits.
+	if (!BeginPreview(StartNode, Profile->Inputs)) return;
 	FEditorScriptExecutionGuard ScriptGuard;
 	int32 NextMeeting = 0;
-	for (int32 Index = 0; Index <= Steps.Num(); ++Index)
+	for (int32 Index = 0; Index <= Path.Num(); ++Index)
 	{
-		while (Meetings.IsValidIndex(NextMeeting) && Meetings[NextMeeting] == Index)
+		while (Encounters.IsValidIndex(NextMeeting) && Encounters[NextMeeting] == Index)
 		{
 			++NextMeeting;
 			Plan.State.Local.Reset();
@@ -108,42 +106,46 @@ void SFOLDDialoguePreview::Recompile()
 				return;
 			}
 		}
-		if (Index == Steps.Num()) break;
-		if (!Session.Choose(*Asset.Get(), {Session.ID,Session.Step,Steps[Index]}, Plan, Profile->Roll))
+		if (Index == Path.Num()) break;
+		if (!Session.Choose(*Asset.Get(), {Session.ID,Session.Step,Path[Index]}, Plan, Profile->Roll))
 		{
+			Diagnostics.Insert(FString::Printf(TEXT("Шаг %d · ответ %s больше недоступен"),
+				Index + 1, *Path[Index].ToString().Left(8)), 0);
 			Path.SetNum(Index);
 			Encounters.SetNum(NextMeeting);
-			Diagnostics.Insert(FString::Printf(TEXT("Шаг %d · ответ %s больше недоступен"),
-				Index+1,*Steps[Index].ToString().Left(8)),0);
 			break;
 		}
 	}
 	Display();
 }
 
-void SFOLDDialoguePreview::BeginPreview(FGuid From, FFOLDRuleContext Inputs)
+bool SFOLDDialoguePreview::BeginPreview(FGuid From, FFOLDRuleContext Inputs)
 {
-	if (!Asset.IsValid()) return;
-	StartNode = From;
+	if (!Asset.IsValid()) return false;
 	Diagnostics.Reset();
 	Plan = {};
 	Plan.State = MoveTemp(Inputs);
 	Session = {};
-	TArray<FString> Errors;
-	if (!Asset->Validate(Errors, Diagnostics))
+	Issues = Asset->CollectIssues();
+	bool bHasErrors = false;
+	for (const auto& Issue : Issues)
 	{
-		Diagnostics.Append(Errors);
+		Diagnostics.Add(Issue.Message);
+		bHasErrors |= !Issue.bWarning;
+	}
+	if (bHasErrors)
+	{
 		Stop(TEXT("Исправьте ошибки графа"));
-		return;
+		return false;
 	}
 	FEditorScriptExecutionGuard ScriptGuard;
 	if (!Session.Start(*Asset.Get(), Plan, Profile->Roll, From))
 	{
 		Diagnostics.Append(Session.TransitionTrace);
 		Stop(TEXT("Переход невозможен. Проверьте последствия и стек возврата."));
-		return;
+		return false;
 	}
-	Display();
+	return true;
 }
 
 void SFOLDDialoguePreview::Respond(FFOLDChoiceToken Token)

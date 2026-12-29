@@ -1,6 +1,10 @@
 #include "FOLDDialogueToolkit.h"
 
 #include "Editor.h"
+#include "EdGraph/EdGraphPin.h"
+#include "Framework/MultiBox/MultiBoxBuilder.h"
+#include "Widgets/Input/SComboButton.h"
+#include "Widgets/Text/STextBlock.h"
 #include "FOLDDialogueGraph.h"
 #include "FOLDDialoguePreview.h"
 #include "Framework/Commands/GenericCommands.h"
@@ -101,6 +105,13 @@ TSharedRef<SDockTab> FFOLDDialogueToolkit::Spawn(const FSpawnTabArgs& Args)
 			[SAssignNew(Search, SSearchBox)
 				.HintText(NSLOCTEXT("FOLD", "FindLine", "Реплика, ответ или ID · Enter — далее"))
 				.OnTextCommitted(this, &FFOLDDialogueToolkit::FindLine)]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[SNew(SComboButton).OnGetMenuContent(this, &FFOLDDialogueToolkit::CallersMenu)
+				.ToolTipText(NSLOCTEXT("FOLD", "CallersHint", "Места вызова выбранной темы или текущей реплики предпросмотра"))
+				.ButtonContent()[SNew(STextBlock).Text(NSLOCTEXT("FOLD", "Callers", "Вызовы"))]]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[SNew(SComboButton).OnGetMenuContent(this, &FFOLDDialogueToolkit::IssuesMenu)
+				.ButtonContent()[SNew(STextBlock).Text(this, &FFOLDDialogueToolkit::IssuesLabel)]]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(4,0,4,4)
 		[
@@ -160,19 +171,72 @@ FReply FFOLDDialogueToolkit::PreviewSelection()
 
 FReply FFOLDDialogueToolkit::Locate(bool bReturn)
 {
-	const FGuid ID = bReturn ? Preview->Continuation() : Preview->CurrentNode();
-	if (Graph.IsValid() && ID.IsValid())
+	Jump(bReturn ? Preview->Continuation() : Preview->CurrentNode(), {});
+	return FReply::Handled();
+}
+
+void FFOLDDialogueToolkit::Jump(FGuid ID, FGuid Reply)
+{
+	if (!Graph.IsValid() || !ID.IsValid()) return;
+	for (const auto& Node : Graph->Nodes)
 	{
-		for (const auto& Node : Graph->Nodes)
+		if (!Node || Node->NodeGuid != ID) continue;
+		Canvas->ClearSelectionSet();
+		Canvas->SetNodeSelection(Node, true);
+		// A menu can outlive a recompile. Resolve the pin from its stable ID at click time.
+		const auto* Pin = Reply.IsValid() ? Node->FindPin(FName(*Reply.ToString()), EGPD_Output) : nullptr;
+		if (Pin) Canvas->JumpToPin(Pin);
+		else Canvas->JumpToNode(Node);
+		return;
+	}
+}
+
+TSharedRef<SWidget> FFOLDDialogueToolkit::CallersMenu()
+{
+	const auto* Selected = Canvas->GetSingleSelectedNode();
+	const FGuid Topic = Selected ? Selected->NodeGuid : Preview->CurrentNode();
+	FMenuBuilder Menu(true, nullptr);
+	const auto Calls = Graph.IsValid() ? Graph->FindCallers(Topic) : TArray<FGuid>();
+	if (Calls.IsEmpty())
+		Menu.AddWidget(SNew(STextBlock).Text(NSLOCTEXT("FOLD", "NoCalls", "У этой темы нет вызовов")), FText::GetEmpty());
+	for (const auto ID : Calls)
+	{
+		const auto& Caller = Asset->Nodes.FindChecked(ID);
+		const auto Resume = Caller.Alternate;
+		const auto* Target = Asset->Nodes.Find(Resume);
+		const FText CallText = FText::Format(NSLOCTEXT("FOLD", "JumpToCall", "Вызов {0}"),
+			FText::FromString(ID.ToString().Left(8)));
+		Menu.AddMenuEntry(CallText, FText::FromString(ID.ToString()), FSlateIcon(),
+			FUIAction(FExecuteAction::CreateSP(this, &FFOLDDialogueToolkit::Jump, ID, FGuid())));
+		if (Target)
 		{
-			if (Node && Node->NodeGuid == ID)
-			{
-				Canvas->JumpToNode(Node);
-				break;
-			}
+			const FString Line = Target->Text.ToString().Left(60).Replace(TEXT("\n"), TEXT(" "));
+			const FText Label = FText::FromString(TEXT("↩ ") + Resume.ToString().Left(8) + TEXT("   ") + Line);
+			Menu.AddMenuEntry(Label, FText::FromString(Resume.ToString()), FSlateIcon(),
+				FUIAction(FExecuteAction::CreateSP(this, &FFOLDDialogueToolkit::Jump, Resume, FGuid())));
 		}
 	}
-	return FReply::Handled();
+	return Menu.MakeWidget();
+}
+
+FText FFOLDDialogueToolkit::IssuesLabel() const
+{
+	return FText::Format(NSLOCTEXT("FOLD", "GraphIssues", "Диагностика ({0})"), Preview->GetIssues().Num());
+}
+
+TSharedRef<SWidget> FFOLDDialogueToolkit::IssuesMenu()
+{
+	FMenuBuilder Menu(true, nullptr);
+	if (Preview->GetIssues().IsEmpty())
+		Menu.AddWidget(SNew(STextBlock).Text(NSLOCTEXT("FOLD", "GraphOK", "Ошибок и предупреждений нет")), FText::GetEmpty());
+	for (const auto& Issue : Preview->GetIssues())
+	{
+		const auto Label = FText::FromString((Issue.bWarning ? TEXT("⚠  ") : TEXT("Ошибка · ")) + Issue.Message);
+		Menu.AddMenuEntry(Label, FText::FromString(Issue.Node.ToString()), FSlateIcon(),
+			FUIAction(FExecuteAction::CreateSP(this, &FFOLDDialogueToolkit::Jump, Issue.Node, Issue.Reply),
+				FCanExecuteAction::CreateLambda([ID = Issue.Node] { return ID.IsValid(); })));
+	}
+	return Menu.MakeWidget();
 }
 
 void FFOLDDialogueToolkit::FindLine(const FText& Query, ETextCommit::Type Commit)
@@ -182,12 +246,7 @@ void FFOLDDialogueToolkit::FindLine(const FText& Query, ETextCommit::Type Commit
 	auto* Found = Graph->FindNextLine(Query.ToString(), Canvas->GetSingleSelectedNode());
 	Search->SetError(Found || Query.IsEmptyOrWhitespace() ? FText::GetEmpty()
 		: NSLOCTEXT("FOLD", "LineNotFound", "Совпадений нет"));
-	if (Found)
-	{
-		Canvas->ClearSelectionSet();
-		Canvas->SetNodeSelection(Found, true);
-		Canvas->JumpToNode(Found);
-	}
+	if (Found) Jump(Found->NodeGuid, {});
 }
 
 bool FFOLDDialogueToolkit::CanAddQuestion() const

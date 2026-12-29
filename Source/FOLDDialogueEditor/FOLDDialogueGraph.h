@@ -37,6 +37,7 @@ public:
 	FSimpleMulticastDelegate OnCompiled;
 	void Compile();
 	void SetEntry(FGuid ID);
+	TArray<FGuid> FindCallers(FGuid Topic) const;
 	UFOLDDialogueGraphNode* FindNextLine(const FString& Query, const UEdGraphNode* After) const;
 	UFOLDDialogueGraphNode* AddQuestion(UFOLDDialogueGraphNode& Parent, const FText& Question, const FText& Answer);
 	bool IsEntry(FGuid ID) const { return EntryID == ID; }

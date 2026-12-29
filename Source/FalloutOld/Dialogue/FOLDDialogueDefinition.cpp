@@ -22,46 +22,63 @@ TArray<FGuid> FFOLDDialogueNode::Destinations() const
 	}
 }
 
-bool UFOLDDialogueDefinition::Validate(TArray<FString>& Errors, TArray<FString>& Warnings) const
+TArray<FFOLDDialogueIssue> UFOLDDialogueDefinition::CollectIssues() const
 {
-	Errors.Reset();
-	Warnings.Reset();
-	if (!Nodes.Contains(Entry)) Errors.Add(TEXT("Не задана точка входа"));
+	TArray<FFOLDDialogueIssue> Issues;
+	if (!Nodes.Contains(Entry)) Issues.Add({{}, TEXT("Не задана точка входа")});
 
 	TSet<FGuid> ReplyIDs;
 	for (const auto& Pair : Nodes)
 	{
 		const auto& Node = Pair.Value;
-		const FString Label = Pair.Key.ToString().Left(8) + TEXT("  ");
-		if (!Pair.Key.IsValid()) Errors.Add(TEXT("Пустой GUID узла"));
-		for (FGuid Destination : Node.Destinations())
-		{
-			if (!Nodes.Contains(Destination)) Errors.Add(Label + TEXT("Выход не подключён"));
-		}
+		const FGuid ID = Pair.Key;
+		const FString Label = ID.ToString().Left(8) + TEXT("  ");
+		if (!ID.IsValid()) Issues.Add({ID, TEXT("Пустой GUID узла")});
 		if (Node.Kind == EFOLDDialogueKind::Speech)
 		{
-			if (Node.Text.IsEmpty() || Node.Replies.IsEmpty()) Errors.Add(Label + TEXT("Нет текста или ответов"));
+			if (Node.Text.IsEmptyOrWhitespace() || Node.Replies.IsEmpty())
+				Issues.Add({ID, Label + TEXT("Нет текста или ответов")});
 			bool bFallback = false;
-			for (const auto& Reply : Node.Replies)
+			for (int32 Index = 0; Index < Node.Replies.Num(); ++Index)
 			{
-				if (!Reply.ID.IsValid() || ReplyIDs.Contains(Reply.ID) || Reply.Text.IsEmpty())
-					Errors.Add(Label + TEXT("Пустой ответ или повтор GUID"));
+				const auto& Reply = Node.Replies[Index];
+				const auto Error = [&](const TCHAR* Reason)
+				{
+					const FString Message = FString::Printf(TEXT("%sОтвет %d «%s» · %s"), *Label, Index + 1,
+						*Reply.Text.ToString().Left(42).Replace(TEXT("\n"), TEXT(" ")), Reason);
+					Issues.Add({ID, Message, false, Reply.ID});
+				};
+				if (!Nodes.Contains(Reply.Next)) Error(TEXT("Выход не подключён"));
+				if (Reply.Text.IsEmptyOrWhitespace()) Error(TEXT("Пустой ответ"));
+				if (!Reply.ID.IsValid() || ReplyIDs.Contains(Reply.ID)) Error(TEXT("Пустой или повторный GUID"));
 				ReplyIDs.Add(Reply.ID);
 				if (!Reply.Visible.IsConfigured() || !Reply.Available.IsConfigured() || !Reply.Effects.IsConfigured())
-					Errors.Add(Label + TEXT("Неполное условие или последствие"));
+					Error(TEXT("Неполное условие или последствие"));
 				bFallback |= Reply.Repeat == EFOLDReplyRepeat::Allow && Reply.Visible.Groups.IsEmpty() && Reply.Available.Groups.IsEmpty();
 			}
-			if (!bFallback) Warnings.Add(Label + TEXT("Нет безусловного ответа"));
+			if (!bFallback) Issues.Add({ID, Label + TEXT("Нет безусловного ответа"), true});
+			continue;
 		}
-		else if (Node.Kind != EFOLDDialogueKind::Return && Node.Kind != EFOLDDialogueKind::End)
+		for (FGuid Destination : Node.Destinations())
 		{
-			if ((Node.Kind == EFOLDDialogueKind::Branch && !Node.Condition.IsConfigured())
-				|| (Node.Kind == EFOLDDialogueKind::Check && !Node.Chance.IsConfigured())
-				|| (Node.Kind == EFOLDDialogueKind::Effect && !Node.Effects.IsConfigured()))
-				Errors.Add(Label + TEXT("Неполная настройка узла"));
+			if (!Nodes.Contains(Destination)) Issues.Add({ID, Label + TEXT("Выход не подключён")});
 		}
+		if ((Node.Kind == EFOLDDialogueKind::Branch && !Node.Condition.IsConfigured())
+			|| (Node.Kind == EFOLDDialogueKind::Check && !Node.Chance.IsConfigured())
+			|| (Node.Kind == EFOLDDialogueKind::Effect && !Node.Effects.IsConfigured()))
+			Issues.Add({ID, Label + TEXT("Неполная настройка узла")});
 	}
-	if (Errors.IsEmpty()) ValidateFlow(Errors, Warnings);
+	if (!Issues.ContainsByPredicate([](const FFOLDDialogueIssue& Issue) { return !Issue.bWarning; }))
+		ValidateFlow(Issues);
+	return Issues;
+}
+
+bool UFOLDDialogueDefinition::Validate(TArray<FString>& Errors, TArray<FString>& Warnings) const
+{
+	Errors.Reset();
+	Warnings.Reset();
+	for (auto& Issue : CollectIssues())
+		(Issue.bWarning ? Warnings : Errors).Add(MoveTemp(Issue.Message));
 	return Errors.IsEmpty();
 }
 

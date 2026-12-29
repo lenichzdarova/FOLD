@@ -102,6 +102,14 @@ struct FALLOUTOLD_API FFOLDDialogueNode
 	TArray<FGuid> Destinations() const;
 };
 
+struct FFOLDDialogueIssue
+{
+	FGuid Node;
+	FString Message;
+	bool bWarning = false;
+	FGuid Reply = FGuid();
+};
+
 UCLASS(BlueprintType)
 class FALLOUTOLD_API UFOLDDialogueDefinition : public UPrimaryDataAsset
 {
@@ -123,6 +131,7 @@ public:
 	TObjectPtr<UObject> EditorGraph;
 #endif
 
+	TArray<FFOLDDialogueIssue> CollectIssues() const;
 	bool Validate(TArray<FString>& Errors, TArray<FString>& Warnings) const;
 
 #if WITH_EDITOR
@@ -130,7 +139,7 @@ public:
 #endif
 
 private:
-	void ValidateFlow(TArray<FString>& Errors, TArray<FString>& Warnings) const;
+	void ValidateFlow(TArray<FFOLDDialogueIssue>& Issues) const;
 };
 
 USTRUCT()

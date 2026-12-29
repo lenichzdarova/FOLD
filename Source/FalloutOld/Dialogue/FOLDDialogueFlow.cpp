@@ -36,15 +36,15 @@ namespace FOLDDialogue
 	public:
 		explicit FFlowAnalysis(const UFOLDDialogueDefinition& InDefinition) : Definition(InDefinition) {}
 
-		void Run(TArray<FString>& Errors, TArray<FString>& Warnings)
+		void Run(TArray<FFOLDDialogueIssue>& Issues)
 		{
 			Add({Definition.Entry, {}});
 			for (int32 Index = 0; Index < States.Num(); ++Index)
 			{
-				if (!Expand(Index, Errors)) return;
+				if (!Expand(Index, Issues)) return;
 			}
-			CheckEndings(Errors, Warnings);
-			CheckTransitions(Errors);
+			CheckEndings(Issues);
+			CheckTransitions(Issues);
 		}
 
 	private:
@@ -69,7 +69,7 @@ namespace FOLDDialogue
 			return Index;
 		}
 
-		bool Expand(int32 Index, TArray<FString>& Errors)
+		bool Expand(int32 Index, TArray<FFOLDDialogueIssue>& Issues)
 		{
 			// Add may reallocate States. Keep the current stack by value.
 			auto Position = States[Index].Position;
@@ -81,7 +81,7 @@ namespace FOLDDialogue
 			case EFOLDDialogueKind::Call:
 				if (Position.Returns.Num() >= MaxCallDepth)
 				{
-					Errors.Add(Label + TEXT("Превышена глубина вызовов. Проверьте рекурсию."));
+					Issues.Add({States[Index].Position.Node, Label + TEXT("Превышена глубина вызовов. Проверьте рекурсию.")});
 					return false;
 				}
 				Position.Returns.Add(Node.Alternate);
@@ -90,7 +90,7 @@ namespace FOLDDialogue
 			case EFOLDDialogueKind::Return:
 				if (Position.Returns.IsEmpty())
 				{
-					Errors.Add(Label + TEXT("Возврат без вызова"));
+					Issues.Add({States[Index].Position.Node, Label + TEXT("Возврат без вызова")});
 					return false;
 				}
 				Targets.Add(Position.Returns.Pop());
@@ -121,7 +121,7 @@ namespace FOLDDialogue
 				++Edges;
 				if (States.Num() > MaxStates || Edges > MaxEdges)
 				{
-					Errors.Add(Label + TEXT("Слишком много путей вызова для анализа. Разделите граф."));
+					Issues.Add({States[Index].Position.Node, Label + TEXT("Слишком много путей вызова для анализа. Разделите граф.")});
 					return false;
 				}
 				States[Child].Parents.Add(Index);
@@ -129,13 +129,13 @@ namespace FOLDDialogue
 			return true;
 		}
 
-		void CheckEndings(TArray<FString>& Errors, TArray<FString>& Warnings)
+		void CheckEndings(TArray<FFOLDDialogueIssue>& Issues)
 		{
-			if (Endings.IsEmpty()) Errors.Add(TEXT("Нет достижимого завершения диалога"));
+			if (Endings.IsEmpty()) Issues.Add({Definition.Entry, TEXT("Нет достижимого завершения диалога")});
 			for (const auto& Pair : Definition.Nodes)
 			{
 				if (!Reachable.Contains(Pair.Key))
-					Warnings.Add(Pair.Key.ToString().Left(8) + TEXT("  Нет пути от входа"));
+					Issues.Add({Pair.Key, Pair.Key.ToString().Left(8) + TEXT("  Нет пути от входа"), true});
 			}
 			for (int32 Index : Endings) States[Index].bCanEnd = true;
 			while (!Endings.IsEmpty())
@@ -147,14 +147,19 @@ namespace FOLDDialogue
 					Endings.Add(Parent);
 				}
 			}
+			TSet<FGuid> Reported;
 			for (const auto& State : States)
 			{
-				if (!State.bCanEnd && Definition.Nodes.FindChecked(State.Position.Node).Kind == EFOLDDialogueKind::Speech)
-					Warnings.AddUnique(State.Position.Node.ToString().Left(8) + TEXT("  Из этой ветки нет пути к завершению"));
+				if (!State.bCanEnd && !Reported.Contains(State.Position.Node) && Definition.Nodes.FindChecked(State.Position.Node).Kind == EFOLDDialogueKind::Speech)
+				{
+					const FGuid ID = State.Position.Node;
+					Reported.Add(ID);
+					Issues.Add({ID, ID.ToString().Left(8) + TEXT("  Из этой ветки нет пути к завершению"), true});
+				}
 			}
 		}
 
-		void CheckTransitions(TArray<FString>& Errors)
+		void CheckTransitions(TArray<FFOLDDialogueIssue>& Issues)
 		{
 			// Resolve automatic predecessors only when all their paths stop.
 			while (!Stops.IsEmpty())
@@ -172,8 +177,8 @@ namespace FOLDDialogue
 			{
 				if (State.Pending || State.LongestTransition > MaxTransitionNodes)
 				{
-					Errors.Add(State.Position.Node.ToString().Left(8) + (State.Pending
-						? TEXT("  Путь ведёт в цикл без ввода") : TEXT("  Слишком много переходов без ввода")));
+					Issues.Add({State.Position.Node, State.Position.Node.ToString().Left(8) + (State.Pending
+						? TEXT("  Путь ведёт в цикл без ввода") : TEXT("  Слишком много переходов без ввода"))});
 					return;
 				}
 			}
@@ -181,7 +186,7 @@ namespace FOLDDialogue
 	};
 }
 
-void UFOLDDialogueDefinition::ValidateFlow(TArray<FString>& Errors, TArray<FString>& Warnings) const
+void UFOLDDialogueDefinition::ValidateFlow(TArray<FFOLDDialogueIssue>& Issues) const
 {
-	FOLDDialogue::FFlowAnalysis(*this).Run(Errors, Warnings);
+	FOLDDialogue::FFlowAnalysis(*this).Run(Issues);
 }

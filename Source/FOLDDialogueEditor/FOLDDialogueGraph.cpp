@@ -98,7 +98,7 @@ void UFOLDDialogueGraphNode::AllocateDefaultPins()
 		{
 			if (!Reply.ID.IsValid() || Seen.Contains(Reply.ID)) Reply.ID = FGuid::NewGuid();
 			Seen.Add(Reply.ID);
-			Port(EGPD_Output, AnswerPin(Reply), Reply.Text.IsEmpty() ? TEXT("Новый ответ") : ShortLine(Reply.Text));
+			Port(EGPD_Output, AnswerPin(Reply), Reply.Text.IsEmptyOrWhitespace() ? TEXT("Новый ответ") : ShortLine(Reply.Text));
 		}
 		break;
 	}
@@ -277,6 +277,20 @@ void UFOLDDialogueGraph::Compile()
 			Asset->Nodes.Add(Node->NodeGuid, Node->ExportNode());
 	}
 	OnCompiled.Broadcast();
+}
+
+TArray<FGuid> UFOLDDialogueGraph::FindCallers(FGuid Topic) const
+{
+	TArray<FGuid> Result;
+	const auto* Asset = GetTypedOuter<UFOLDDialogueDefinition>();
+	if (!Asset || !Topic.IsValid()) return Result;
+	for (const auto& Pair : Asset->Nodes)
+	{
+		if (Pair.Value.Kind == EKind::Call && Pair.Value.Next == Topic)
+			Result.Add(Pair.Key);
+	}
+	Result.Sort();
+	return Result;
 }
 
 UFOLDDialogueGraphNode* UFOLDDialogueGraph::FindNextLine(const FString& Query, const UEdGraphNode* After) const

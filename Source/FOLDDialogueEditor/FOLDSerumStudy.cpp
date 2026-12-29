@@ -269,6 +269,39 @@ bool FFOLDDialogueReplayTest::RunTest(const FString& Parameters)
 	Preview->Recompile();
 	TestTrue(TEXT("Stop before missing response"), Preview->CurrentNode()==D->Entry
 		&& Preview->Path.IsEmpty() && Preview->Session.Returns.IsEmpty());
+
+	const FGuid Ward = Entry.Replies[1].Next;
+	const auto& WardLine = D->Nodes.FindChecked(Ward);
+	const FGuid Topic = D->Nodes.FindChecked(WardLine.Replies[1].Next).Next;
+	auto* Graph = UFOLDDialogueGraph::Open(*D);
+	const auto Calls = Graph->FindCallers(Topic);
+	if (!TestEqual(TEXT("Patients has two calls"), Calls.Num(), 2)) return false;
+	const auto A = D->Nodes.FindChecked(Calls[0]).Alternate;
+	const auto B = D->Nodes.FindChecked(Calls[1]).Alternate;
+	TestTrue(TEXT("Distinct returns, one to ward"), A != B && (A == Ward || B == Ward));
+	TestTrue(TEXT("No caller of the main entry"), Graph->FindCallers(D->Entry).IsEmpty());
+	Preview->Restart(Ward);
+	const auto First = Preview->Session.Describe(*D, Preview->Plan.State);
+	if (!TestFalse(TEXT("Ward choices"), First.Responses.IsEmpty())) return false;
+	Preview->Respond(First.Responses[0].Token);
+	Preview->RepeatPreview();
+	Preview->RepeatPreview();
+	const auto Second = Preview->Session.Describe(*D, Preview->Plan.State);
+	if (!TestFalse(TEXT("Second meeting choices"), Second.Responses.IsEmpty())) return false;
+	Preview->Respond(Second.Responses[0].Token);
+	const auto Expected = Preview->CurrentNode();
+	const auto Route = Preview->Path;
+	TestEqual(TEXT("Two choices across three meetings"), Route.Num(), 2);
+	auto& Exit = D->Nodes.FindChecked(D->Entry).Replies[0];
+	const auto Destination = Exit.Next;
+	Exit.Next.Invalidate();
+	Preview->Recompile();
+	TestFalse(TEXT("Incomplete edit suspends preview"), Preview->CanRepeat());
+	Exit.Next = Destination;
+	Preview->Recompile();
+	TestTrue(TEXT("Replay retains selected start even across consecutive meetings and a broken link"),
+		Preview->CanRepeat() && Preview->StartNode == Ward && Preview->CurrentNode() == Expected
+		&& Preview->Encounters == TArray<int32>{1, 1} && Preview->Path == Route);
 	return true;
 }
 #endif

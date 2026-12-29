@@ -39,6 +39,10 @@ private:
 	FReply MakeEntry();
 	FReply PreviewSelection();
 	FReply Locate(bool bReturn);
+	void Jump(FGuid Node, FGuid Reply);
+	TSharedRef<SWidget> CallersMenu();
+	TSharedRef<SWidget> IssuesMenu();
+	FText IssuesLabel() const;
 	TSharedPtr<class SEditableTextBox> QuestionBox;
 	TSharedPtr<class SEditableTextBox> AnswerBox;
 	TSharedPtr<class SSearchBox> Search;

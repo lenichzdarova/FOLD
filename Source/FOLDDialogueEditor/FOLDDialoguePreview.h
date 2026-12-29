@@ -32,6 +32,7 @@ public:
 	void Construct(const FArguments& Args, UFOLDDialogueDefinition* Definition);
 	void Restart(FGuid From = FGuid());
 	void Recompile();
+	const TArray<FFOLDDialogueIssue>& GetIssues() const { return Issues; }
 	FGuid CurrentNode() const { return Session.Current; }
 	FGuid Continuation() const { return Session.Returns.IsEmpty() ? FGuid() : Session.Returns.Last(); }
 
@@ -44,6 +45,7 @@ private:
 	TSharedPtr<STextBlock> Report;
 	FFOLDRulePlan Plan;
 	FFOLDDialogueSession Session;
+	TArray<FFOLDDialogueIssue> Issues;
 	TArray<FString> Diagnostics;
 	FGuid StartNode;
 	TArray<FGuid> Path;
@@ -51,7 +53,8 @@ private:
 
 	FReply ResetPreview();
 	FReply RepeatPreview();
-	void BeginPreview(FGuid From, FFOLDRuleContext Inputs);
+	bool CanRepeat() const { return Session.ID.IsValid(); }
+	bool BeginPreview(FGuid From, FFOLDRuleContext Inputs);
 	void Respond(FFOLDChoiceToken Token);
 	void Display();
 	void Stop(const FString& Reason);
