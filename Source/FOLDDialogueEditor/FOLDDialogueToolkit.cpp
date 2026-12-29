@@ -2,6 +2,7 @@
 
 #include "Editor.h"
 #include "EdGraph/EdGraphPin.h"
+#include "Input/PopupMethodReply.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Widgets/Input/SComboButton.h"
 #include "Widgets/Text/STextBlock.h"
@@ -106,11 +107,13 @@ TSharedRef<SDockTab> FFOLDDialogueToolkit::Spawn(const FSpawnTabArgs& Args)
 				.HintText(NSLOCTEXT("FOLD", "FindLine", "Реплика, ответ или ID · Enter — далее"))
 				.OnTextCommitted(this, &FFOLDDialogueToolkit::FindLine)]
 			+ SHorizontalBox::Slot().AutoWidth()
-			[SNew(SComboButton).OnGetMenuContent(this, &FFOLDDialogueToolkit::CallersMenu)
+			[SNew(SComboButton).Method(EPopupMethod::UseCurrentWindow).MenuPlacement(MenuPlacement_ComboBoxRight)
+				.OnGetMenuContent(this, &FFOLDDialogueToolkit::CallersMenu)
 				.ToolTipText(NSLOCTEXT("FOLD", "CallersHint", "Места вызова выбранной темы или текущей реплики предпросмотра"))
 				.ButtonContent()[SNew(STextBlock).Text(NSLOCTEXT("FOLD", "Callers", "Вызовы"))]]
 			+ SHorizontalBox::Slot().AutoWidth()
-			[SNew(SComboButton).OnGetMenuContent(this, &FFOLDDialogueToolkit::IssuesMenu)
+			[SNew(SComboButton).Method(EPopupMethod::UseCurrentWindow).MenuPlacement(MenuPlacement_ComboBoxRight)
+				.OnGetMenuContent(this, &FFOLDDialogueToolkit::IssuesMenu)
 				.ButtonContent()[SNew(STextBlock).Text(this, &FFOLDDialogueToolkit::IssuesLabel)]]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(4,0,4,4)

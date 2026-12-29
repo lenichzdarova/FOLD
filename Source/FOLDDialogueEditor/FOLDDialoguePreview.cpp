@@ -52,7 +52,8 @@ void SFOLDDialoguePreview::Construct(const FArguments& Args, UFOLDDialogueDefini
 		[
 			SNew(SSplitter).Orientation(Orient_Vertical)
 			+ SSplitter::Slot().Value(0.48f)
-			[SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[SAssignNew(Monitor, SBox)]]
+			[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+				[SAssignNew(Monitor, SBox)]]
 			+ SSplitter::Slot().Value(0.2f)
 			[SNew(SScrollBox) + SScrollBox::Slot()[SAssignNew(Report, STextBlock).AutoWrapText(true)]]
 			+ SSplitter::Slot().Value(0.32f)[Details.ToSharedRef()]
@@ -187,7 +188,12 @@ void SFOLDDialoguePreview::Display()
 				: FString(TEXT("Состав боя   собеседники")));
 		}
 		Diagnostics = MoveTemp(Lines);
-		Stop(StaticEnum<EFOLDDialogueExit>()->GetNameStringByValue(int64(Session.Exit)));
+		switch (Session.Exit)
+		{
+		case EFOLDDialogueExit::Leave: Stop(TEXT("Разговор завершён")); break;
+		case EFOLDDialogueExit::Combat: Stop(TEXT("Начало боя")); break;
+		case EFOLDDialogueExit::Trade: Stop(TEXT("Переход к торговле")); break;
+		}
 		return;
 	}
 	const auto View = Session.Describe(*Asset.Get(), Plan.State, true);

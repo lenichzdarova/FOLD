@@ -25,6 +25,7 @@ public:
 	virtual void PostRedo(bool bSuccess) override { PostUndo(bSuccess); }
 
 private:
+	friend class FFOLDDialogueReplayTest;
 	TWeakObjectPtr<UFOLDDialogueDefinition> Asset;
 	TWeakObjectPtr<UFOLDDialogueGraph> Graph;
 	TSharedPtr<IDetailsView> Details;

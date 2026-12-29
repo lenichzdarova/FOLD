@@ -178,6 +178,42 @@ namespace FOLDSerumStudy
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Editor.h"
+#include "Subsystems/AssetEditorSubsystem.h"
+#include "Framework/MultiBox/MultiBox.h"
+#include "Layout/Children.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+	// Exercise the actual Slate delegates without opening a window or taking keyboard focus.
+	TSharedPtr<SButton> FindReplyButton(TSharedRef<SWidget> Widget, const FString& Label, TSharedPtr<SButton> Button = {})
+	{
+		if (Widget->GetType() == FName(TEXT("SButton"))) Button = StaticCastSharedRef<SButton>(Widget);
+		if (Button && Widget->GetType() == FName(TEXT("STextBlock"))
+			&& StaticCastSharedRef<STextBlock>(Widget)->GetText().ToString() == Label) return Button;
+		FChildren* Children = Widget->GetChildren();
+		for (int32 I = 0; Children && I < Children->Num(); ++I)
+		{
+			if (auto Found = FindReplyButton(Children->GetChildAt(I), Label, Button)) return Found;
+		}
+		return {};
+	}
+
+	TArray<FUIAction> MenuActions(TSharedRef<SWidget> Menu)
+	{
+		TArray<FUIAction> Actions;
+		if (Menu->GetType() != FName(TEXT("SMultiBoxWidget"))) return Actions;
+		for (const auto& Block : StaticCastSharedRef<SMultiBoxWidget>(Menu)->GetMultiBox()->GetBlocks())
+		{
+			if (Block->GetType() == EMultiBlockType::MenuEntry) Actions.Add(Block->GetDirectActions());
+		}
+		return Actions;
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDSerumStudyTest, "FOLD.Dialogue.SerumStudy",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -280,6 +316,23 @@ bool FFOLDDialogueReplayTest::RunTest(const FString& Parameters)
 	const auto B = D->Nodes.FindChecked(Calls[1]).Alternate;
 	TestTrue(TEXT("Distinct returns, one to ward"), A != B && (A == Ward || B == Ward));
 	TestTrue(TEXT("No caller of the main entry"), Graph->FindCallers(D->Entry).IsEmpty());
+	const auto Toolkit = MakeShared<FFOLDDialogueToolkit>();
+	Toolkit->Asset = D;
+	// Without InitAssetEditor there is no window. The toolkit destructor still notifies the subsystem.
+	GEditor->GetEditorSubsystem<UAssetEditorSubsystem>()->NotifyAssetOpened(D, &Toolkit.Get());
+	Toolkit->Graph = Graph;
+	Toolkit->Canvas = SNew(SGraphEditor).GraphToEdit(Graph);
+	Toolkit->Preview = Preview;
+	Toolkit->Jump(Topic, {});
+	const auto Actions = MenuActions(Toolkit->CallersMenu());
+	if (!TestEqual(TEXT("One menu entry per call and return"), Actions.Num(), 4)) return false;
+	const TArray<FGuid> Destinations{Calls[0], A, Calls[1], B};
+	for (int32 I = 0; I < Actions.Num(); ++I)
+	{
+		if (!TestTrue(TEXT("Execute navigation"), Actions[I].Execute())) return false;
+		const auto* Selected = Toolkit->Canvas->GetSingleSelectedNode();
+		if (!TestTrue(TEXT("Correct destination"), Selected && Selected->NodeGuid == Destinations[I])) return false;
+	}
 	Preview->Restart(Ward);
 	const auto First = Preview->Session.Describe(*D, Preview->Plan.State);
 	if (!TestFalse(TEXT("Ward choices"), First.Responses.IsEmpty())) return false;
@@ -297,11 +350,47 @@ bool FFOLDDialogueReplayTest::RunTest(const FString& Parameters)
 	Exit.Next.Invalidate();
 	Preview->Recompile();
 	TestFalse(TEXT("Incomplete edit suspends preview"), Preview->CanRepeat());
+	const auto Problems = MenuActions(Toolkit->IssuesMenu());
+	if (!TestTrue(TEXT("Broken link has a working menu action"), !Problems.IsEmpty() && Problems[0].Execute())) return false;
+	const auto* Broken = Toolkit->Canvas->GetSingleSelectedNode();
+	TestTrue(TEXT("Diagnostic selects the broken reply's node"), Broken && Broken->NodeGuid == D->Entry);
 	Exit.Next = Destination;
 	Preview->Recompile();
 	TestTrue(TEXT("Replay retains selected start even across consecutive meetings and a broken link"),
 		Preview->CanRepeat() && Preview->StartNode == Ward && Preview->CurrentNode() == Expected
 		&& Preview->Encounters == TArray<int32>{1, 1} && Preview->Path == Route);
+
+	// Drive the actual preview through several endings, then replay after an edit.
+	auto* Quest = LoadObject<UFOLDStoryDefinition>(nullptr, TEXT("/Game/Data/Q_Serum.Q_Serum"));
+	if (!TestNotNull(TEXT("Quest"), Quest)) return false;
+	D->Nodes.FindChecked(D->Entry).Replies.Swap(0, 1);
+	Preview->Restart(Ward);
+	auto Pick = [&](int32 Index)
+	{
+		const auto View = Preview->Session.Describe(*D, Preview->Plan.State);
+		if (!View.Responses.IsValidIndex(Index) || !View.Responses[Index].bEnabled) return false;
+		const FString Label = FString::Printf(TEXT("%d.  %s"), Index + 1, *View.Responses[Index].Text.ToString());
+		const auto Button = FindReplyButton(Preview->Monitor.ToSharedRef(), Label);
+		if (!Button || !Button->IsEnabled()) return false;
+		const int32 Steps = Preview->Path.Num();
+		Button->SimulateClick();
+		return Preview->Path.Num() == Steps + 1;
+	};
+	if (!TestTrue(TEXT("Defer without a quest"), Pick(0) && Pick(3) && Pick(0)
+		&& Preview->Session.bFinished && !Preview->Plan.State.Quests.Contains(Quest))) return false;
+	Preview->RepeatPreview();
+	if (!TestTrue(TEXT("Decline without a quest"), Pick(0) && Pick(0) && Pick(2) && Pick(2) && Pick(0)
+		&& Preview->Session.bFinished && !Preview->Plan.State.Quests.Contains(Quest))) return false;
+	Preview->RepeatPreview();
+	if (!TestTrue(TEXT("Revisit decision and accept"), Pick(0) && Pick(0) && Pick(2) && Pick(3)
+		&& Pick(2) && Pick(0) && Preview->Session.bFinished)) return false;
+	Preview->RepeatPreview();
+	const auto AcceptedRoute = Preview->Path;
+	Preview->Recompile();
+	const auto Active = Preview->Session.Describe(*D, Preview->Plan.State);
+	TestTrue(TEXT("Recompiled preview retains acceptance and locked delivery"), Preview->Path == AcceptedRoute
+		&& Preview->Plan.State.Quests.FindRef(Quest) == Quest->Entry && Active.Responses.Num() == 2
+		&& Active.Responses[0].bEnabled && !Active.Responses[1].bEnabled);
 	return true;
 }
 #endif
