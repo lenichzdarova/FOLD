@@ -39,6 +39,23 @@ bool FFOLDDialogueGraphTest::RunTest(const FString& Parameters)
 	Speech->AllocateDefaultPins();
 	Graph->Compile();
 	TestTrue(TEXT("Deleted answer unlinks destination"), Graph->Nodes[1]->Pins[0]->LinkedTo.IsEmpty());
+	// Look beyond the shortened title without changing links, assets or selection.
+	const int32 OriginalCount = Graph->Nodes.Num();
+	FFOLDDialogueNode Line;
+	Line.Kind = EFOLDDialogueKind::Speech;
+	Line.Text = FText::FromString(TEXT("Доставить лекарство"));
+	for (int32 Index = 0; Index < 150; ++Index)
+		Graph->Insert(Line, FVector2f(Index * 450.f, 0.f), false);
+	auto* Last = CastChecked<UFOLDDialogueGraphNode>(Graph->Nodes.Last());
+	Last->Data.Text = FText::FromString(TEXT("Где искать футляр с синей полосой для ампулы?"));
+	Replies[0].Text = FText::FromString(TEXT("Как хранить ампулу?"));
+	TestTrue(TEXT("Reply and wrap"), Graph->FindNextLine(TEXT(" ампул "), Last) == Speech);
+	TestTrue(TEXT("Full text"), Graph->FindNextLine(TEXT("ампул"), Speech) == Last);
+	TestTrue(TEXT("Reply ID"), Graph->FindNextLine(Replies[0].ID.ToString(), nullptr) == Speech);
+	TestTrue(TEXT("Short node ID"), Graph->FindNextLine(Last->NodeGuid.ToString().Left(8), nullptr) == Last);
+	TestNull(TEXT("Missing result"), Graph->FindNextLine(TEXT("отсутствует"), Speech));
+	TestNull(TEXT("Blank input"), Graph->FindNextLine(TEXT("  "), Last));
+	TestEqual(TEXT("No new links or nodes from search"), Graph->Nodes.Num(), OriginalCount + 150);
 	return true;
 }
 #endif

@@ -41,6 +41,10 @@ private:
 	FReply Locate(bool bReturn);
 	TSharedPtr<class SEditableTextBox> QuestionBox;
 	TSharedPtr<class SEditableTextBox> AnswerBox;
+	TSharedPtr<class SSearchBox> Search;
+	void FindLine(const FText& Query, ETextCommit::Type Commit);
+	bool CanAddQuestion() const;
+	bool CanMoveReply() const;
 	FReply AddQuestion();
 	FReply MoveReplyUp();
 };

@@ -279,6 +279,28 @@ void UFOLDDialogueGraph::Compile()
 	OnCompiled.Broadcast();
 }
 
+UFOLDDialogueGraphNode* UFOLDDialogueGraph::FindNextLine(const FString& Query, const UEdGraphNode* After) const
+{
+	const FString Needle = Query.TrimStartAndEnd();
+	if (Needle.IsEmpty()) return nullptr;
+
+	const int32 Start = Nodes.IndexOfByPredicate([After](const UEdGraphNode* Node) { return Node == After; }) + 1;
+	for (int32 Offset = 0; Offset < Nodes.Num(); ++Offset)
+	{
+		auto* Node = Cast<UFOLDDialogueGraphNode>(Nodes[(Start + Offset) % Nodes.Num()]);
+		if (!Node) continue;
+		if (Node->NodeGuid.ToString().StartsWith(Needle)
+			|| Node->NodeGuid.ToString(EGuidFormats::DigitsWithHyphens).Equals(Needle, ESearchCase::IgnoreCase))
+			return Node;
+		const auto& Line = Node->Data;
+		if (Line.Kind != EKind::Speech) continue;
+		if (Line.Text.ToString().Contains(Needle)) return Node;
+		for (const auto& Reply : Line.Replies)
+			if (Reply.Text.ToString().Contains(Needle) || Reply.ID.ToString().StartsWith(Needle)) return Node;
+	}
+	return nullptr;
+}
+
 UFOLDDialogueGraphNode* UFOLDDialogueGraph::AddQuestion(UFOLDDialogueGraphNode& Parent,
 	const FText& Question, const FText& Answer)
 {

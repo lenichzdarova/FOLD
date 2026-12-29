@@ -11,6 +11,7 @@
 #include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Input/SSearchBox.h"
 #include "Widgets/Layout/SSplitter.h"
 #include "Widgets/SBoxPanel.h"
 
@@ -96,6 +97,10 @@ TSharedRef<SDockTab> FFOLDDialogueToolkit::Spawn(const FSpawnTabArgs& Args)
 			})]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[SNew(SButton).Text(FText::FromString(TEXT("Удалить"))).OnClicked(this, &FFOLDDialogueToolkit::DeleteSelected)]
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8, 0)
+			[SAssignNew(Search, SSearchBox)
+				.HintText(NSLOCTEXT("FOLD", "FindLine", "Реплика, ответ или ID · Enter — далее"))
+				.OnTextCommitted(this, &FFOLDDialogueToolkit::FindLine)]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(4,0,4,4)
 		[
@@ -106,19 +111,12 @@ TSharedRef<SDockTab> FFOLDDialogueToolkit::Spawn(const FSpawnTabArgs& Args)
 			[SAssignNew(AnswerBox,SEditableTextBox).HintText(NSLOCTEXT("FOLD","Answer","Ответ собеседника"))]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[SNew(SButton).Text(NSLOCTEXT("FOLD","AddTopic","Добавить вопрос с возвратом"))
-				.IsEnabled_Lambda([this]
-				{
-					const auto* Parent = Cast<UFOLDDialogueGraphNode>(Canvas->GetSingleSelectedNode());
-					return Parent && Parent->Data.Kind == EFOLDDialogueKind::Speech
-						&& !QuestionBox->GetText().IsEmptyOrWhitespace() && !AnswerBox->GetText().IsEmptyOrWhitespace();
-				}).OnClicked(this,&FFOLDDialogueToolkit::AddQuestion)]
+				.IsEnabled(this, &FFOLDDialogueToolkit::CanAddQuestion)
+				.OnClicked(this, &FFOLDDialogueToolkit::AddQuestion)]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[SNew(SButton).Text(NSLOCTEXT("FOLD","Promote","Последний ответ наверх"))
-				.IsEnabled_Lambda([this]
-				{
-					const auto* Parent = Cast<UFOLDDialogueGraphNode>(Canvas->GetSingleSelectedNode());
-					return Parent && Parent->Data.Kind == EFOLDDialogueKind::Speech && Parent->Data.Replies.Num()>1;
-				}).OnClicked(this,&FFOLDDialogueToolkit::MoveReplyUp)]
+				.IsEnabled(this, &FFOLDDialogueToolkit::CanMoveReply)
+				.OnClicked(this, &FFOLDDialogueToolkit::MoveReplyUp)]
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f)
 		[
@@ -175,6 +173,34 @@ FReply FFOLDDialogueToolkit::Locate(bool bReturn)
 		}
 	}
 	return FReply::Handled();
+}
+
+void FFOLDDialogueToolkit::FindLine(const FText& Query, ETextCommit::Type Commit)
+{
+	if (Commit == ETextCommit::OnCleared) Search->SetError(FText::GetEmpty());
+	if (Commit != ETextCommit::OnEnter || !Graph.IsValid()) return;
+	auto* Found = Graph->FindNextLine(Query.ToString(), Canvas->GetSingleSelectedNode());
+	Search->SetError(Found || Query.IsEmptyOrWhitespace() ? FText::GetEmpty()
+		: NSLOCTEXT("FOLD", "LineNotFound", "Совпадений нет"));
+	if (Found)
+	{
+		Canvas->ClearSelectionSet();
+		Canvas->SetNodeSelection(Found, true);
+		Canvas->JumpToNode(Found);
+	}
+}
+
+bool FFOLDDialogueToolkit::CanAddQuestion() const
+{
+	const auto* Parent = Cast<UFOLDDialogueGraphNode>(Canvas->GetSingleSelectedNode());
+	return Parent && Parent->Data.Kind == EFOLDDialogueKind::Speech
+		&& !QuestionBox->GetText().IsEmptyOrWhitespace() && !AnswerBox->GetText().IsEmptyOrWhitespace();
+}
+
+bool FFOLDDialogueToolkit::CanMoveReply() const
+{
+	const auto* Parent = Cast<UFOLDDialogueGraphNode>(Canvas->GetSingleSelectedNode());
+	return Parent && Parent->Data.Kind == EFOLDDialogueKind::Speech && Parent->Data.Replies.Num() > 1;
 }
 
 FReply FFOLDDialogueToolkit::AddQuestion()
