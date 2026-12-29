@@ -135,6 +135,7 @@ FFOLDConversationView FFOLDDialogueSession::Describe(const UFOLDDialogueDefiniti
 	const FFOLDRuleContext& Context, bool bDebug) const
 {
 	FFOLDConversationView View;
+	View.Step = Step;
 	const auto* Node = Definition.Nodes.Find(Current);
 	if (!Node || bFinished) return View;
 	View.Speaker = Node->Speaker;
@@ -154,6 +155,8 @@ FFOLDConversationView FFOLDDialogueSession::Describe(const UFOLDDialogueDefiniti
 		auto& Row = View.Responses.AddDefaulted_GetRef();
 		Row.Token = { ID, Step, Reply.ID };
 		Row.Text = Reply.Text;
+		const auto* Next = Definition.Nodes.Find(Reply.Next);
+		Row.bOpensTrade = Next && Next->Kind==EFOLDDialogueKind::End && Next->Exit==EFOLDDialogueExit::Trade;
 		Row.bPreviouslyChosen = bChosen;
 		Row.bEnabled = State == EReplyState::Enabled;
 		if (!Row.bEnabled)

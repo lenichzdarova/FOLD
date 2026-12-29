@@ -4,28 +4,30 @@
 #include "UI/FOLDMenuScreen.h"
 #include "Items/FOLDEconomy.h"
 #include "Rules/FOLDAttributes.h"
-#include "GameplayTagContainer.h"
+#include "Combat/FOLDCombatSubsystem.h"
+#include "Contracts/FOLDActionResult.h"
+#include "Contracts/FOLDPlayMode.h"
 #include "FOLDCharacterConsole.generated.h"
 
-class UTextBlock;
-class UButton;
-class UHorizontalBox;
+struct FFOLDActionRequest;
+class UFOLDSelectionComponent;
+class UFOLDInventory;
+class UAbilitySystemComponent;
+
+class SBox;
+class SScrollBox;
+class SButton;
 class UFOLDInteractionPresenter;
-class UVerticalBox;
+class UFOLDInventoryTile;
 class AFOLDCharacter;
+class UFOLDItemDefinition;
+namespace FOLDRetro { struct FFOLDRetroCanvas; }
 
-enum class EFOLDConsolePage : uint8 { Inventory, Sheet, Targeting, Journal, Creation };
-
-UCLASS()
-class UFOLDConsoleBinding : public UObject
+enum class EFOLDConsolePage : uint8
 {
-	GENERATED_BODY()
-
-public:
-	TFunction<void()> Callback;
-
-	UFUNCTION()
-	void Invoke() { if (Callback) Callback(); }
+	Inventory, UseOn, Loot, Barter, Sheet, Creation, Perks, Select, Target, Skilldex,
+	Status, Journal, CombatLog, Rest, Archive, World, Town, Automap, Options, Preferences,
+	Amount, Timer, Party, Quick, Name, Age, Gender, Tactics, Save, Load
 };
 
 UCLASS()
@@ -34,51 +36,42 @@ class FALLOUTOLD_API UFOLDCharacterConsole : public UUserWidget
 	GENERATED_BODY()
 
 protected:
-	virtual void NativeOnInitialized() override;
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 
 private:
 	void Refresh();
 	void Open(EFOLDConsolePage Page);
-	FTimerHandle RefreshTimer;
-
 	void RecordNotice(const FText& Message);
+	void Cycle();
+	void Command(EFOLDCombatAction Kind);
+	void RenderHistory();
+	void BindSubject();
+	void UnbindSubject();
+	void ScheduleRefresh();
+	UFUNCTION()
+	void TurnChanged(AFOLDCharacter* Active);
+	UFUNCTION()
+	void ModeChanged(EFOLDPlayMode Before, EFOLDPlayMode After);
+	UFUNCTION()
+	void ActionFinished(FGuid ID, EFOLDActionResult Result);
+	FGuid Pending;
+	FTimerHandle RefreshTimer;
+	TWeakObjectPtr<UFOLDSelectionComponent> Selection;
+	TWeakObjectPtr<UFOLDInventory> Inventory;
+	TWeakObjectPtr<UAbilitySystemComponent> Attributes;
 	TWeakObjectPtr<UFOLDInteractionPresenter> Presenter;
+	TWeakObjectPtr<UObject> Source;
+	TWeakObjectPtr<AFOLDCharacter> Subject;
+	EFOLDCombatAction Mode = EFOLDCombatAction::Default;
 	TArray<FString> Recent;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Identity;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> History;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Health;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Phase;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> PointsLabel;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> WeaponLabel;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> AmmoLabel;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> Lamps;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> Reload;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> EndTurnButton;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UFOLDConsoleBinding>> CommandBindings;
+	TSharedPtr<SScrollBox> History;
+	TSharedPtr<SBox> Identity, Item, ModeLabel, PointsLabel, TurnLamp;
+	TSharedPtr<SButton> EndTurn, Combat, Hand, Activate, Reload;
+	TArray<TSharedPtr<SBox>> Lamps, Ammo, Digits;
+	TMap<const SBox*, FString> Values;
 };
 
 UCLASS()
@@ -87,33 +80,82 @@ class FALLOUTOLD_API UFOLDCharacterScreen : public UFOLDMenuScreen
 	GENERATED_BODY()
 
 public:
-	void ShowPage(EFOLDConsolePage Page);
+	static void Open(APlayerController* Controller, EFOLDConsolePage Page,
+		EFOLDCombatAction Mode = EFOLDCombatAction::Default);
 	static bool OpenExchange(APlayerController& Controller, AFOLDCharacter& Actor, AActor& Target, bool bTrade);
 
 protected:
-	virtual void NativeOnInitialized() override;
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
+	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 
 private:
-	AFOLDCharacter* SelectedActor() const;
-	void AddLine(const FString& Value);
-	void Inventory(AFOLDCharacter& Actor);
-	void Sheet(AFOLDCharacter& Actor);
-	void Creation();
-	FFOLDAttributes Draft;
-	FGameplayTagContainer DraftSkills;
-	void Targeting(AFOLDCharacter& Actor);
-	void Journal();
-	void Exchange();
-	bool ExchangeAllowed() const;
+	using EPage = EFOLDConsolePage;
+	using FCanvasView = FOLDRetro::FFOLDRetroCanvas;
+	void Navigate(EPage Next);
+	void Back();
+	void Refresh();
+	void Observe();
+	void Display(FCanvasView& Canvas);
+	void Dispatch(FFOLDActionRequest Request, bool bClose);
+	void Submit(FFOLDCombatChoice Choice, AFOLDCharacter* Target=nullptr);
+	UFUNCTION()
+	void Complete(FGuid RequestID, EFOLDActionResult Result);
+
+	TSharedPtr<SBox> Host;
+	TArray<EPage> Previous;
+	EPage Page = EPage::Sheet;
+	FTimerHandle Watch;
 	TWeakObjectPtr<AFOLDCharacter> Customer;
 	TWeakObjectPtr<AActor> Partner;
+	FString Message;
+	FGuid Pending;
+	bool bCloseOnSuccess = false;
+
+	void Inventory(AFOLDCharacter& Actor);
+	bool MoveItem(UFOLDItemInstance* Item, FGameplayTag Where);
+	TWeakObjectPtr<UFOLDItemInstance> Inspected;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UFOLDInventoryTile>> Tiles;
+
+	void Exchange();
+	bool ExchangeAllowed() const;
 	bool bBarter = false;
 	FFOLDExchangeSelection ExchangeSelection;
-	void Button(const FString& Label, TFunction<void()> Action);
+	TMap<FGuid,int32> OfferedAmounts;
+	int32 GoodsIndex = INDEX_NONE;
+	int32 StoredAmount = 0;
+	TWeakObjectPtr<UFOLDItemDefinition> StoredType;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UVerticalBox> Rows;
+	void Targeting(AFOLDCharacter& Actor);
+	FFOLDCombatChoice Aim;
+	TWeakObjectPtr<UObject> AttackSource;
+	TWeakObjectPtr<AFOLDCharacter> Enemy;
+	bool bPicked = false;
+	bool bLiveTarget = false;
+	int32 TargetCount = 0;
+	FFOLDCombatPreview LastAim;
+	bool bInCombat = false;
 
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UFOLDConsoleBinding>> CommandBindings;
+	void Sheet(AFOLDCharacter& Actor);
+	void Perks(AFOLDCharacter& Actor);
+	void Party(AFOLDCharacter& Actor);
+	void Skilldex(AFOLDCharacter& Actor);
+	FFOLDAttributes Draft;
+	FGameplayTagContainer DraftSkills;
+	int32 AttributeIndex = 0;
+	int32 Detail = 0;
+	FGuid Member;
+	FGameplayTag Skill;
+	FGameplayTag Perk;
+	void Journal();
+	void Map();
+	void Stations(TSharedRef<SScrollBox> Rows, FGameplayTag Operation);
+	void Options();
+	void Quick();
+	void AccessSlot(bool bSave, bool bConfirmed=false);
+	void PreviewSlots();
+	void Auxiliary();
 };

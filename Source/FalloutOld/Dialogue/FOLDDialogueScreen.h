@@ -13,6 +13,7 @@ class FALLOUTOLD_API UFOLDDialogueScreen : public UFOLDMenuScreen
 	GENERATED_BODY()
 
 public:
+	void Review();
 	void Present(const FFOLDConversationView& View, UTexture2D* Texture);
 	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 
@@ -24,7 +25,11 @@ protected:
 private:
 	void SelectReply(FFOLDChoiceToken Token);
 	TSharedPtr<SBox> ContentBox;
-	TArray<FFOLDResponse> Choices;
+	void Render();
+	bool bReview = false;
+	FFOLDConversationView Current;
+	TArray<FString> Transcript;
+	FString PendingReply;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Portrait;

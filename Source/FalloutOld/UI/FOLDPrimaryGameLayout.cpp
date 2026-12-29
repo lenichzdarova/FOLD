@@ -34,6 +34,10 @@ void UFOLDPrimaryGameLayout::NativeOnInitialized()
 		LayerSlot->SetHorizontalAlignment(HAlign_Fill);
 		LayerSlot->SetVerticalAlignment(VAlign_Fill);
 		auto* Stack = WidgetTree->ConstructWidget<UCommonActivatableWidgetStack>();
+		// Interaction chains can open the next screen in the same input event.
+		// CommonUI otherwise keeps the outgoing widget active until the transition ends.
+		if (Tag != FOLDTags::LayerGame)
+			Stack->SetTransitionDuration(0.f);
 		auto* StackSlot = Surface->AddChildToOverlay(Stack);
 		StackSlot->SetHorizontalAlignment(HAlign_Fill);
 		StackSlot->SetVerticalAlignment(VAlign_Fill);

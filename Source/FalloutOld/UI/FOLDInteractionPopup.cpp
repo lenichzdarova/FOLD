@@ -7,17 +7,22 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SNullWidget.h"
+#include "UI/FOLDRetroCanvas.h"
+#include "Core/FOLDGameplayTags.h"
 #include "Widgets/SBoxPanel.h"
-#include "Widgets/Text/STextBlock.h"
+#include "Widgets/SOverlay.h"
 
-void UFOLDInteractionPopup::Configure(TArray<FText> Labels, FOnChoice Callback)
+void UFOLDInteractionPopup::Configure(TArray<FText> Labels, FOnChoice Callback, TArray<FGameplayTag> Actions)
 {
+	Commands = MoveTemp(Actions);
 	Rows = MoveTemp(Labels);
 	OnChoice = MoveTemp(Callback);
 }
 
 TSharedRef<SWidget> UFOLDInteractionPopup::RebuildWidget()
 {
+	// The custom Slate root still needs CommonUI's activation and focus routing.
+	Super::RebuildWidget();
 	return SNew(SBorder)
 		.Visibility(EVisibility::Visible)
 		.BorderImage(FCoreStyle::Get().GetBrush("NoBorder"))
@@ -33,55 +38,71 @@ void UFOLDInteractionPopup::NativeOnActivated()
 	Super::NativeOnActivated();
 	if (!ContentBox || !IsActivated()) return;
 
-	// CommonUI pools widgets. Rebuild the choices on every activation.
+	if (Rows.IsEmpty()) return DeactivateWidget();
 	auto Menu = BuildMenu();
 	Menu->SlatePrepass(1.f);
 	const FVector2D Size = Menu->GetDesiredSize();
-	const float Scale = FMath::Max(0.01f, UWidgetLayoutLibrary::GetViewportScale(this));
-	const FVector2D View = UWidgetLayoutLibrary::GetViewportSize(this) / Scale;
 	const FVector2D Anchor = UWidgetLayoutLibrary::GetMousePositionOnViewport(this) + FVector2D(8, 8);
-	const double X = FMath::Clamp(Anchor.X, 0., FMath::Max(0., View.X - Size.X));
-	const double Y = FMath::Clamp(Anchor.Y, 0., FMath::Max(0., View.Y - Size.Y));
-	ContentBox->SetPadding(FMargin(static_cast<float>(X), static_cast<float>(Y), 0.f, 0.f));
+	ContentBox->SetPadding(TAttribute<FMargin>::CreateWeakLambda(this, [this, Size, Anchor]
+	{
+		const float Scale = FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this));
+		return Placement(Anchor, Size, UWidgetLayoutLibrary::GetViewportSize(this) / Scale);
+	}));
 	ContentBox->SetContent(Menu);
+}
+
+FMargin UFOLDInteractionPopup::Placement(FVector2D Anchor, FVector2D Size, FVector2D View)
+{
+	return FMargin(FMath::Clamp(Anchor.X, 0., FMath::Max(0., View.X - Size.X)),
+		FMath::Clamp(Anchor.Y, 0., FMath::Max(0., View.Y - Size.Y)), 0.f, 0.f);
 }
 
 TSharedRef<SWidget> UFOLDInteractionPopup::BuildMenu()
 {
-	auto List = SNew(SVerticalBox);
-	for (int32 Index = 0; Index < Rows.Num(); ++Index)
+	using namespace FOLDRetro;
+	auto Options = SNew(SVerticalBox);
+	const auto* Theme = UFOLDRetroTheme::Get();
+	const auto* View = Theme ? Theme->Views.Find(TEXT("Context")) : nullptr;
+	const auto Row = View ? View->Size * 2 : FVector2D(292,76);
+	for (int32 I=0; I<Rows.Num(); ++I)
 	{
-		List->AddSlot().AutoHeight().Padding(0, 1)
+		const auto Tag = Commands.IsValidIndex(I) ? Commands[I] : FGameplayTag();
+		const FName Icon = Tag==FOLDTags::Attack ? TEXT("Fist") : Tag==FOLDTags::Trade ? TEXT("Coins") :
+			Tag==FOLDTags::Talk ? TEXT("Radio") : Tag==FOLDTags::Inspect ? TEXT("Optics") :
+			Tag==FOLDTags::OpenDoor || Tag==FOLDTags::CloseDoor ? TEXT("DoorKey") :
+			Tag==FOLDTags::Loot || Tag==FOLDTags::PickUp ? TEXT("Pack") : TEXT("Unknown");
+		auto Caption = SNew(STextBlock).Text(Rows[I])
+			.Font(FCoreStyle::GetDefaultFontStyle("Regular",18)).ColorAndOpacity(Ivory)
+			.WrapTextAt(Row.X-108).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping);
+		auto Face = SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14,12,22,12)
+				[SNew(SBox).WidthOverride(48).HeightOverride(48)[Image(Icon)]]
+			+ SHorizontalBox::Slot().VAlign(VAlign_Center).Padding(0,12,12,12)[Caption];
+		auto Button = Action(Face, [Weak=TWeakObjectPtr<UFOLDInteractionPopup>(this),I]
+		{
+			if (auto* Popup = Weak.Get()) Popup->Select(I);
+		}, Rows[I].ToString());
+		Options->AddSlot().AutoHeight()
 		[
-			SNew(SButton)
-			.ContentPadding(FMargin(12, 7))
-			.ButtonColorAndOpacity(FLinearColor(0.075f, 0.145f, 0.11f))
-			.OnClicked_UObject(this, &ThisClass::Select, Index)
+			SNew(SBox).MinDesiredHeight(Row.Y)
 			[
-				SNew(STextBlock)
-				.Font(FCoreStyle::GetDefaultFontStyle(Index == 0 ? "Bold" : "Regular", 11))
-				.ColorAndOpacity(FLinearColor(0.82f, 0.95f, 0.76f))
-				.WrapTextAt(196.f)
-				.Text(Rows[Index])
+				SNew(SOverlay)
+				+ SOverlay::Slot()
+				[
+					// Decorative nine-slice must never set the row height.
+					SNew(SBox).HeightOverride(0)[Picture(Theme ? Theme->Texture(TEXT("Well")) : nullptr,false,FVector2D(9,9))]
+				]
+				+ SOverlay::Slot()[Button]
 			]
 		];
 	}
-	// A short menu should have exactly the combined height of its buttons.
-	TSharedRef<SWidget> Body = List;
-	List->SlatePrepass(1.f);
-	if (List->GetDesiredSize().Y > 270.f)
-	{
-		auto Scroll = SNew(SScrollBox);
-		Scroll->AddSlot()[List];
-		Body = Scroll;
-	}
-	return SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.012f, 0.023f, 0.019f, 0.98f))
-		.Padding(4)
-		[
-			SNew(SBox).WidthOverride(220.f).MaxDesiredHeight(270.f)[Body]
-		];
+	constexpr float Limit = 760.f;
+	Options->SlatePrepass(1.f);
+	if (Options->GetDesiredSize().Y <= Limit)
+		return SNew(SBox).WidthOverride(Row.X)[Options];
+	auto Scroll = List();
+	Scroll->AddSlot()[Options];
+	return SNew(SBox).WidthOverride(Row.X+12).HeightOverride(Limit)[Scroll];
 }
 
 FReply UFOLDInteractionPopup::Select(int32 Index)
@@ -106,7 +127,12 @@ void UFOLDInteractionPopup::NativeOnDeactivated()
 {
 	OnChoice.Unbind();
 	Rows.Reset();
-	if (ContentBox) ContentBox->SetContent(SNullWidget::NullWidget);
+	Commands.Reset();
+	if (ContentBox)
+	{
+		ContentBox->SetPadding(FMargin(0));
+		ContentBox->SetContent(SNullWidget::NullWidget);
+	}
 	Super::NativeOnDeactivated();
 }
 

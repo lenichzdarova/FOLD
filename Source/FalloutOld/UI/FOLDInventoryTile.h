@@ -15,8 +15,12 @@ public:
 	void Configure(FText Caption, UFOLDItemInstance* Source, FGameplayTag Destination = FGameplayTag());
 	TFunction<bool(UFOLDItemInstance*, FGameplayTag)> Accept;
 
+	TFunction<void()> Inspect;
+
 protected:
-	virtual void NativeOnInitialized() override;
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual FReply NativeOnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual FReply NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual void NativeOnDragDetected(const FGeometry& Geometry, const FPointerEvent& Event,
 		UDragDropOperation*& Operation) override;
@@ -25,4 +29,6 @@ protected:
 private:
 	TWeakObjectPtr<UFOLDItemInstance> Item;
 	FGameplayTag TargetSlot;
+	FText Description;
+	bool bPressed = false;
 };

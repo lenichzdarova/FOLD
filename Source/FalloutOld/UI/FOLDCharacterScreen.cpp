@@ -1,0 +1,244 @@
+#include "UI/FOLDCharacterConsole.h"
+
+#include "UI/FOLDRetroCharacter.h"
+#include "Core/FOLDGameplayTags.h"
+#include "UI/FOLDPrimaryGameLayout.h"
+#include "Core/FOLDPlayModeSubsystem.h"
+#include "Combat/FOLDCombatSubsystem.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "TimerManager.h"
+#include "Widgets/SNullWidget.h"
+
+using namespace FOLDRetro;
+
+void UFOLDCharacterScreen::Open(APlayerController* Controller,EPage Initial,EFOLDCombatAction Mode)
+{
+	auto* Root = UPrimaryGameLayout::GetPrimaryGameLayout(Controller);
+	if (!Root) return;
+	Root->PushWidgetToLayerStack<UFOLDCharacterScreen>(FOLDTags::LayerMenu,StaticClass(),
+		[Initial,Mode](UFOLDCharacterScreen& Screen)
+		{
+			Screen.Page = Initial;
+			if (Initial==EPage::Creation)
+			{
+				if (auto* Actor = Selected(Screen))
+				{
+					if (auto* Instance = Actor->CharacterExtension->GetCharacterInstance())
+					{
+						Screen.Draft = Instance->Progression.Attributes;
+						Screen.DraftSkills = Instance->Progression.TaggedSkills;
+					}
+				}
+			}
+			Screen.Aim = {};
+			Screen.Aim.Action = Mode;
+			Screen.Customer = Selected(Screen);
+		});
+}
+
+TSharedRef<SWidget> UFOLDCharacterScreen::RebuildWidget()
+{
+	Super::RebuildWidget();
+	return SAssignNew(Host,SBox);
+}
+
+void UFOLDCharacterScreen::ReleaseSlateResources(bool bReleaseChildren)
+{
+	Host.Reset();
+	Super::ReleaseSlateResources(bReleaseChildren);
+}
+
+void UFOLDCharacterScreen::NativeOnActivated()
+{
+	Super::NativeOnActivated();
+	if (!IsActivated()) return;
+	Refresh();
+	if (!IsActivated()) return;
+	GetWorld()->GetTimerManager().SetTimer(Watch,this,&ThisClass::Observe,.25f,true);
+}
+
+void UFOLDCharacterScreen::NativeOnDeactivated()
+{
+	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(Watch);
+	if (Customer.IsValid()) Customer->Actions->OnFinished.RemoveDynamic(this,&ThisClass::Complete);
+	if (Host) Host->SetContent(SNullWidget::NullWidget);
+	Previous.Reset();
+	Tiles.Reset();
+	OfferedAmounts.Reset();
+	ExchangeSelection = {};
+	StoredType.Reset();
+	GoodsIndex = INDEX_NONE;
+	Customer.Reset();
+	Partner.Reset();
+	Enemy.Reset();
+	AttackSource.Reset();
+	bPicked = false;
+	bBarter = false;
+	Inspected.Reset();
+	Member.Invalidate();
+	Skill = {};
+	Perk = {};
+	AttributeIndex = Detail = 0;
+	Message.Reset();
+	Pending.Invalidate();
+	DraftSkills.Reset();
+	Super::NativeOnDeactivated();
+}
+
+FReply UFOLDCharacterScreen::NativeOnKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
+{
+	if (Event.GetKey()==EKeys::Escape || Event.GetKey()==EKeys::Gamepad_FaceButton_Right)
+	{
+		if (!Event.IsRepeat()) Back();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(Geometry,Event);
+}
+
+void UFOLDCharacterScreen::Navigate(EPage Next)
+{
+	if (Pending.IsValid() || Page==Next) return;
+	if (Next==EPage::Creation)
+	{
+		if (!Customer.IsValid() || !Customer->GetEntityInstance()) return;
+		const auto& P = Customer->CharacterExtension->GetCharacterInstance()->Progression;
+		Draft = P.Attributes;
+		DraftSkills = P.TaggedSkills;
+	}
+	const int32 Existing = Previous.Find(Next);
+	if (Existing!=INDEX_NONE) Previous.SetNum(Existing);
+	else Previous.Add(Page);
+	Page = Next;
+	Message.Reset();
+	Refresh();
+}
+
+void UFOLDCharacterScreen::Back()
+{
+	if (Previous.IsEmpty()) return DeactivateWidget();
+	Page = Previous.Pop();
+	Message.Reset();
+	Refresh();
+}
+
+void UFOLDCharacterScreen::Observe()
+{
+	if (!IsActivated()) return;
+	auto* Actor = Selected(*this);
+	if (Page==EPage::Barter || Page==EPage::Loot)
+	{
+		if (!ExchangeAllowed()) DeactivateWidget();
+		return;
+	}
+	if (Customer.IsStale() || Actor!=Customer.Get() || (Actor && !Actor->GetEntityInstance()))
+	{
+		if (!Actor || !Actor->GetEntityInstance() || Pending.IsValid()) return DeactivateWidget();
+		Customer = Actor;
+		Inspected.Reset();
+		Enemy.Reset();
+		bPicked = false;
+		Member.Invalidate();
+		Skill = {};
+		Perk = {};
+		Previous.Reset();
+		Page = EPage::Sheet;
+		Refresh();
+		return;
+	}
+	if (Page==EPage::Target && Actor && !Pending.IsValid())
+	{
+		const auto Targets = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>()->EnemiesOf(Actor);
+		const auto View = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>()->Preview(Actor,Targets.Contains(Enemy.Get()) ? Enemy.Get() : nullptr,Aim);
+		if (View.Result!=LastAim.Result || View.Cost!=LastAim.Cost || View.Chance!=LastAim.Chance
+			|| View.DamageOnHit!=LastAim.DamageOnHit || TargetCount!=Targets.Num() || bLiveTarget!=Targets.Contains(Enemy.Get())
+			|| AttackSource.Get()!=FFOLDAttackOptions(*Actor).Source()) return Refresh();
+	}
+	if (Page==EPage::Inventory && Inspected.IsStale()) return Refresh();
+	if (bInCombat!=GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat()) Refresh();
+}
+
+void UFOLDCharacterScreen::Refresh()
+{
+	if (!Host || !IsActivated()) return;
+	bInCombat = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat();
+	Tiles.Reset();
+	auto* Actor = Customer.Get();
+	switch (Page)
+	{
+	case EPage::Options: case EPage::Preferences: return Options();
+	case EPage::Quick: return Quick();
+	case EPage::Save: case EPage::Load: return PreviewSlots();
+	case EPage::Loot: case EPage::Barter: return Exchange();
+	default: break;
+	}
+	if (!Actor || !Actor->CharacterExtension->GetCharacterInstance()) return DeactivateWidget();
+	switch (Page)
+	{
+	case EPage::Inventory: case EPage::UseOn: return Inventory(*Actor);
+	case EPage::Sheet: case EPage::Creation: return Sheet(*Actor);
+	case EPage::Target: return Targeting(*Actor);
+	case EPage::Skilldex: return Skilldex(*Actor);
+	case EPage::Perks: return Perks(*Actor);
+	case EPage::Select: case EPage::Party: case EPage::Tactics: return Party(*Actor);
+	case EPage::Status: case EPage::Journal: case EPage::CombatLog: case EPage::Archive: case EPage::Rest: return Journal();
+	case EPage::World: case EPage::Town: case EPage::Automap: return Map();
+	default: return Auxiliary();
+	}
+}
+
+void UFOLDCharacterScreen::Display(FCanvasView& Canvas)
+{
+	Host->SetContent(Canvas.Finish(this));
+	RequestRefreshFocus();
+}
+
+void UFOLDCharacterScreen::Submit(FFOLDCombatChoice Choice,AFOLDCharacter* Target)
+{
+	auto* Actor = Customer.Get();
+	if (!Actor || Actor!=Selected(*this) || !Actor->GetEntityInstance() || Pending.IsValid()) return;
+	if (Choice.IsAttack())
+	{
+		const FFOLDAttackOptions Modes(*Actor);
+		if (Modes.Source()!=AttackSource.Get() || !Modes.Find(Choice.Action) || !Target || Enemy.Get()!=Target
+			|| !GetWorld()->GetSubsystem<UFOLDCombatSubsystem>()->EnemiesOf(Actor).Contains(Target))
+		{
+			Message = TEXT("Цель или оружие изменились. Выберите заново.");
+			return Refresh();
+		}
+	}
+	FFOLDActionRequest Request;
+	Request.ActionTag = FOLDTags::Attack;
+	Request.Combat = Choice;
+	if (Target) Request.Hit = FHitResult(Target,nullptr,Target->GetActorLocation(),FVector::UpVector);
+	Dispatch(MoveTemp(Request),Choice.IsAttack());
+}
+
+void UFOLDCharacterScreen::Dispatch(FFOLDActionRequest Request, bool bClose)
+{
+	auto* Actor = Customer.Get();
+	if (!Actor || Actor != Selected(*this) || Pending.IsValid()) return;
+	Request.RequestID = FGuid::NewGuid();
+	const auto Check = Actor->Actions->Evaluate(Request);
+	if (Check!=EFOLDActionResult::Success)
+	{
+		Message = Title(Check);
+		return Refresh();
+	}
+	Pending = Request.RequestID;
+	bCloseOnSuccess = bClose;
+	Actor->Actions->OnFinished.AddUniqueDynamic(this,&ThisClass::Complete);
+	if (!Actor->Hero->Submit(Request).IsValid()) Complete(Request.RequestID,EFOLDActionResult::NotReady);
+}
+
+void UFOLDCharacterScreen::Complete(FGuid RequestID,EFOLDActionResult Result)
+{
+	if (Pending!=RequestID) return;
+	Pending.Invalidate();
+	if (Customer.IsValid()) Customer->Actions->OnFinished.RemoveDynamic(this,&ThisClass::Complete);
+	const bool bSuccess = Result==EFOLDActionResult::Success;
+	if (bSuccess && bCloseOnSuccess) return DeactivateWidget();
+	Message = bSuccess ? FString() : Title(Result);
+	if (bSuccess && Page==EPage::UseOn) return Back();
+	Refresh();
+}

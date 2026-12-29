@@ -7,7 +7,8 @@
 
 TOptional<FUIInputConfig> UFOLDHUDLayout::GetDesiredInputConfig() const
 {
-	return FUIInputConfig(ECommonInputMode::All, EMouseCaptureMode::NoCapture, false);
+	// With NoCapture an uncaptured game viewport skips the initial mouse press.
+	return FUIInputConfig(ECommonInputMode::All, EMouseCaptureMode::CaptureDuringMouseDown, false);
 }
 
 void UFOLDHUDLayout::NativeOnInitialized()
@@ -25,7 +26,7 @@ void UFOLDHUDLayout::NativeOnInitialized()
 		auto* PointSlot = Root->AddChildToOverlay(Point);
 		PointSlot->SetHorizontalAlignment(Horizontal);
 		PointSlot->SetVerticalAlignment(Vertical);
-		PointSlot->SetPadding(FMargin(16.f));
+		PointSlot->SetPadding(FMargin(Tag == FOLDTags::HUDActions ? 0.f : 16.f));
 	};
 	AddPoint(FOLDTags::HUDParty, HAlign_Left, VAlign_Center);
 	AddPoint(FOLDTags::HUDStatus, HAlign_Left, VAlign_Top);

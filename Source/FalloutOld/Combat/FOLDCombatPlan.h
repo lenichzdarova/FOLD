@@ -5,12 +5,14 @@
 #include "Combat/FOLDCombatMath.h"
 
 class AFOLDCharacter;
+class UFOLDCharacterInstance;
 class UFOLDCombatSubsystem;
 class UFOLDCombatLog;
 struct FFOLDCombatEvent;
 
 struct FFOLDCombatPlan
 {
+	static int32 ArmorClass(const UFOLDCharacterInstance& Character);
 	EFOLDActionResult Build(const UFOLDCombatSubsystem& Combat, AFOLDCharacter& Source, AFOLDCharacter* Target,
 		const FFOLDCombatChoice& Choice);
 	bool Apply(AFOLDCharacter& Source, AFOLDCharacter* Target, UFOLDCombatLog* Journal, int32 Round) const;

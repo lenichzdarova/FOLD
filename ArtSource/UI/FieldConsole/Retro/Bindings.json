@@ -1,0 +1,187 @@
+{
+  "common": [
+    "Hull",
+    "Well",
+    "Brass",
+    "CRT",
+    "Grill",
+    "Pocket",
+    "Wire",
+    "Tube",
+    "Speaker",
+    "Shutter",
+    "Dial",
+    "Gauge",
+    "Vent",
+    "Lever",
+    "Selector"
+  ],
+  "views": {
+    "Menu": [
+      "Depot",
+      "Wordmark"
+    ],
+    "World": [
+      "Atlas"
+    ],
+    "Quick": [
+      "Cartridge"
+    ],
+    "Select": [
+      "Depot"
+    ],
+    "Preferences": [
+      "RedKey"
+    ],
+    "Amount": [
+      "Ammo"
+    ]
+  },
+  "artwork": {
+    "/Game/Items/DA_Antidote.DA_Antidote": "Antidote",
+    "/Game/Items/DA_FieldKnife.DA_FieldKnife": "Knife",
+    "/Game/Items/DA_FirstAid.DA_FirstAid": "Bandage",
+    "/Game/Items/DA_GateKey.DA_GateKey": "DoorKey",
+    "/Game/Items/DA_PaddedVest.DA_PaddedVest": "Vest",
+    "/Game/Items/DA_RangeRounds.DA_RangeRounds": "Ammo",
+    "/Game/Items/DA_Serum.DA_Serum": "Medkit",
+    "/Game/Items/DA_ServicePistol.DA_ServicePistol": "Pistol",
+    "/Game/Items/DA_TrainingSidearm.DA_TrainingSidearm": "Pistol",
+    "/Game/Characters/Definitions/DA_CheckpointGuard.DA_CheckpointGuard": "GuardWide",
+    "/Game/Characters/Definitions/DA_Warden.DA_Warden": "GuardWide",
+    "/Game/Characters/Definitions/DA_FieldMedic.DA_FieldMedic": "Medic",
+    "/Game/Characters/Definitions/DA_Doctor.DA_Doctor": "Medic",
+    "/Game/Characters/Definitions/DA_Player.DA_Player": "Courier",
+    "/Game/Characters/Definitions/DA_RangeHero.DA_RangeHero": "Courier",
+    "/Game/Characters/Definitions/DA_SettlerHero.DA_SettlerHero": "Courier",
+    "/Game/Characters/Definitions/DA_Merchant.DA_Merchant": "TraderBody"
+  },
+  "zones": {
+    "Head": [
+      "Голова",
+      252,
+      38,
+      26,
+      10,
+      67,
+      60
+    ],
+    "RightArm": [
+      "Правая рука",
+      220,
+      99,
+      30,
+      65,
+      67,
+      111
+    ],
+    "Groin": [
+      "Пах",
+      252,
+      131,
+      29,
+      25,
+      67,
+      162
+    ],
+    "RightLeg": [
+      "Правая нога",
+      235,
+      185,
+      31,
+      81,
+      67,
+      213
+    ],
+    "Eyes": [
+      "Глаза",
+      254,
+      47,
+      24,
+      8,
+      350,
+      60
+    ],
+    "Torso": [
+      "Торс",
+      252,
+      85,
+      34,
+      65,
+      350,
+      111
+    ],
+    "LeftArm": [
+      "Левая рука",
+      287,
+      105,
+      30,
+      65,
+      350,
+      162
+    ],
+    "LeftLeg": [
+      "Левая нога",
+      272,
+      185,
+      31,
+      81,
+      350,
+      213
+    ]
+  },
+  "labels": {
+    "SmallGuns": "Лёгкое оружие",
+    "BigGuns": "Тяжёлое оружие",
+    "EnergyWeapon": "Энергооружие",
+    "Unarmed": "Рукопашная",
+    "MeleeWeapon": "Холодное оружие",
+    "Throwing": "Метание",
+    "FirstAid": "Первая помощь",
+    "Doctor": "Доктор",
+    "Sneak": "Скрытность",
+    "Lockpick": "Взлом",
+    "Steal": "Кража",
+    "Traps": "Ловушки",
+    "Science": "Наука",
+    "Repair": "Ремонт",
+    "Speech": "Красноречие",
+    "Barter": "Торговля",
+    "Gambling": "Азартные игры",
+    "Outdoorsman": "Натуралист",
+    "Melee": "Удар",
+    "Shot": "Один.",
+    "Burst": "Очередь",
+    "Aimed": "Прицел",
+    "Throw": "Бросок",
+    "Reload": "Зарядить",
+    "OutOfRange": "Вне дальности",
+    "NotEnoughActionPoints": "Мало ОД",
+    "NotReady": "Не готов",
+    "RequirementsNotMet": "Не выполнены условия",
+    "InvalidTarget": "Цель недоступна",
+    "Failed": "Команда отклонена",
+    "Cancelled": "Отменено",
+    "Unconscious": "Без сознания",
+    "Poison": "Отравление",
+    "Radiation": "Облучение",
+    "Addiction": "Зависимость",
+    "Blind": "Слепота",
+    "Crippled": "Травма",
+    "Hit": "Попадание",
+    "Miss": "Промах",
+    "Turn": "Ход",
+    "Switch": "Смена руки",
+    "Death": "Гибель",
+    "End": "Конец боя",
+    "Equip": "Экипировка",
+    "Use": "Применение",
+    "NotEnoughResources": "Мало ресурсов"
+  },
+  "bodies": {
+    "GuardWide": "GuardBody",
+    "Medic": "TraderBody",
+    "Courier": "CourierBody",
+    "TraderBody": "TraderBody"
+  }
+}

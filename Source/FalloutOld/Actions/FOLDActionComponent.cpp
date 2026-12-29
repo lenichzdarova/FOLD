@@ -199,6 +199,8 @@ void UFOLDActionComponent::FlushQueue()
 
 void UFOLDActionComponent::Notify(FGuid ID, EFOLDActionResult Result)
 {
+	UE_LOG(LogTemp, Verbose, TEXT("FOLD action %s %s %s"), *GetNameSafe(GetOwner()), *ID.ToString(),
+		*UEnum::GetValueAsString(Result));
 	if (Result != EFOLDActionResult::Success) FlushQueue();
 	OnFinished.Broadcast(ID, Result);
 	if (!Queue.IsEmpty() && !GetActiveID().IsValid() && GetWorld())

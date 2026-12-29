@@ -10,14 +10,14 @@ void UFOLDHeroComponent::Assign(APlayerController* Player)
 	LocalPlayer = Player;
 }
 
-void UFOLDHeroComponent::Submit(const FFOLDActionRequest& Request, bool bQueue)
+FGuid UFOLDHeroComponent::Submit(const FFOLDActionRequest& Request, bool bQueue)
 {
-	if (!LocalPlayer.IsValid()) return;
+	if (!LocalPlayer.IsValid()) return {};
 	if (auto* Actions = GetOwner()->FindComponentByClass<UFOLDActionComponent>())
 	{
-		if (bQueue) Actions->Enqueue(Request);
-		else Actions->Submit(Request);
+		return bQueue ? Actions->Enqueue(Request) : Actions->Submit(Request);
 	}
+	return {};
 }
 
 void UFOLDHeroComponent::Cancel()

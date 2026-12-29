@@ -1,0 +1,248 @@
+#include "CoreMinimal.h"
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+#include "Character/FOLDCharacterInstance.h"
+#include "Combat/FOLDCombatSubsystem.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Core/FOLDPlayModeSubsystem.h"
+#include "Core/Misc/FOLDStatics.h"
+#include "Dialogue/FOLDDialogueScreen.h"
+#include "Dialogue/FOLDDialogueSubsystem.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "NavigationSystem.h"
+#include "AIController.h"
+#include "Core/GameTimeSubsystem.h"
+#include "GameFramework/PlayerController.h"
+#include "UnrealClient.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "HAL/IConsoleManager.h"
+#include "Items/FOLDItem.h"
+#include "PlayerController/FOLDSelectionComponent.h"
+#include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
+#include "GameplayAbilities/Attributes/FOLDHealthSet.h"
+#include "Engine/GameInstance.h"
+#include "SaveGame/PersistentDataSubsystem.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
+#include "InputCoreTypes.h"
+#include "UI/FOLDCharacterConsole.h"
+#include "UI/FOLDInteractionPopup.h"
+#include "UI/FOLDPrimaryGameLayout.h"
+#include "UI/FOLDStartMenu.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
+#include "Widgets/SWindow.h"
+#include "World/FOLDWorldObjects.h"
+
+namespace FOLDPlayProbe
+{
+	using EPage = EFOLDConsolePage;
+	const TMap<FString,EPage>& Pages()
+	{
+		static const TMap<FString,EPage> All = {
+			{TEXT("Inventory"), EPage::Inventory},
+			{TEXT("UseOn"), EPage::UseOn},
+			{TEXT("Sheet"), EPage::Sheet},
+			{TEXT("Creation"), EPage::Creation},
+			{TEXT("Perks"), EPage::Perks},
+			{TEXT("Select"), EPage::Select},
+			{TEXT("Target"), EPage::Target},
+			{TEXT("Skilldex"), EPage::Skilldex},
+			{TEXT("Status"), EPage::Status},
+			{TEXT("Journal"), EPage::Journal},
+			{TEXT("CombatLog"), EPage::CombatLog},
+			{TEXT("Rest"), EPage::Rest},
+			{TEXT("Archive"), EPage::Archive},
+			{TEXT("World"), EPage::World},
+			{TEXT("Town"), EPage::Town},
+			{TEXT("Automap"), EPage::Automap},
+			{TEXT("Options"), EPage::Options},
+			{TEXT("Preferences"), EPage::Preferences},
+			{TEXT("Amount"), EPage::Amount},
+			{TEXT("Timer"), EPage::Timer},
+			{TEXT("Party"), EPage::Party},
+			{TEXT("Quick"), EPage::Quick},
+			{TEXT("Name"), EPage::Name},
+			{TEXT("Age"), EPage::Age},
+			{TEXT("Gender"), EPage::Gender},
+			{TEXT("Tactics"), EPage::Tactics},
+			{TEXT("Save"), EPage::Save},
+			{TEXT("Load"), EPage::Load},
+		};
+		return All;
+	}
+
+	void Run(const TArray<FString>& Args, UWorld* World)
+	{
+		if (!World || World->WorldType != EWorldType::PIE || Args.IsEmpty()) return;
+		auto* PC = World->GetFirstPlayerController();
+		auto* Root = PC ? UPrimaryGameLayout::GetPrimaryGameLayout(PC) : nullptr;
+		auto* Selection = PC ? PC->FindComponentByClass<UFOLDSelectionComponent>() : nullptr;
+		auto* Hero = Selection ? Cast<AFOLDCharacter>(Selection->GetSelected()) : nullptr;
+		if (!Root || !Hero || !Hero->CharacterExtension->GetCharacterInstance()) return;
+		const auto& Op = Args[0];
+		auto* View = World->GetGameViewport();
+		if (Op == TEXT("Shot") && Args.Num()==2)
+		{
+			for (TCHAR Ch : Args[1]) if (!FChar::IsAlnum(Ch) && Ch!='_') return;
+			const FString Out = FPaths::ProjectSavedDir()/TEXT("Automation/PIE");
+			IFileManager::Get().MakeDirectory(*Out,true);
+			FScreenshotRequest::RequestScreenshot(Out/(Args[1]+TEXT(".png")),true,false,false,FIntRect(),true);
+			return;
+		}
+		if (Op == TEXT("Size") && Args.Num()==3 && View && View->GetWindow())
+		{
+			View->GetWindow()->Resize(FVector2D(FMath::Clamp(FCString::Atoi(*Args[1]),800,3840),
+				FMath::Clamp(FCString::Atoi(*Args[2]),600,2160) - FMath::RoundToInt(View->Viewport->GetSizeXY().Y - View->GetWindow()->GetClientSizeInScreen().Y)));
+			return;
+		}
+		for (FGameplayTag Layer : {FOLDTags::LayerModal.GetTag(),FOLDTags::LayerMenu.GetTag(),
+			FOLDTags::LayerDialogue.GetTag(),FOLDTags::LayerGameMenu.GetTag()})
+		{
+			auto* Stack = Root->GetLayerWidget(Layer);
+			auto* Active = Stack ? Stack->GetActiveWidget() : nullptr;
+			if (!Active) continue;
+			if (Op == TEXT("Review"))
+			{
+				if (auto* Talk = Cast<UFOLDDialogueScreen>(Active)) Talk->Review();
+			}
+			else if (Op == TEXT("Key") && Args.Num()==2)
+			{
+				const FKey Key(*Args[1]);
+				auto Slate = Active->TakeWidget();
+				const auto Reply = Slate->OnKeyDown(Slate->GetCachedGeometry(),FKeyEvent(Key,FModifierKeysState(),0,false,0,0));
+				UE_LOG(LogTemp,Display,TEXT("FOLD probe key=%s handled=%d"),*Args[1],Reply.IsEventHandled());
+			}
+			else if (Op == TEXT("Close")) Active->DeactivateWidget();
+			else if (Op == TEXT("Confirm"))
+				UFOLDRetroConfirm::Ask(PC,TEXT("ПОДТВЕРЖДЕНИЕ"),TEXT("Проверка возврата фокуса"),[]{});
+			else if (Op == TEXT("State"))
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe top=%s depth=%d focus=%d"),*Active->GetName(),
+					Stack->GetNumWidgets(),Active->HasUserFocus(PC) || Active->HasUserFocusedDescendants(PC));
+			return;
+		}
+		if (const auto* Page = Pages().Find(Op))
+		{
+			UFOLDCharacterScreen::Open(PC,*Page);
+			return;
+		}
+		if (Op == TEXT("Menu"))
+		{
+			Root->PushWidgetToLayerStack<UFOLDStartMenu>(FOLDTags::LayerMenu,UFOLDStartMenu::StaticClass());
+			return;
+		}
+		if (Op == TEXT("Context"))
+		{
+			TArray<FText> Rows;
+			Rows.Init(NSLOCTEXT("FOLD","Inspect","Осмотреть"),Args.Num()>1 ? FMath::Clamp(FCString::Atoi(*Args[1]),0,30) : 1);
+			if (!Rows.IsEmpty()) Root->PushWidgetToLayerStack<UFOLDInteractionPopup>(
+				FOLDTags::LayerGameMenu, UFOLDInteractionPopup::StaticClass(),[&Rows](UFOLDInteractionPopup& Popup)
+				{
+					Popup.Configure(MoveTemp(Rows),{});
+				});
+			return;
+		}
+		if (Op == TEXT("Encounter"))
+		{
+			for (TActorIterator<AFOLDCharacter> It(World); It; ++It)
+			{
+				if (*It != Hero && (Args.Num()==1 || Args[1]==It->GetActorLabel()))
+				{
+					World->GetGameInstance()->GetSubsystem<UGameTimeSubsystem>()->StartCombat(Hero,*It);
+					UE_LOG(LogTemp,Display,TEXT("FOLD probe encounter %s"),*It->GetActorLabel());
+					return;
+				}
+			}
+			return;
+		}
+		if (Op == TEXT("Mode"))
+		{
+			auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>();
+			const bool bChanged = Modes->ToggleCombatMode();
+			UE_LOG(LogTemp,Display,TEXT("FOLD probe mode changed=%d combat=%d"), bChanged,Modes->IsInCombat());
+			return;
+		}
+		if (Op == TEXT("State"))
+		{
+			auto* Instance = Hero->CharacterExtension->GetCharacterInstance();
+			auto* Weapon = Instance->Inventory->Gear().Weapon();
+			auto* Fight = World->GetSubsystem<UFOLDCombatSubsystem>();
+			const auto Size = View && View->Viewport ? View->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+			const auto* Party = UFOLDStatics::GetPlayerParty(World);
+			auto* ASC = Hero->GetAbilitySystemComponent();
+			auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+			FNavLocation Location;
+			const bool bNav = Nav && Nav->ProjectPointToNavigation(Hero->GetActorLocation(),Location,FVector(60,60,160));
+			UE_LOG(LogTemp,Display,TEXT("FOLD probe nav=%d controller=%s mode=%d canAct=%d enemies=%d"), bNav,
+				*GetNameSafe(Hero->GetController()),World->GetSubsystem<UFOLDPlayModeSubsystem>()->IsInCombat(),
+				Fight->CanAct(Hero),Fight->EnemiesOf(Hero).Num());
+			UE_LOG(LogTemp,Display,TEXT("FOLD probe hp=%.0f ap=%.0f actor=%s hand=%s"),
+				ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute()),
+				ASC->GetNumericAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute()),
+				*Hero->CharacterName(), *Instance->Inventory->Gear().ActiveHand().ToString());
+			UE_LOG(LogTemp,Display,TEXT("FOLD probe map=%s size=%s id=%s location=%s round=%d ammo=%d inventory=%d party=%d"),
+				*World->GetName(), *Size.ToString(),*Instance->GetInstanceID().ToString(),*Hero->GetActorLocation().ToString(),
+				Fight->GetRound(),Weapon ? Weapon->GetRounds() : 0,Instance->Inventory->Items().Num(),
+				Party ? Party->GetMembers().Num() : 0);
+			return;
+		}
+		if (Op == TEXT("Combat") && Args.Num()==2)
+		{
+			auto* Fight = World->GetSubsystem<UFOLDCombatSubsystem>();
+			if (Args[1]==TEXT("End")) { Fight->EndTurn(Hero); return; }
+			FFOLDActionRequest Request;
+			Request.ActionTag = FOLDTags::Attack;
+			if (Args[1]==TEXT("Switch")) Request.Combat.Action = EFOLDCombatAction::SwitchHand;
+			else if (Args[1]==TEXT("Reload")) Request.Combat.Action = EFOLDCombatAction::Reload;
+			else
+			{
+				const auto Enemies = Fight->EnemiesOf(Hero);
+				if (Enemies.IsEmpty()) return;
+				auto* Enemy = Enemies[0];
+				Request.Hit = FHitResult(Enemy,nullptr,Enemy->GetActorLocation(),FVector::UpVector);
+				if (Args[1]==TEXT("Shot")) Request.Combat.Action = EFOLDCombatAction::Shot;
+				else if (Args[1]==TEXT("Throw")) Request.Combat.Action = EFOLDCombatAction::Throw;
+				else return;
+			}
+			UE_LOG(LogTemp,Display,TEXT("FOLD probe combat=%s evaluate=%d"),*Args[1],int32(Hero->Actions->Evaluate(Request)));
+			Hero->Hero->Submit(Request);
+			return;
+		}
+		if (Args.Num()!=2) return;
+		const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(*Args[1]),false);
+		if (!Tag.IsValid()) return;
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			auto* Target = *It;
+			if (!Target->IsA<AFOLDCharacter>() && !Target->IsA<AFOLDStation>()
+				&& !Target->IsA<ADoorBase>() && !Target->IsA<AFOLDItemActor>()) continue;
+			if (Target == Hero) continue;
+			FFOLDInteractionQuery Query;
+			Query.Interactor = Hero;
+			Query.Hit = FHitResult(Target,nullptr,Target->GetActorLocation(),FVector::UpVector);
+			Query.Hit.bBlockingHit = true;
+			for (const auto& Offer : FOLDInteraction::Gather(Query))
+			{
+				if (Offer.Action != Tag) continue;
+				const FString Name = Target->GetActorLabel();
+				if (Op != TEXT("First") && Name != Op) continue;
+				FFOLDActionRequest Request;
+				Request.ActionTag = Offer.Action;
+				Request.Choice = Offer;
+				Request.Hit = Query.Hit;
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe preview %s"), *UEnum::GetValueAsString(Hero->Actions->Evaluate(Request)));
+				const auto ID = Hero->Hero->Submit(Request);
+				UE_LOG(LogTemp,Display,TEXT("FOLD probe request=%s target=%s action=%s"),
+					*ID.ToString(), *Name, *Tag.ToString());
+				return;
+			}
+		}
+		UE_LOG(LogTemp, Warning,TEXT("FOLD probe: no matching offer %s %s"), *Op, *Args[1]);
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs Command(TEXT("FOLD.PIE.Probe"),
+		TEXT("PIE only. Page name, Close, Confirm, Mode, State, Size W H, or actor label and interaction tag."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Run));
+}
+#endif

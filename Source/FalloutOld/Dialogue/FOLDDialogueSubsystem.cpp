@@ -1,17 +1,21 @@
 #include "Dialogue/FOLDDialogueSubsystem.h"
 
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDCharacterFeatures.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Combat/FOLDEncounterRoster.h"
 #include "Core/FOLDPlayModeSubsystem.h"
+#include "Contracts/FOLDInteractionView.h"
 #include "Dialogue/FOLDDialogueBridge.h"
 #include "Dialogue/FOLDDialogueScreen.h"
+#include "UI/FOLDRetroTheme.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "Core/FOLDGameplayTags.h"
+#include "World/FOLDCommunity.h"
 
 bool UFOLDDialogueSubsystem::IsTalking(const UWorld* World)
 {
@@ -22,6 +26,8 @@ bool UFOLDDialogueSubsystem::IsTalking(const UWorld* World)
 const UFOLDDialogueFragment* UFOLDDialogueSubsystem::FindOfferSource(AFOLDCharacter* Player, AFOLDCharacter* Target) const
 {
 	if (Definition || bBusy || !IsValid(Player) || !IsValid(Target) || Player == Target
+		|| !UFOLDCharacterFeaturesFragment::HasFeature(*Player, UFOLDDialogueParticipantComponent::StaticClass())
+		|| !UFOLDCharacterFeaturesFragment::HasFeature(*Target, UFOLDDialogueParticipantComponent::StaticClass())
 		|| Player->Health->bDead || Target->Health->bDead
 		|| Player->GetWorld() != GetWorld() || Target->GetWorld() != GetWorld()) return nullptr;
 	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
@@ -148,7 +154,17 @@ bool UFOLDDialogueSubsystem::ApplyTransition(FFOLDDialogueSession&& Candidate, F
 		auto* Target = NPC.Get();
 		Close();
 		if (Candidate.Exit == EFOLDDialogueExit::Trade && IsValid(Player) && IsValid(Target))
-			OnTradeRequested.Broadcast(Player, Target);
+		{
+			const auto* Society = GetWorld()->GetSubsystem<UFOLDCommunity>();
+			if (Society && Society->CanTrade(*Player, *Target))
+			{
+				OnTradeRequested.Broadcast(Player, Target);
+				// Let a scenario handle the request first. Use the same controller contract as the world action.
+				if (!IsValid(Player) || !IsValid(Target)) return true;
+				auto* View = IFOLDInteractionView::Find(GetWorld());
+				if (View && !View->IsInteractionBlocked()) View->RequestExchange(*Player, *Target, true);
+			}
+		}
 		return true;
 	}
 	Session = MoveTemp(Candidate);
@@ -167,6 +183,10 @@ void UFOLDDialogueSubsystem::Show(const FFOLDRuleContext& Context, const FText& 
 	if (Type)
 	{
 		if (!Portrait) Portrait = Type->Portrait.LoadSynchronous();
+		if (!Portrait)
+		{
+			if (auto* Theme = UFOLDRetroTheme::Get()) Portrait = Theme->Texture(Theme->Art(Type,NAME_None));
+		}
 		if (View.Speaker.IsEmpty()) View.Speaker = Type->Name;
 	}
 	if (!Notice.IsEmpty() && View.HasEnabledResponse()) View.Notice = Notice;

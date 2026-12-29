@@ -1,0 +1,154 @@
+#include "UI/FOLDCharacterConsole.h"
+
+#include "UI/FOLDInventoryTile.h"
+#include "UI/FOLDRetroCharacter.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Combat/FOLDCombatSubsystem.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+
+using namespace FOLDRetro;
+
+bool UFOLDCharacterScreen::MoveItem(UFOLDItemInstance* Item,FGameplayTag Where)
+{
+	auto* Actor = Customer.Get();
+	if (!Actor || Actor!=Selected(*this) || !Actor->GetEntityInstance() || !Item || Pending.IsValid()) return false;
+	const auto& Bag = *Actor->CharacterExtension->GetCharacterInstance()->Inventory;
+	if (!Bag.Items().Contains(Item)) return false;
+	FFOLDCombatChoice Choice;
+	Choice.Action = Where.IsValid() ? EFOLDCombatAction::Equip : EFOLDCombatAction::Unequip;
+	Choice.Slot = Where.IsValid() ? Where : Bag.Gear().SlotOf(Item);
+	Choice.Item = Item;
+	const auto View = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>()->Preview(Actor,nullptr,Choice);
+	if (View.Result!=EFOLDActionResult::Success)
+	{
+		Message = Title(View.Result);
+		Refresh();
+		return false;
+	}
+	Submit(Choice);
+	return true;
+}
+
+void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
+{
+	const bool bUse = Page==EPage::UseOn;
+	FCanvasView C(bUse ? TEXT("UseOn") : TEXT("Inventory"));
+	const auto* Instance = Actor.CharacterExtension->GetCharacterInstance();
+	const auto& Bag = *Instance->Inventory;
+	if (!Bag.Items().Contains(Inspected.Get())) Inspected.Reset();
+	const auto* Fight = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+	auto Tile = [&](UFOLDItemInstance* Item,FGameplayTag Destination,const FString& Empty)
+	{
+		auto* Widget = CreateWidget<UFOLDInventoryTile>(GetOwningPlayer());
+		Tiles.Add(Widget);
+		Widget->Configure(FText::FromString(Item ? ItemName(Item) : Empty),Item,Destination);
+		const TWeakObjectPtr<UFOLDCharacterScreen> Weak(this);
+		if (!bUse) Widget->Accept = [Weak](UFOLDItemInstance* Source,FGameplayTag Where)
+		{
+			return Weak.IsValid() && Weak->IsActivated() && Weak->MoveItem(Source,Where);
+		};
+		Widget->Inspect = [Weak,Ref=TWeakObjectPtr<UFOLDItemInstance>(Item)]
+		{
+			if (!Weak.IsValid() || !Weak->IsActivated()) return;
+			Weak->Inspected = Ref;
+			Weak->Message.Reset();
+			Weak->Refresh();
+		};
+		return Widget->TakeWidget();
+	};
+	auto Rows = List();
+	bool bEmpty = true;
+	for (const auto& Entry : Bag.Items())
+	{
+		if (!Entry) continue;
+		const auto Equipped = Bag.Gear().SlotOf(Entry);
+		if (Bag.SupportsEquipment() && (Equipped==FOLDTags::MainHand || Equipped==FOLDTags::OffHand
+			|| Equipped==FOLDTags::BodyArmor)) continue;
+		bEmpty = false;
+		Rows->AddSlot()[SNew(SBox).HeightOverride(96)[Tile(Entry,{},TEXT(""))]];
+	}
+	if (bEmpty) Append(Rows,TEXT("Пусто"),Gold,9);
+	C.Put(bUse ? 26 : 29,bUse ? 40 : 39,64,288,Rows);
+	C.Arrows(bUse ? 99 : 103,bUse ? 41 : 37,Rows);
+	auto* Item = Inspected.Get();
+	if (bUse)
+	{
+		C.Art(Body(C.Theme,Actor),155,47,92,128);
+		C.Text(137,190,130,21,Actor.CharacterName(),11,Gold,true,HAlign_Center);
+		C.Text(130,216,145,23,Item ? ItemName(Item) : TEXT("Выберите предмет"),11,Ivory);
+		FFOLDCombatChoice Use;
+		Use.Item = Item;
+		Use.Action = EFOLDCombatAction::Use;
+		const auto View = Fight->Preview(&Actor,nullptr,Use);
+		const bool bCan = View.Result==EFOLDActionResult::Success;
+		C.Key(131,246,141,25,FString::Printf(TEXT("ПРИМЕНИТЬ · %d ОД"),View.Cost),[this]
+		{
+			FFOLDCombatChoice Choice;
+			Choice.Item = Inspected.Get();
+			Choice.Action = EFOLDCombatAction::Use;
+			Submit(Choice);
+		},bCan);
+		C.Text(125,277,151,23,!Message.IsEmpty() ? Message : bCan ? TEXT("На себя") : Title(View.Result),10,Gold);
+		C.RedKey(150,309,124,TEXT("ОТМЕНА"),[this]{ Back(); });
+		return Display(C);
+	}
+	C.Art(Body(C.Theme,Actor),138,41,60,100);
+	if (Bag.SupportsEquipment())
+	{
+		auto SlotView = [&](float X,float Y,FGameplayTag Tag,const FString& Caption)
+		{
+			C.Text(X,Y-22,90,20,Caption,10,Tag==Bag.Gear().ActiveHand() ? Ivory : Gold,true,HAlign_Center);
+			C.Put(X+3,Y+3,84,55,Tile(Bag.GetEquipped(Tag),Tag,TEXT("—")));
+		};
+		SlotView(126,181,FOLDTags::BodyArmor,TEXT("БРОНЯ"));
+		SlotView(124,271,FOLDTags::MainHand,TEXT("РУКА I"));
+		SlotView(218,271,FOLDTags::OffHand,TEXT("РУКА II"));
+		C.Put(23,331,84,27,Tile(nullptr,{},TEXT("↓ РЮКЗАК")));
+	}
+	auto Info = List();
+	const auto Stats = Instance->ReadStats();
+	Append(Info,Actor.CharacterName(),Gold);
+	Append(Info,TEXT("Здоровье     ")+HealthText(Actor));
+	Append(Info,FString::Printf(TEXT("Броня %d     Грузоподъёмность %d"),FFOLDCombatPlan::ArmorClass(*Instance),Stats.CarryWeight));
+	if (!Message.IsEmpty()) Append(Info,Message,Red);
+	if (Item)
+	{
+		Append(Info,FString::Printf(TEXT("%s × %d"),*ItemName(Item),Item->GetQuantity()),Ivory);
+		const auto Current = Bag.Gear().SlotOf(Item);
+		auto Offer = [&](FGameplayTag Where,const FString& Caption)
+		{
+			FFOLDCombatChoice Choice;
+			Choice.Action = Where.IsValid() ? EFOLDCombatAction::Equip : EFOLDCombatAction::Unequip;
+			Choice.Item = Item;
+			Choice.Slot = Where.IsValid() ? Where : Current;
+			const auto View = Fight->Preview(&Actor,nullptr,Choice);
+			const bool bCan = View.Result==EFOLDActionResult::Success;
+			Info->AddSlot()[Action(Line(Caption+(bCan ? FString::Printf(TEXT(" · %d ОД"),View.Cost) :
+				TEXT(" · ")+Title(View.Result)),10,Gold),[this,Where]{ MoveItem(Inspected.Get(),Where); },Caption,bCan)];
+		};
+		if (Current.IsValid()) Offer({},TEXT("Снять"));
+		else if (Bag.SupportsEquipment())
+		{
+			Offer(FOLDTags::MainHand,TEXT("В руку I"));
+			Offer(FOLDTags::OffHand,TEXT("В руку II"));
+			Offer(FOLDTags::BodyArmor,TEXT("Надеть"));
+			const auto Extra = Bag.Gear().ResolveSlot(*Item,{});
+			if (Extra.IsValid() && Extra!=FOLDTags::BodyArmor && Extra!=FOLDTags::MainHand && Extra!=FOLDTags::OffHand)
+				Offer(Extra,Label(Extra.GetTagName()));
+		}
+	}
+	else
+	{
+		const auto& A = Stats.Attributes;
+		Append(Info,FString::Printf(TEXT("СЛ %d   ВС %d   ВН %d   ХР %d"),A.Strength,A.Perception,A.Endurance,A.Charisma));
+		Append(Info,FString::Printf(TEXT("ИН %d   ЛВ %d   УД %d"),A.Intelligence,A.Agility,A.Luck));
+		Append(Info,TEXT("Выберите предмет или перетащите его в слот либо на кнопку рюкзака."),Ivory,10);
+	}
+	C.Put(247,42,209,182,Info);
+	C.Key(124,339,96,23,TEXT("ПРИМЕНИТЬ"),[this]{ Navigate(EPage::UseOn); });
+	C.Key(222,339,82,23,TEXT("КОЛ-ВО"),[this]{ Navigate(EPage::Amount); },Item!=nullptr);
+	C.Key(306,339,75,23,TEXT("ТАЙМЕР"),[this]{ Navigate(EPage::Timer); },Item!=nullptr);
+	C.RedKey(358,315,120,TEXT("ГОТОВО"),[this]{ Back(); });
+	Display(C);
+}

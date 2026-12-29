@@ -16,6 +16,14 @@ namespace
 {
 	using EPlanAction = EFOLDCombatAction;
 	using EPlanResult = EFOLDActionResult;
+}
+
+int32 FFOLDCombatPlan::ArmorClass(const UFOLDCharacterInstance& Character)
+{
+	const auto* Suit = Character.Inventory->GetEquipped(FOLDTags::BodyArmor);
+	const auto* Armor = Suit ? Suit->Fragment<UFOLDArmorFragment>() : nullptr;
+	return FMath::Clamp(Character.ReadStats().ArmorClass, 0, 1000)
+		+ (Armor ? FMath::Clamp(Armor->ArmorClass, 0, 1000) : 0);
 
 	bool ValidMode(const FFOLDAttackMode& Mode)
 	{
@@ -112,11 +120,10 @@ void FFOLDCombatPlan::Calculate(const AFOLDCharacter& Source, const AFOLDCharact
 	const auto* Attacker = Source.CharacterExtension->GetCharacterInstance();
 	const auto* Defender = Target.CharacterExtension->GetCharacterInstance();
 	const auto Offense = Attacker->ReadStats();
-	const auto Defense = Defender->ReadStats();
 	const auto* Rules = GetDefault<UFOLDCombatRules>();
 	Factors.Skill = Offense.Skills.FindRef(Mode.Skill);
 	Factors.Accuracy = FMath::Clamp(Mode.Accuracy, -1000, 1000) - Source.Combat->AccuracyPenalty();
-	Factors.ArmorClass = FMath::Clamp(Defense.ArmorClass, 0, 1000);
+	Factors.ArmorClass = ArmorClass(*Defender);
 	Factors.Distance = Distance;
 	Factors.Perception = Offense.Attributes.Perception;
 	Factors.StrengthDeficit = FMath::Max(0, FMath::Clamp(Mode.RequiredStrength, 0, 100) - Offense.Attributes.Strength);
@@ -136,7 +143,6 @@ void FFOLDCombatPlan::Calculate(const AFOLDCharacter& Source, const AFOLDCharact
 	const auto* Suit = Defender->Inventory->GetEquipped(FOLDTags::BodyArmor);
 	if (const auto* Armor = Suit ? Suit->Fragment<UFOLDArmorFragment>() : nullptr)
 	{
-		Factors.ArmorClass += FMath::Clamp(Armor->ArmorClass, 0, 1000);
 		const auto Protection = Armor->Protection.FindRef(Mode.DamageType);
 		Factors.Threshold = Protection.Threshold;
 		Factors.Resistance = FMath::Clamp(Protection.Resistance, -100, 100);

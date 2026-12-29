@@ -7,7 +7,7 @@ public class FOLDEditor : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PrivateDependencyModuleNames.AddRange(new[]
 		{
-			"Core", "CoreUObject", "Engine", "EngineSettings", "AssetRegistry", "FalloutOld",
+			"Core", "CoreUObject", "Engine", "EngineSettings", "AssetRegistry", "FalloutOld", "Json", "ImageCore",
 			"GameplayAbilities", "GameplayTags", "GameplayTasks", "UMG", "CommonUI",
 			"UIExtension", "EnhancedInput", "SlateCore", "InputCore", "UnrealEd", "NavigationSystem", "AIModule", "DeveloperSettings"
 		});

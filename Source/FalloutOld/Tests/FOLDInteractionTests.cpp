@@ -59,6 +59,9 @@ bool FFOLDInteractionRulesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Requires player"), Option.Allows(Tags, Scope));
 	Tags.AddTag(FOLDTags::Player);
 	TestTrue(TEXT("Valid option"), Option.Allows(Tags, Scope));
+	Option.Label = FText::FromString(TEXT(" \t "));
+	TestFalse(TEXT("Whitespace has no menu slot"), Option.Allows(Tags, Scope));
+	Option.Label = FText::FromString(TEXT("Use"));
 	auto& Check = Option.Condition.Rules.Groups.AddDefaulted_GetRef().Checks.AddDefaulted_GetRef();
 	Check.Source = EFOLDValue::Fact;
 	Check.Tag = FOLDTags::Use;

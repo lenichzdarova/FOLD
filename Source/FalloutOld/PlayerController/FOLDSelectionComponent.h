@@ -18,6 +18,8 @@ public:
 	UFUNCTION(BlueprintPure, Category="Party")
 	AActor* GetSelected() const;
 
+	DECLARE_MULTICAST_DELEGATE(FSelectionChanged);
+	FSelectionChanged OnSelectionChanged;
 	UFOLDHeroComponent* ResolveHero();
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 

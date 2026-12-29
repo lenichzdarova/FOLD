@@ -19,6 +19,8 @@
 #include "UI/FOLDInteractionPopup.h"
 #include "UI/FOLDMenuScreen.h"
 #include "UI/FOLDNoticeWidget.h"
+#include "UI/FOLDCharacterConsole.h"
+#include "UI/FOLDStartMenu.h"
 #include "UI/PartySidePanel/CharacterPortraitView.h"
 #include "UI/PartySidePanel/PartyView.h"
 #include "UIExtensionSystem.h"
@@ -47,6 +49,10 @@ bool FFOLDUIBootstrapTest::RunTest(const FString& Parameters)
 		TEXT("/Game/Blueprints/UI/PartySidePanel/WBP_PlayerPartyView.WBP_PlayerPartyView_C")));
 	TestNotNull(TEXT("Load portrait with its native parent"), LoadClass<UCharacterPortraitView>(nullptr,
 		TEXT("/Game/Blueprints/UI/PartySidePanel/WBP_CharacterPortraitView.WBP_CharacterPortraitView_C")));
+	TestTrue(TEXT("Party and character screens are hosted by CommonUI"),
+		UFOLDCharacterScreen::StaticClass()->IsChildOf(UCommonActivatableWidget::StaticClass()));
+	TestTrue(TEXT("HUD remains a player extension"),
+		UFOLDCharacterConsole::StaticClass()->IsChildOf(UUserWidget::StaticClass()));
 
 	const auto HUDInput = GetDefault<UFOLDHUDLayout>()->GetDesiredInputConfig();
 	const auto DialogueInput = GetDefault<UFOLDDialogueScreen>()->GetDesiredInputConfig();
@@ -96,13 +102,21 @@ bool FFOLDUIExtensionTest::RunTest(const FString& Parameters)
 	{
 		auto* Owner = NewObject<UObject>();
 		auto* Other = NewObject<UObject>();
+		auto* Experience = NewObject<UFOLDExperienceDefinition>();
+		auto& Entry = Experience->HUDWidgets.AddDefaulted_GetRef();
+		Entry.Point = FOLDTags::HUDNotices;
+		Entry.Widget = UFOLDNoticeWidget::StaticClass();
+		FString Error;
+		TestTrue(TEXT("Temporary HUD module"), Experience->ValidateConfiguration(Error));
 		int32 Added = 0;
 		int32 Removed = 0;
-		auto Register = [Extensions](UObject* Context)
+		auto Register = [Extensions,&Entry](UObject* Context)
 		{
 			return Extensions->RegisterExtensionAsWidgetForContext(
-				FOLDTags::HUDNotices, Context, UFOLDNoticeWidget::StaticClass(), -1);
+				Entry.Point, Context, Entry.Widget, -1);
 		};
+	CheckRouting(NewObject<UFOLDCharacterScreen>());
+	CheckRouting(NewObject<UFOLDStartMenu>());
 		auto Widget = Register(Owner);
 		auto Point = Extensions->RegisterExtensionPointForContext(
 			FOLDTags::HUDNotices, Owner, EUIExtensionPointMatch::ExactMatch, { UUserWidget::StaticClass() },
@@ -119,10 +133,16 @@ bool FFOLDUIExtensionTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Other context cannot remove our widget"), Removed, 0);
 		Widget.Unregister();
 		TestEqual(TEXT("Owned widget removed once"), Removed, 1);
+		for (int32 Cycle = 0; Cycle < 10; ++Cycle)
+		{
+			auto Temporary = Register(Owner);
+			Temporary.Unregister();
+		}
+		TestEqual(TEXT("Balanced after cycling"), Removed, 11);
 		Point.Unregister();
 		auto Next = Register(Owner);
 		Next.Unregister();
-		TestEqual(TEXT("Released point stays silent"), Added, 1);
+		TestEqual(TEXT("Released point stays silent"), Added, 11);
 	}
 	else
 	{

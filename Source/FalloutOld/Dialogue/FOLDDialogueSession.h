@@ -18,6 +18,7 @@ struct FALLOUTOLD_API FFOLDResponse
 	FText Reason;
 	bool bEnabled = false;
 	bool bPreviouslyChosen = false;
+	bool bOpensTrade = false;
 };
 
 struct FALLOUTOLD_API FFOLDConversationView
@@ -25,6 +26,7 @@ struct FALLOUTOLD_API FFOLDConversationView
 	FText Speaker;
 	FText Line;
 	FText Notice;
+	int32 Step = 0;
 	TArray<FFOLDResponse> Responses;
 	TArray<FString> Diagnostics;
 	bool HasEnabledResponse() const

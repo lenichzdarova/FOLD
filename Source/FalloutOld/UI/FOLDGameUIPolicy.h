@@ -10,6 +10,13 @@ UCLASS()
 class FALLOUTOLD_API UFOLDUIManagerSubsystem : public UGameUIManagerSubsystem
 {
 	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
+private:
+	UPROPERTY(Transient)
+	TObjectPtr<class UFOLDRetroTheme> Theme;
 };
 
 UCLASS()

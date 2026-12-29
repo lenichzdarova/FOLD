@@ -95,7 +95,10 @@ void UFOLDInteractionPresenter::SendCommand(const FFOLDInteractionOption* Choice
 	if (Choice) Request.Choice = *Choice;
 	const auto* PC = Cast<APlayerController>(GetOwner());
 	const bool bQueue = PC && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
-	Hero->Submit(Request, bQueue);
+	if (!Hero->Submit(Request, bQueue).IsValid())
+	{
+		ShowNotice(NSLOCTEXT("FOLD", "CommandRejected", "Не удалось поставить команду в очередь."));
+	}
 }
 
 void UFOLDInteractionPresenter::ShowNotice(const FText& Message)

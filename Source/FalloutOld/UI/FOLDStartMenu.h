@@ -5,8 +5,14 @@
 #include "FOLDStartMenu.generated.h"
 
 class UButton;
+class SBox;
+enum class EFOLDSlotResult : uint8;
 
-// A minimal front end for maps without a campaign or gameplay input.
+namespace FOLDRetro
+{
+	FString SlotMessage(EFOLDSlotResult Result);
+}
+
 UCLASS()
 class FALLOUTOLD_API UFOLDStartMenu : public UFOLDMenuScreen
 {
@@ -14,18 +20,40 @@ class FALLOUTOLD_API UFOLDStartMenu : public UFOLDMenuScreen
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeOnActivated() override;
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
+
+private:
+	void Show(const FString& Error={});
+	void StartGame();
+	TSharedPtr<SBox> Host;
+};
+
+UCLASS()
+class UFOLDRetroConfirm : public UFOLDMenuScreen
+{
+	GENERATED_BODY()
+
+public:
+	static void Ask(APlayerController* Controller,const FString& Title,const FString& Detail,TFunction<void()> Accept);
+
+protected:
+	virtual void NativeOnInitialized() override;
+	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
 	virtual UWidget* NativeGetDesiredFocusTarget() const override;
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 
 private:
 	UFUNCTION()
-	void StartGame();
-
-	UFUNCTION()
-	void QuitGame();
+	void Cancel();
 
 	UPROPERTY(Transient)
-	TObjectPtr<UButton> PlayButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> QuitButton;
+	TObjectPtr<UButton> CancelButton;
+	TSharedPtr<SBox> Host;
+	FString Prompt;
+	FString Explanation;
+	TFunction<void()> Confirm;
 };

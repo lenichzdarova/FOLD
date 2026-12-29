@@ -35,6 +35,7 @@ bool UFOLDSelectionComponent::SelectMember(AActor* Actor)
 	{
 		NoticeHandle = Hero->OnNotice.AddUObject(Presenter, &UFOLDInteractionPresenter::ShowNotice);
 	}
+	OnSelectionChanged.Broadcast();
 	return true;
 }
 
@@ -43,7 +44,7 @@ UFOLDHeroComponent* UFOLDSelectionComponent::ResolveHero()
 	if (!IsPartyMember(GetSelected()))
 	{
 		ClearSelection();
-		SelectMember(UFOLDStatics::GetPlayerCharacter(GetWorld()));
+		if (!SelectMember(UFOLDStatics::GetPlayerCharacter(GetWorld()))) OnSelectionChanged.Broadcast();
 	}
 	return Selected.Get();
 }

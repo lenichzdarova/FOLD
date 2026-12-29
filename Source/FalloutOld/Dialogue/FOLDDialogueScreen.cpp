@@ -6,49 +6,82 @@
 #include "Engine/World.h"
 #include "InputCoreTypes.h"
 #include "Widgets/SNullWidget.h"
-#include "Widgets/Layout/SBorder.h"
+#include "UI/FOLDRetroCanvas.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SScaleBox.h"
-#include "Styling/CoreStyle.h"
+
 
 TSharedRef<SWidget> UFOLDDialogueScreen::RebuildWidget()
 {
-	return SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.004f, 0.006f, 0.004f, 0.72f))
-		.Padding(24.f)
-		[
-			SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
-			[SAssignNew(ContentBox, SBox)]
-		];
+	// CommonUI registers the screen with its input router during the base rebuild.
+	Super::RebuildWidget();
+	return SAssignNew(ContentBox,SBox);
 }
 
 void UFOLDDialogueScreen::Present(const FFOLDConversationView& View, UTexture2D* Texture)
 {
 	Portrait = Texture;
-	Choices = View.Responses;
+	if (Transcript.IsEmpty() || View.Step!=Current.Step)
+	{
+		if (!PendingReply.IsEmpty()) Transcript.Add(TEXT("› ")+PendingReply);
+		Transcript.Add(View.Speaker.ToString()+TEXT("\n")+View.Line.ToString());
+	}
+	PendingReply.Reset();
+	Current = View;
+	Render();
+}
+
+void UFOLDDialogueScreen::Render()
+{
 	if (!ContentBox) return;
+	bReview = false;
 	const TWeakObjectPtr<UFOLDDialogueScreen> Weak(this);
-	ContentBox->SetContent(FOLDDialoguePanel::Build(View, Texture,
-		[Weak](FFOLDChoiceToken Token) { if (Weak.IsValid()) Weak->SelectReply(Token); },
-		[Weak]() { if (Weak.IsValid()) Weak->DeactivateWidget(); }));
+	ContentBox->SetContent(FOLDDialoguePanel::Build(Current,Portrait,
+		[Weak](FFOLDChoiceToken Token){ if (Weak.IsValid()) Weak->SelectReply(Token); },
+		[Weak]{ if (Weak.IsValid()) Weak->DeactivateWidget(); },
+		[Weak]{ if (Weak.IsValid()) Weak->Review(); },this));
 	if (IsActivated()) RequestRefreshFocus();
+}
+
+void UFOLDDialogueScreen::Review()
+{
+	if (!ContentBox || !IsActivated()) return;
+	bReview = true;
+	FOLDRetro::FFOLDRetroCanvas C(TEXT("Review"));
+	auto Rows = FOLDRetro::List();
+	for (const FString& Entry : Transcript)
+		FOLDRetro::Append(Rows,Entry,Entry.StartsWith(TEXT("›")) ? FOLDRetro::Gold : FOLDRetro::Green,12);
+	C.Put(63,57,482,304,Rows);
+	C.Arrows(562,314,Rows);
+	C.RedKey(478,424,140,TEXT("ГОТОВО"),[this]{ Render(); });
+	ContentBox->SetContent(C.Finish(this));
+	RequestRefreshFocus();
 }
 
 void UFOLDDialogueScreen::SelectReply(FFOLDChoiceToken Token)
 {
-	if (!IsActivated() || !GetWorld()) return;
+	if (!IsActivated() || !GetWorld() || bReview) return;
+	const auto* Response = Current.Responses.FindByPredicate([Token](const FFOLDResponse& Row)
+	{
+		return Row.bEnabled && Row.Token.Session==Token.Session && Row.Token.Step==Token.Step && Row.Token.Reply==Token.Reply;
+	});
+	if (!Response) return;
+	PendingReply = Response->Text.ToString();
 	if (auto* System = GetWorld()->GetSubsystem<UFOLDDialogueSubsystem>()) System->Choose(Token);
 }
 
 FReply UFOLDDialogueScreen::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
+	if (bReview && (Event.GetKey()==EKeys::Escape || Event.GetKey()==EKeys::Gamepad_FaceButton_Right))
+	{
+		if (!Event.IsRepeat()) Render();
+		return FReply::Handled();
+	}
 	static const TArray<FKey> Keys{ EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five,
 		EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
 	const int32 Index = Keys.IndexOfByKey(Event.GetKey());
-	if (Choices.IsValidIndex(Index))
+	if (!bReview && Current.Responses.IsValidIndex(Index))
 	{
-		if (!Event.IsRepeat() && Choices[Index].bEnabled) SelectReply(Choices[Index].Token);
+		if (!Event.IsRepeat() && Current.Responses[Index].bEnabled) SelectReply(Current.Responses[Index].Token);
 		return FReply::Handled();
 	}
 	return Super::NativeOnKeyDown(Geometry, Event);
@@ -56,7 +89,10 @@ FReply UFOLDDialogueScreen::NativeOnKeyDown(const FGeometry& Geometry, const FKe
 
 void UFOLDDialogueScreen::NativeOnDeactivated()
 {
-	Choices.Reset();
+	Current = {};
+	Transcript.Reset();
+	PendingReply.Reset();
+	bReview = false;
 	Portrait = nullptr;
 	if (ContentBox) ContentBox->SetContent(SNullWidget::NullWidget);
 	if (auto* System = GetWorld() ? GetWorld()->GetSubsystem<UFOLDDialogueSubsystem>() : nullptr)
