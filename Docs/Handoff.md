@@ -71,3 +71,5 @@ python Tools/Verify.py --ue "F:\Unreal Engine 5\UE_5.8" --validate-only
 ## Нижняя панель HUD
 
 В ветке codex/field-console поверх 3e2a9be изменены UFOLDCharacterConsole и встроенный HUDLayout. [Макет](Architecture/FieldConsole.jpg) показывает цель оформления. Сборка UE, Automation и PIE этой версии ещё не подтверждены. На полигоне проверь сообщения, выбор героя, обе руки, перезарядку, расход ОД, ожидание и конец хода. Проверь клики по панели, возврат из четырёх меню, смену карты и отсутствие дублей подписок. Сравни 1280×720 и 1920×1080.
+
+Макеты и 26 отдельных PNG находятся в [ArtSource/UI/FieldConsole](../ArtSource/UI/FieldConsole/README.md). Используй их для интеграции трёх экранов по #12. Проверена внешняя сборка макетов. Импорт Texture2D и проверка в UE ещё впереди.

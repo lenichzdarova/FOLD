@@ -1,0 +1,224 @@
+{
+  "states": {
+    "normal": {
+      "tint": 1
+    },
+    "hovered": {
+      "tint": 1.28
+    },
+    "pressed": {
+      "tint": 0.78,
+      "offsetY": 2
+    },
+    "disabled": {
+      "tint": 0.46
+    },
+    "focused": {
+      "outline": "#ffbf5d"
+    }
+  },
+  "colors": {
+    "text": "#abe982",
+    "heading": "#ffbf5d",
+    "key": "#f1d9a8",
+    "muted": "#aaa28b"
+  },
+  "assets": {
+    "Amber": {
+      "file": "PNG/Amber.png",
+      "width": 335,
+      "height": 337,
+      "drawAs": "Image"
+    },
+    "ButtonRed": {
+      "file": "PNG/ButtonRed.png",
+      "width": 375,
+      "height": 350,
+      "drawAs": "Image"
+    },
+    "Counter": {
+      "file": "PNG/Counter.png",
+      "width": 498,
+      "height": 274,
+      "drawAs": "Image"
+    },
+    "Courier": {
+      "file": "PNG/Courier.png",
+      "width": 448,
+      "height": 448,
+      "drawAs": "Image"
+    },
+    "Dial": {
+      "file": "PNG/Dial.png",
+      "width": 335,
+      "height": 350,
+      "drawAs": "Image"
+    },
+    "Fist": {
+      "file": "PNG/Fist.png",
+      "width": 335,
+      "height": 360,
+      "drawAs": "Image"
+    },
+    "Guard": {
+      "file": "PNG/Guard.png",
+      "width": 448,
+      "height": 448,
+      "drawAs": "Image"
+    },
+    "Inset": {
+      "file": "PNG/Inset.png",
+      "width": 737,
+      "height": 421,
+      "drawAs": "Box",
+      "marginXY": [
+        0.13,
+        0.18
+      ]
+    },
+    "Key": {
+      "file": "PNG/Key.png",
+      "width": 496,
+      "height": 274,
+      "drawAs": "Box",
+      "marginXY": [
+        0.24,
+        0.34
+      ]
+    },
+    "KeyBrass": {
+      "file": "PNG/KeyBrass.png",
+      "width": 496,
+      "height": 257,
+      "drawAs": "Box",
+      "marginXY": [
+        0.24,
+        0.34
+      ]
+    },
+    "KeyRed": {
+      "file": "PNG/KeyRed.png",
+      "width": 497,
+      "height": 274,
+      "drawAs": "Box",
+      "marginXY": [
+        0.24,
+        0.34
+      ]
+    },
+    "Knife": {
+      "file": "PNG/Knife.png",
+      "width": 345,
+      "height": 360,
+      "drawAs": "Image"
+    },
+    "LampBed": {
+      "file": "PNG/LampBed.png",
+      "width": 498,
+      "height": 257,
+      "drawAs": "Box",
+      "marginXY": [
+        0.16,
+        0.36
+      ]
+    },
+    "Medic": {
+      "file": "PNG/Medic.png",
+      "width": 448,
+      "height": 448,
+      "drawAs": "Image"
+    },
+    "Monitor": {
+      "file": "PNG/Monitor.png",
+      "width": 496,
+      "height": 283,
+      "drawAs": "Image"
+    },
+    "Off": {
+      "file": "PNG/Off.png",
+      "width": 345,
+      "height": 337,
+      "drawAs": "Image"
+    },
+    "On": {
+      "file": "PNG/On.png",
+      "width": 375,
+      "height": 337,
+      "drawAs": "Image"
+    },
+    "Pistol": {
+      "file": "PNG/Pistol.png",
+      "width": 375,
+      "height": 360,
+      "drawAs": "Image"
+    },
+    "PortraitFrame": {
+      "file": "PNG/PortraitFrame.png",
+      "width": 737,
+      "height": 420,
+      "drawAs": "Box",
+      "marginXY": [
+        0.13,
+        0.18
+      ]
+    },
+    "Screw": {
+      "file": "PNG/Screw.png",
+      "width": 345,
+      "height": 350,
+      "drawAs": "Image"
+    },
+    "Steel": {
+      "file": "PNG/Steel.png",
+      "width": 498,
+      "height": 283,
+      "drawAs": "Box",
+      "marginXY": [
+        0.13,
+        0.18
+      ]
+    },
+    "Terminal": {
+      "file": "PNG/Terminal.png",
+      "width": 737,
+      "height": 421,
+      "drawAs": "Box",
+      "marginXY": [
+        0.12,
+        0.18
+      ]
+    },
+    "Unknown": {
+      "file": "PNG/Unknown.png",
+      "width": 448,
+      "height": 448,
+      "drawAs": "Image"
+    },
+    "Vent": {
+      "file": "PNG/Vent.png",
+      "width": 497,
+      "height": 257,
+      "drawAs": "Image"
+    },
+    "WeaponWell": {
+      "file": "PNG/WeaponWell.png",
+      "width": 497,
+      "height": 283,
+      "drawAs": "Box",
+      "marginXY": [
+        0.13,
+        0.18
+      ]
+    },
+    "Window": {
+      "file": "PNG/Window.png",
+      "width": 737,
+      "height": 421,
+      "drawAs": "Box",
+      "marginXY": [
+        0.18,
+        0.16
+      ]
+    }
+  }
+}
