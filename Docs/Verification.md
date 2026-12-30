@@ -1,5 +1,28 @@
 # Проверка FOLD на Unreal Engine 5.8
 
+## M0 · контрольный прогон 30 декабря 2026
+
+UE 5.8.4 CL 58902052, Windows x64, 919b1f9 из codex/m0-baseline. Испытания проведены в Saved/QA/M0 из git archive. Пакеты взяты из Git до любой генерации. После первого прогона добавлены только FOLDSettlementBindingsTests.cpp и обязательная запись в Tools/Verify.py. См. [маршруты M0](M0.md). Пути в таблице относительно Saved/QA. Журналы, профили и снимки не входят в Git.
+
+| Проверка | Результат и доказательство |
+|---|---|
+| Verify.py --source-only и unittest discover -s Tools | 143 заголовка, сначала 89, затем 90 объявлений. Оба раза 6 тестов Python успешны. При добавлении Bindings первая проверка отклонила отсутствие в EXPECTED_TESTS. Запись добавлена перед повтором |
+| Verify.py --ue … --validate-only | FalloutOldEditor Win64 Development 1401,10 с, ValidateOnly успешно, Automation 89 успешных, 0 упавших, 0 пропущенных. M0/Saved/Automation/FOLD-bpgqwcyh/{Build.log,Validate.log,Automation.log,index.json} |
+| Тот же вызов с --no-unity | Сборка без Unity 1925,72 с, ValidateOnly успешно, Automation 90/0/0 с Bindings. M0/Saved/Automation/FOLD-0t8tfrs6. Проверены Save.Recovery, RoundTrip и WorldRestore |
+| CompileAllBlueprints -ProjectOnly | BPM0.log, код 0, 0 ошибок и предупреждений, 305 записей о компиляции, из них 17 из /Game |
+| RetroPIE.py с пятью --size | 185/185, M0/Saved/Automation/Retro_9612y9oi/PIE.log. 1920×1080, 1280×720, 1280×1024, 3440×1440, 3840×2160. Это проверка PNG, окна и фокуса. В Base2 до первого клика focus=0. В Runs и матрице после активации viewport focus=1. Внешний вывод RetroM0.txt содержал сообщение о приёме данных, скрипт завершился с кодом 0 |
+| Автоматизированный PIE | Base.log остановился при обращении к отсутствующему Python get_pawn, исправлен тестовый сценарий, повтор Base2.log. Runs.log, Checks.log, Turn.log, Retake.log, Fight.log. Неверные координаты запрошенного пути за пределами карты в Checks заменены точками внутри Range в Turn |
+| RunUAT BuildCookRun -platform=Win64 -clientconfig=Development -build -skipbuildeditor -cook -stage -pak -archive -map=L_FOLDRange+L_FOLDSettlement+L_FOLDDepot+Transition | Успех, код 0, 430,11 с, CookM0.log. Исполняемый файл Windows/FalloutOld/Binaries/Win64/FalloutOld.exe, SHA-256 3d51da585abd35e63b63d06cf799e1adef5576f6ed60b2e200957b3a301af03d |
+| Видимая Development | LiveZero.log. С помощью мыши через окно приложения от меню до возврата из Depot и загрузки слота. Консоль и принудительная смена уровня не использовались |
+
+### Автономные запуски Win64
+
+В первых запусках до получения 56f301a использован каталог ArchiveM0. По сообщению владельца появился запрос брандмауэра. В GameM0Retry.log у PID 25248 проверены фактический путь ArchiveM0/Windows/FalloutOld/Binaries/Win64/FalloutOld.exe и слушатель TCP 0.0.0.0 на 33176. Журнал LogTrace сообщает Control listening on port 33176. В установленном UE Writer_ControlListen переходит с 1985 на свободный порт. Параметр -NoTraceServer предотвращает автоматический запуск сервера, но встроенное управление Trace продолжает слушать. Изменений Windows, правил доступа и настроек обычной игры нет.
+
+После выхода процессов полный комплект перенесён в D:\MyProjects\FOLD\Saved\QA\Run\Windows. Из корня выполнить python Tools/Win64Smoke.py Boot01, затем python Tools/Win64Smoke.py Boot02 --map L_FOLDRange с новыми именами. Скрипт запускает вложенный exe напрямую, отделяет профиль, требует последовательность Transition, выбранная карта, завершение загрузочного экрана, выход с кодом 0. Встроенный предел 15 секунд игрового времени, внешний 120 секунд. Автопереход по команде не засчитывается как прохождение меню.
+
+BootM0A.log, PID 33472, поселение, порт 38428. BootM0B.log, PID 24612, полигон, порт 35860. Оба прогона завершились автоматически. В списке окон при выборочном наблюдении системных запросов не было. Видимая партия LiveZero открылась с того же пути без взаимодействия с системными окнами. Отсутствие кратковременного запроса на всём интервале не доказано.
+
 ## M1 · авторинг 30 декабря 2026
 
 Ветка codex/night-shift, родитель 919b1f9, Windows x64, UE 5.8.4 CL 58902052. [Результат разработки и маршруты](M1.md). По указанию владельца тестирование отложено. Приёмки M0 и M1 нет.
