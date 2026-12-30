@@ -171,6 +171,8 @@ void UFOLDCommunity::Pulse()
 	auto* State = GI->GetSubsystem<UFOLDWorldStateSubsystem>();
 	auto* Player = Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(World));
 	if (!State || !Player || Player->Health->bDead || !State->Advance(1)) return;
+	UFOLDStatics::RefreshAvailability(*World);
+	const auto* Party = UFOLDStatics::GetPlayerParty(World);
 
 	// Commands may create or destroy residents during callbacks.
 	TArray<TWeakObjectPtr<AFOLDCharacter>> Residents;
@@ -200,7 +202,9 @@ void UFOLDCommunity::Pulse()
 		FVector Goal;
 		if (bFollower)
 		{
-			if (!Profile->GetFollowGoal(*Player, Actor->GetNavAgentLocation(), Goal)) continue;
+			const auto* Group = Party ? Party->GetOrder().Find(Actor->GetEntityInstance()->GetInstanceID()) : nullptr;
+			const auto* Leader = Group ? UFOLDStatics::PartyActor(World, Group->Leader) : nullptr;
+			if (!Leader || Leader == Actor || !Profile->GetFollowGoal(*Leader, Actor->GetNavAgentLocation(), Goal)) continue;
 		}
 		else
 		{

@@ -138,7 +138,7 @@ void FFOLDRuleScope::Capture(FFOLDRuleContext& Out) const
 		for (FGuid ID : Party->GetMembers())
 		{
 			const auto* Member = Registry->FindCharacter(ID);
-			if (!Member || Member == Hero) continue;
+			if (!Member || ID == Party->GetPlayerID()) continue;
 			if (auto* Type = Cast<UFOLDCharacterDefinition>(Member->GetDefinition())) Out.Companions.Add(Type);
 		}
 	}

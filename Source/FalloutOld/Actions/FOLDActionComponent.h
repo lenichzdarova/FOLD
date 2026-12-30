@@ -83,6 +83,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Action")
 	void CancelActive();
+	void ReleaseControl(bool bKeepMove);
 	void Shutdown();
 	bool OwnsAbility(FGameplayAbilitySpecHandle Handle) const { return Handle.IsValid() && Handle == ActiveHandle; }
 

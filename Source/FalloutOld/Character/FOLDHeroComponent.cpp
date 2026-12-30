@@ -4,10 +4,15 @@
 #include "Actions/FOLDActionComponent.h"
 #include "GameFramework/PlayerController.h"
 
-void UFOLDHeroComponent::Assign(APlayerController* Player)
+void UFOLDHeroComponent::Assign(APlayerController* Player, bool bKeepMove)
 {
-	if (LocalPlayer.IsValid() && Player != LocalPlayer.Get()) Cancel();
+	const bool bRelease = LocalPlayer.IsValid() && Player != LocalPlayer.Get();
 	LocalPlayer = Player;
+	if (bRelease)
+	{
+		if (auto* Actions = GetOwner()->FindComponentByClass<UFOLDActionComponent>())
+			Actions->ReleaseControl(bKeepMove);
+	}
 }
 
 FGuid UFOLDHeroComponent::Submit(const FFOLDActionRequest& Request, bool bQueue)

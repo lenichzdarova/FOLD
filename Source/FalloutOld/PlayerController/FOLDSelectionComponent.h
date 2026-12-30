@@ -5,6 +5,7 @@
 #include "FOLDSelectionComponent.generated.h"
 
 class UFOLDHeroComponent;
+class AFOLDCharacter;
 
 UCLASS(BlueprintType)
 class FALLOUTOLD_API UFOLDSelectionComponent : public UActorComponent
@@ -24,7 +25,8 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	void ClearSelection();
+	bool Assign(AFOLDCharacter* Actor);
+	void ClearSelection(bool bKeepMove = false);
 	TWeakObjectPtr<UFOLDHeroComponent> Selected;
 	FDelegateHandle NoticeHandle;
 };

@@ -46,6 +46,63 @@
 
 namespace FOLDPlayProbe
 {
+	// Editor-only fixture. Keep campaign assets unchanged and recruit through the normal limit.
+	bool MakeSquad(UWorld& World)
+	{
+		auto* Party = UFOLDStatics::GetPlayerParty(&World);
+		auto* Registry = World.GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>();
+		auto* State = World.GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+		auto* Spawner = World.GetSubsystem<UFOLDEntitySpawnSubsystem>();
+		if (!Party || Party->GetMembers().Num() != 1 || !State || !Spawner || !Registry) return false;
+		auto* Player = Registry->FindCharacter(Party->GetPlayerID());
+		if (!Player || !Player->GetRepresentation()) return false;
+		if (Player->ReadStats().CompanionLimit < 5)
+		{
+			FFOLDAttributes Allocation;
+			Allocation.Charisma = 10;
+			if (!Player->FinalizeCreation(Allocation, {}) || Player->ReadStats().CompanionLimit < 5) return false;
+		}
+		const TCHAR* Types[] = { TEXT("DA_FieldMedic"), TEXT("DA_RangeHero"), TEXT("DA_Player"),
+			TEXT("DA_Merchant"), TEXT("DA_CheckpointGuard") };
+		const FVector Origin = Player->GetRepresentation()->GetActorLocation();
+		for (int32 I = 0; I < UE_ARRAY_COUNT(Types); ++I)
+		{
+			const FString Path = FString::Printf(TEXT("/Game/Characters/Definitions/%s.%s"), Types[I], Types[I]);
+			auto* Type = LoadObject<UFOLDCharacterDefinition>(nullptr, *Path);
+			if (!Type) return false;
+			auto* Instance = Registry->ResolveCharacter(FGuid::NewGuid(), Type);
+			const FVector Delta(140 * (I/3), (I%3 - 1) * 145, 0);
+			if (!Instance || !Spawner->SpawnCharacter(Instance, nullptr, FTransform(Origin + Delta + FVector(135,0,0)))
+				|| !State->SetCompanion(Instance, true)) return false;
+		}
+		return true;
+	}
+
+	void DescribeOrder(UWorld& World)
+	{
+		const auto* Party = UFOLDStatics::GetPlayerParty(&World);
+		if (!Party) return;
+		const auto Roster = Party->GetMembers();
+		const auto& Order = Party->GetOrder();
+		auto Label = [&Roster](FGuid ID) { return TCHAR('A' + Roster.Find(ID)); };
+		FString State;
+		for (const auto& Group : Order.Groups)
+		{
+			if (!State.IsEmpty()) State += TEXT(" / ");
+			for (FGuid ID : Group.Members) State.AppendChar(Label(ID));
+			State += FString::Printf(TEXT(":%c:%d"), Label(Group.Leader), int32(Group.Formation));
+		}
+		UE_LOG(LogTemp, Display, TEXT("FOLD order %s active=%c rev=%llu valid=%d"), *State, Label(Order.Active),
+			Party->GetRevision(), Order.Matches(Roster));
+		for (FGuid ID : Roster)
+		{
+			const auto* Actor = UFOLDStatics::PartyActor(&World, ID);
+			if (Actor) UE_LOG(LogTemp, Display, TEXT("FOLD member %c %s %s move=%d dead=%d"), Label(ID),
+				*ID.ToString(), *Actor->GetActorLocation().ToCompactString(), Actor->Actions->GetActiveID().IsValid(),
+				Actor->Health->bDead);
+		}
+	}
+
 	void Snapshot(UWorld* World)
 	{
 		auto* Game = World->GetGameInstance();
@@ -55,7 +112,7 @@ namespace FOLDPlayProbe
 		const auto& Sim = Save->Simulation;
 		const auto* Party = UFOLDStatics::GetPlayerParty(World);
 		UE_LOG(LogTemp, Display, TEXT("FOLD snapshot map=%s minutes=%lld leader=%s karma=%d settlers=%d facts=%s quests=%d events=%d"),
-			*World->GetName(), Sim.Minutes, Party ? *Party->GetLeaderID().ToString() : TEXT("-"), Sim.Karma,
+			*World->GetName(), Sim.Minutes, Party ? *Party->GetPlayerID().ToString() : TEXT("-"), Sim.Karma,
 			Sim.Reputation.FindRef(FOLDTags::Settlers), *Sim.Facts.ToStringSimple(), Save->Stories.Num(), Sim.Events.Num());
 		if (Party)
 			for (const FGuid ID : Party->GetMembers())
@@ -161,6 +218,34 @@ namespace FOLDPlayProbe
 				if (Peer) Peer->SetActorLabel(TEXT("Peer"), false);
 				return;
 			}
+			return;
+		}
+		if (Op == TEXT("Squad"))
+		{
+			const bool bReady = MakeSquad(*World);
+			UE_LOG(LogTemp, Display, TEXT("FOLD squad ready=%d"), bReady);
+			DescribeOrder(*World);
+			return;
+		}
+		if (Op == TEXT("Order"))
+		{
+			auto* Party = UFOLDStatics::GetPlayerParty(World);
+			const auto Members = Party ? Party->GetMembers() : TArray<FGuid>();
+			auto ID = [&](int32 N)
+			{
+				int32 Index = Args.IsValidIndex(N) && Args[N].Len() == 1 ? Args[N][0] - 'A' : INDEX_NONE;
+				return Members.IsValidIndex(Index) ? Members[Index] : FGuid();
+			};
+			if (Party && Args.Num() > 1)
+			{
+				if (Args[1] == TEXT("Detach")) Party->Detach(ID(2));
+				if (Args[1] == TEXT("After")) Party->Insert(ID(2), ID(3), true);
+				if (Args[1] == TEXT("Toggle")) Party->ToggleLinks();
+				if (Args[1] == TEXT("Lead"))
+					if (auto* Local = PC->FindComponentByClass<UFOLDSelectionComponent>())
+						Local->SelectMember(UFOLDStatics::PartyActor(World, ID(2)));
+			}
+			DescribeOrder(*World);
 			return;
 		}
 		if (Op == TEXT("Snapshot"))
@@ -292,6 +377,15 @@ namespace FOLDPlayProbe
 				{
 					Popup.Configure(MoveTemp(Rows),{});
 				});
+			return;
+		}
+		if (Op == TEXT("Walk") && Args.Num() == 3 && Hero)
+		{
+			FFOLDActionRequest Move;
+			Move.ActionTag = FOLDTags::MoveToLocation;
+			Move.Hit.Location = FVector(FCString::Atod(*Args[1]), FCString::Atod(*Args[2]), Hero->GetNavAgentLocation().Z);
+			const auto ID = Hero->Hero->Submit(Move);
+			UE_LOG(LogTemp, Display, TEXT("FOLD walk %s %s"), *ID.ToString(), *Move.Hit.Location.ToCompactString());
 			return;
 		}
 		if (Op == TEXT("Encounter"))

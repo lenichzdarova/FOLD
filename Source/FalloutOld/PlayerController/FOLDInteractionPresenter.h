@@ -20,6 +20,7 @@ public:
 	void PrimaryAction();
 	void OpenMenu();
 	void Cancel();
+	void ClosePopup();
 	void ShowNotice(const FText& Message);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -33,7 +34,6 @@ private:
 	bool SnapshotFocus();
 	void Select(int32 Index);
 	void SendCommand(const FFOLDInteractionOption* Choice);
-	void ClosePopup();
 
 	UPROPERTY(Transient)
 	FFOLDInteractionQuery Focus;

@@ -72,6 +72,7 @@ EXPECTED_TESTS = {
     "FOLD.Abilities.TagRelationships",
     "FOLD.Character.PartyIdentity",
     "FOLD.Character.PartyCapacity",
+    "FOLD.Character.PartyGroups",
     "FOLD.Character.Registry",
     "FOLD.Character.FeatureAssembly",
     "FOLD.Character.FeatureRules",

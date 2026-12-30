@@ -55,10 +55,16 @@ void UFOLDPresentation::Observe(AFOLDCharacter* Character)
 
 void UFOLDPresentation::TurnChanged(AFOLDCharacter* Character)
 {
-	if (!Character) Character = Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(GetWorld()));
-	if (!IsValid(Character)) return;
+	if (!Character) UFOLDStatics::RefreshAvailability(*GetWorld());
 	auto* Selection = GetOwner()->FindComponentByClass<UFOLDSelectionComponent>();
-	if (Selection && Selection->SelectMember(Character)) Observe(Character);
+	if (Selection)
+	{
+		Selection->ResolveHero();
+		auto* Member = Cast<AFOLDCharacter>(Selection->GetSelected());
+		Observe(Member);
+		if (!Character) Character = Member;
+	}
+	if (!IsValid(Character)) return;
 	CameraTarget = Character;
 	SetComponentTickEnabled(bFollowCombat);
 }

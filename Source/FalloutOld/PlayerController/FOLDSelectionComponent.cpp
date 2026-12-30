@@ -1,20 +1,12 @@
 #include "PlayerController/FOLDSelectionComponent.h"
 
 #include "Character/FOLDHeroComponent.h"
-#include "GameplayActors/FOLDIdentityComponent.h"
+#include "Combat/FOLDCombatSubsystem.h"
+#include "Core/Misc/FOLDStatics.h"
+#include "Engine/World.h"
+#include "GameplayActors/FOLDCharacter.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
 #include "GameFramework/PlayerController.h"
-#include "Core/Misc/FOLDStatics.h"
-
-namespace
-{
-	bool IsPartyMember(AActor* Actor)
-	{
-		const auto* Identity = IsValid(Actor) ? Actor->FindComponentByClass<UFOLDIdentityComponent>() : nullptr;
-		auto* Party = Identity ? UFOLDStatics::GetPlayerParty(Actor) : nullptr;
-		return Party && Party->ContainsMember(Identity->GetID());
-	}
-}
 
 AActor* UFOLDSelectionComponent::GetSelected() const
 {
@@ -23,40 +15,66 @@ AActor* UFOLDSelectionComponent::GetSelected() const
 
 bool UFOLDSelectionComponent::SelectMember(AActor* Actor)
 {
+	auto* Party = UFOLDStatics::GetPlayerParty(this);
+	auto* Target = Cast<AFOLDCharacter>(Actor);
+	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+	if (!Party || !IsValid(Target) || Target->GetWorld() != GetWorld() || !Target->GetEntityInstance()
+		|| !UFOLDStatics::CanLead(Target) || !Cast<APlayerController>(GetOwner())) return false;
+	const auto ID = Target->GetEntityInstance()->GetInstanceID();
+	if (Encounter && Encounter->HasEncounter()) return Encounter->GetActive() == Target && Target == GetSelected();
+	if (UFOLDStatics::PartyActor(this, ID) != Target || !Party->Select(ID)) return false;
+	return Assign(Target) && GetSelected() == Target;
+}
+
+bool UFOLDSelectionComponent::Assign(AFOLDCharacter* Actor)
+{
 	auto* PC = Cast<APlayerController>(GetOwner());
-	if (!PC || !IsPartyMember(Actor) || Actor->GetWorld() != GetWorld()) return false;
-	auto* Hero = Actor->FindComponentByClass<UFOLDHeroComponent>();
-	if (!Hero) return false;
-	if (Hero == Selected.Get()) return true;
-	ClearSelection();
-	Selected = Hero;
-	Hero->Assign(PC);
-	if (auto* Presenter = PC->FindComponentByClass<UFOLDInteractionPresenter>())
+	auto* Hero = IsValid(Actor) ? Actor->Hero.Get() : nullptr;
+	if (!PC || Hero == Selected.Get()) return PC && Hero;
+	const auto* Party = UFOLDStatics::GetPlayerParty(this);
+	const auto* Old = Cast<AFOLDCharacter>(GetSelected());
+	const auto* Previous = Old && Party && Old->GetEntityInstance()
+		? Party->GetOrder().Find(Old->GetEntityInstance()->GetInstanceID()) : nullptr;
+	const auto* Combat = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+	const bool bKeepMove = Previous && Hero && Combat && !Combat->HasEncounter()
+		&& Previous->Leader == Old->GetEntityInstance()->GetInstanceID()
+		&& !Previous->Members.Contains(Actor->GetEntityInstance()->GetInstanceID());
+	ClearSelection(bKeepMove);
+	if (IsValid(Hero))
 	{
-		NoticeHandle = Hero->OnNotice.AddUObject(Presenter, &UFOLDInteractionPresenter::ShowNotice);
+		Selected = Hero;
+		Hero->Assign(PC);
+		if (auto* Presenter = PC->FindComponentByClass<UFOLDInteractionPresenter>())
+		{
+			Presenter->ClosePopup();
+			NoticeHandle = Hero->OnNotice.AddUObject(Presenter, &UFOLDInteractionPresenter::ShowNotice);
+		}
 	}
 	OnSelectionChanged.Broadcast();
-	return true;
+	return Selected.IsValid();
 }
 
 UFOLDHeroComponent* UFOLDSelectionComponent::ResolveHero()
 {
-	if (!IsPartyMember(GetSelected()))
-	{
-		ClearSelection();
-		if (!SelectMember(UFOLDStatics::GetPlayerCharacter(GetWorld()))) OnSelectionChanged.Broadcast();
-	}
+	auto* Party = UFOLDStatics::GetPlayerParty(this);
+	auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+	const bool bCombat = Encounter && Encounter->HasEncounter();
+	auto* Actor = bCombat ? Encounter->GetActive() : Party ? UFOLDStatics::PartyActor(this, Party->GetOrder().Active) : nullptr;
+	if (!Party || !UFOLDStatics::CanLead(Actor) || !Actor->GetEntityInstance()
+		|| !Party->ContainsMember(Actor->GetEntityInstance()->GetInstanceID())) Actor = nullptr;
+	if (Actor != GetSelected()) Assign(Actor);
 	return Selected.Get();
 }
 
-void UFOLDSelectionComponent::ClearSelection()
+void UFOLDSelectionComponent::ClearSelection(bool bKeepMove)
 {
-	if (auto* Hero = Selected.Get())
+	auto* Hero = Selected.Get();
+	Selected.Reset();
+	if (Hero)
 	{
 		Hero->OnNotice.Remove(NoticeHandle);
-		Hero->Assign(nullptr);
+		Hero->Assign(nullptr, bKeepMove);
 	}
-	Selected.Reset();
 }
 
 void UFOLDSelectionComponent::EndPlay(const EEndPlayReason::Type Reason)

@@ -327,7 +327,7 @@ bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options,
 		// The map owns the role and persistent ID. Bind the finalized instance before BeginPlay.
 		const auto* Actor = Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(&World));
 		auto* Hero = Actor && (Actor->Template.IsNull() || Actor->Template.ToSoftObjectPath() == FSoftObjectPath(NewHero.Get()))
-			? Registry->ResolveCharacter(Party->GetLeaderID(), NewHero) : nullptr;
+			? Registry->ResolveCharacter(Party->GetPlayerID(), NewHero) : nullptr;
 		bRestored = Hero && Hero->FinalizeCreation(Allocation, TaggedSkills);
 		if (!bRestored) OutError = TEXT("Starting map and hero draft are incompatible");
 	}

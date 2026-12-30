@@ -14,7 +14,7 @@ class FALLOUTOLD_API UFOLDHeroComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	void Assign(APlayerController* Player);
+	void Assign(APlayerController* Player, bool bKeepMove = false);
 	FGuid Submit(const FFOLDActionRequest& Request, bool bQueue = false);
 	void Cancel();
 	DECLARE_MULTICAST_DELEGATE_OneParam(FNotice, const FText&);

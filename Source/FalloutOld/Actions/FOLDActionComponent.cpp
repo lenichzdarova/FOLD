@@ -423,6 +423,12 @@ void UFOLDActionComponent::HandleModeChanging()
 	}
 }
 
+void UFOLDActionComponent::ReleaseControl(bool bKeepMove)
+{
+	if (bKeepMove && Active.ActionTag == FOLDTags::MoveToLocation) FlushQueue();
+	else CancelActive();
+}
+
 void UFOLDActionComponent::CancelActive()
 {
 	FlushQueue();

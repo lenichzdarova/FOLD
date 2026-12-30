@@ -71,9 +71,9 @@ bool UFOLDWorldStateSubsystem::CanSetCompanion(UFOLDCharacterInstance* Character
 	if (!Party || !Registry || !Registry->Owns(Character)) return false;
 	const auto* Actor = Cast<AFOLDCharacter>(Character->GetRepresentation());
 	if (!IsValid(Actor) || Actor->GetWorld() != GetWorld() || (bRecruit && Actor->Health->bDead)) return false;
-	const auto* Leader = Registry->FindCharacter(Party->GetLeaderID());
-	return Leader && Party->CanChangeCompanion(Character->GetInstanceID(), bRecruit,
-		bRecruit ? Leader->ReadStats().CompanionLimit : 0);
+	const auto* Player = Registry->FindCharacter(Party->GetPlayerID());
+	return Player && Party->CanChangeCompanion(Character->GetInstanceID(), bRecruit,
+		bRecruit ? Player->ReadStats().CompanionLimit : 0);
 }
 
 bool UFOLDWorldStateSubsystem::SetCompanion(UFOLDCharacterInstance* Character, bool bRecruit)
