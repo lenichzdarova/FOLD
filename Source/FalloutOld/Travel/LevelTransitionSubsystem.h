@@ -39,6 +39,7 @@ public:
 private:
 	friend class AFOLDGameMode;
 	bool CommitArrival(const UWorld& World, FGameplayTag& OutSpawn);
+	bool Depart(TSoftObjectPtr<UWorld> TargetLevelAsset, FGameplayTag Arrival, int32 Duration);
 	void CancelPending();
 	void TravelFailed(UWorld* World, ETravelFailure::Type Failure, const FString& Reason);
 

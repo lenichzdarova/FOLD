@@ -73,6 +73,12 @@ namespace
 		}
 	}
 
+	void ReadPartyPortraits(UFOLDRetroTheme& Theme, const FJsonObject& Rules)
+	{
+		for (const auto& Pair : Rules.GetObjectField(TEXT("partyPortraits"))->Values)
+			Theme.PartyPortraits.Add(FSoftObjectPath(Pair.Key), FName(*Pair.Value->AsString()));
+	}
+
 	void ReadBindings(UFOLDRetroTheme& Theme, const FJsonObject& Rules)
 	{
 		for (const auto& Pair : Rules.GetObjectField(TEXT("artwork"))->Values)
@@ -172,6 +178,7 @@ int32 UFOLDRetroImportCommandlet::Main(const FString& Params)
 		Asset.PartySizes = PartySizes;
 		ReadViews(Asset, *Layout, *Bindings);
 		ReadBindings(Asset, *Bindings);
+		ReadPartyPortraits(Asset, *Bindings);
 		return Asset.IsComplete(Error);
 	});
 	if (!Theme)
@@ -185,6 +192,7 @@ int32 UFOLDRetroImportCommandlet::Main(const FString& Params)
 		for (const auto& Pair : PartySizes)
 			Theme->Textures.Add(Pair.Key, Textures.FindChecked(Pair.Key));
 		Theme->PartySizes = PartySizes;
+		ReadPartyPortraits(*Theme, *Bindings);
 	}
 	if (bUpdate)
 	{

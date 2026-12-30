@@ -62,7 +62,9 @@ bool UPersistentDataSubsystem::Capture(UFOLDSaveGame& Save)
 	Save.Version = UFOLDSaveGame::CurrentVersion;
 	Save.CurrentLevel = UFOLDStatics::GetMapPackage(*GetWorld());
 	Save.CampaignID = Campaign->GetCampaignID();
+	UFOLDStatics::RefreshAvailability(*GetWorld());
 	Save.Party = Campaign->GetPlayerParty()->GetMembers();
+	Save.PartyOrder = Campaign->GetPlayerParty()->GetOrder();
 	Save.Maps = Maps->Presets;
 
 	// Old actor records can remain in the cache after pickup. Only reachable records belong in the slot.
@@ -307,6 +309,12 @@ bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options,
 	{
 		Party->AddMember(ID);
 		Travellers.Add(ID);
+	}
+	if (!NewHero && !Party->RestoreOrder(Pending->PartyOrder, Pending->UnavailableMembers()))
+	{
+		OutError = TEXT("Invalid party order in staged campaign");
+		ClearPending();
+		return false;
 	}
 	auto SwapCampaign = [&]()
 	{

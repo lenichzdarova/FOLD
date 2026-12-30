@@ -22,5 +22,6 @@ public:
 	static bool BlocksCommands(const UWorld* World);
 
 	virtual bool IsInteractionBlocked() = 0;
+	virtual bool ConfirmGroupTravel(TFunction<void()> Accept) = 0;
 	virtual bool RequestExchange(AFOLDCharacter& Actor, AActor& Target, bool bTrade) = 0;
 };

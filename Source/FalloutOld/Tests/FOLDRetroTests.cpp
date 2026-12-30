@@ -50,6 +50,15 @@ bool FFOLDRetroThemeTest::RunTest(const FString& Parameters)
 		TestTrue(Label+TEXT(" resident"),Art->NeverStream != 0);
 		TestFalse(Label+TEXT(" discard alpha"),Art->CompressionNoAlpha != 0);
 	}
+	TSet<FName> Portraits;
+	for (const auto& Pair : Theme->PartyPortraits)
+	{
+		TestNotNull(Pair.Key.ToString(), Pair.Key.TryLoad());
+		TestTrue(TEXT("Party uses its own portrait"), Theme->PartySizes.Contains(Pair.Value)
+			&& Pair.Value.ToString().StartsWith(TEXT("PartyHUD.")) && Theme->Texture(Pair.Value));
+		Portraits.Add(Pair.Value);
+	}
+	TestTrue(TEXT("Six distinct squad portraits"), Portraits.Num() >= 6);
 	for (const auto* Name : {TEXT("Courier"), TEXT("Medic")})
 	{
 		auto* Base = Theme->Texture(Name);

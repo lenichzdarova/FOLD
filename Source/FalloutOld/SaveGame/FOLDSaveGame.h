@@ -8,6 +8,7 @@
 #include "SaveGame/WorldPreset.h"
 #include "Story/FOLDStoryDefinition.h"
 #include "World/FOLDWorldSnapshot.h"
+#include "Contracts/FOLDPartyOrder.h"
 #include "FOLDSaveGame.generated.h"
 
 USTRUCT()
@@ -73,7 +74,7 @@ class FALLOUTOLD_API UFOLDSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 6;
+	static constexpr int32 CurrentVersion = 7;
 
 	UPROPERTY()
 	int32 Version = 0;
@@ -86,6 +87,9 @@ public:
 
 	UPROPERTY()
 	TArray<FGuid> Party;
+
+	UPROPERTY()
+	FFOLDPartyOrder PartyOrder;
 
 	UPROPERTY()
 	TMap<FName, FWorldPreset> Maps;
@@ -114,6 +118,7 @@ public:
 	UPROPERTY()
 	TMap<FGuid, FFOLDDialogueHistory> DialogueHistory;
 
+	TSet<FGuid> UnavailableMembers() const;
 	bool Migrate();
 	bool ValidateReferences() const;
 	static bool Encode(UFOLDSaveGame* Save, TArray<uint8>& Bytes);

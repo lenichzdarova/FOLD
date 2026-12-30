@@ -17,6 +17,7 @@ public:
 	AFOLDPlayerController();
 
 	virtual bool IsInteractionBlocked() override;
+	virtual bool ConfirmGroupTravel(TFunction<void()> Accept) override;
 	virtual bool RequestExchange(AFOLDCharacter& Actor, AActor& Target, bool bTrade) override;
 
 protected:

@@ -262,6 +262,53 @@ static UFOLDSaveGame* MakeVersionOneSave()
 	return Save;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDPartySaveTest, "FOLD.Save.Party",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDPartySaveTest::RunTest(const FString& Parameters)
+{
+	auto* Save = MakeVersionOneSave();
+	if (!TestTrue(TEXT("Migrate baseline"), Save->Migrate() && Save->ValidateReferences())) return false;
+	const auto Hero = Save->Party[0];
+	Save->Version = 6;
+	Save->PartyOrder = {};
+	if (!TestTrue(TEXT("v6 binds the original hero"), Save->Migrate() && Save->ValidateReferences()
+		&& Save->PartyOrder.Active == Hero && Save->PartyOrder.Groups.Num() == 1)) return false;
+	const auto Original = Save->PartyOrder;
+	auto& Order = Save->PartyOrder;
+	Order.Groups.AddDefaulted();
+	TestFalse(TEXT("No empty chain"), Save->ValidateReferences());
+	Order = Original;
+	Order.Groups[0].Members.Add(Hero);
+	TestFalse(TEXT("No duplicate traveller"), Save->ValidateReferences());
+	Order = Original;
+	Order.Groups[0].Members.Add(FGuid::NewGuid());
+	TestFalse(TEXT("No unknown traveller"), Save->ValidateReferences());
+	Order = Original;
+	Order.Groups[0].Formation = static_cast<EFOLDFormation>(255);
+	TestFalse(TEXT("No unknown formation"), Save->ValidateReferences());
+	Order = Original;
+	Order.Active.Invalidate();
+	TestFalse(TEXT("Missing selection"), Save->ValidateReferences());
+	Order = Original;
+	Save->Characters[Hero].Resources.Health = 0.f;
+	TestFalse(TEXT("No dead leader"), Save->ValidateReferences());
+	Save->Characters[Hero].Resources.Health = 12.f;
+	FFOLDConditionState Knockout;
+	Knockout.Type = EFOLDConditionType::Unconscious;
+	Knockout.RemainingTurns = 2;
+	Save->Characters[Hero].Resources.Conditions.Add(Knockout);
+	TestFalse(TEXT("No unconscious leader"), Save->ValidateReferences());
+	Save->Version = 6;
+	TestTrue(TEXT("Do not revive incapacitated heroes"), Save->Migrate() && !Order.Active.IsValid()
+		&& !Order.Groups[0].Leader.IsValid() && Save->ValidateReferences());
+	auto* Live = NewObject<UFOLDParty>();
+	Live->BindPlayer(Hero);
+	TestFalse(TEXT("Reject before publishing"), Live->RestoreOrder(Order,{}));
+	TestTrue(TEXT("Old order intact"), Live->GetOrder() == Original);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDRecoveryTest, "FOLD.Save.Recovery",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

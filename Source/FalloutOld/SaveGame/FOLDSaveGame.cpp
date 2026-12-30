@@ -63,6 +63,20 @@ UFOLDEntityDefinition* FFOLDSavedDefinition::Resolve() const
 	return Result && Result->GetPrimaryAssetId() == ID ? Result : nullptr;
 }
 
+TSet<FGuid> UFOLDSaveGame::UnavailableMembers() const
+{
+	TSet<FGuid> Result;
+	for (FGuid ID : Party)
+	{
+		const auto* Person = Characters.Find(ID);
+		if (!Person || Person->Resources.Health <= 0.f ||
+			Person->Resources.Conditions.ContainsByPredicate([](const FFOLDConditionState& State)
+				{ return State.Type == EFOLDConditionType::Unconscious; }))
+			Result.Add(ID);
+	}
+	return Result;
+}
+
 bool UFOLDSaveGame::Migrate()
 {
 	// Schema 1 stored the travelling party inside the active location.
@@ -102,6 +116,19 @@ bool UFOLDSaveGame::Migrate()
 		for (auto& Pair : Items) Pair.Value.Rounds = 0;
 		Version = 6;
 	}
+	if (Version == 6)
+	{
+		PartyOrder = {};
+		if (!Party.IsEmpty())
+		{
+			auto& Group = PartyOrder.Groups.AddDefaulted_GetRef();
+			Group.Members = Party;
+			const auto Blocked = UnavailableMembers();
+			const auto* First = Party.FindByPredicate([&Blocked](FGuid ID) { return !Blocked.Contains(ID); });
+			if (First) Group.Leader = PartyOrder.Active = *First;
+		}
+		Version = 7;
+	}
 	return Version == CurrentVersion;
 }
 
@@ -110,6 +137,7 @@ bool UFOLDSaveGame::ValidateReferences() const
 	if (Version != CurrentVersion || !CampaignID.IsValid() || Party.IsEmpty() || !Maps.Contains(CurrentLevel))
 		return false;
 
+	if (!PartyOrder.Matches(Party) || !PartyOrder.HasValidLeaders(UnavailableMembers())) return false;
 	TSet<FGuid> Placed;
 	for (FGuid ID : Party)
 	{

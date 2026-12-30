@@ -37,6 +37,16 @@
       "Ammo"
     ]
   },
+  "partyPortraits": {
+    "/Game/Characters/Definitions/DA_SettlerHero.DA_SettlerHero": "PartyHUD.Courier",
+    "/Game/Characters/Definitions/DA_FieldMedic.DA_FieldMedic": "PartyHUD.Medic",
+    "/Game/Characters/Definitions/DA_RangeHero.DA_RangeHero": "PartyHUD.Sniper",
+    "/Game/Characters/Definitions/DA_Player.DA_Player": "PartyHUD.Raider",
+    "/Game/Characters/Definitions/DA_Merchant.DA_Merchant": "PartyHUD.Mechanic",
+    "/Game/Characters/Definitions/DA_CheckpointGuard.DA_CheckpointGuard": "PartyHUD.Scout",
+    "/Game/Characters/Definitions/DA_Doctor.DA_Doctor": "PartyHUD.Medic",
+    "/Game/Characters/Definitions/DA_Warden.DA_Warden": "PartyHUD.Scout"
+  },
   "artwork": {
     "/Game/Items/DA_Antidote.DA_Antidote": "Antidote",
     "/Game/Items/DA_FieldKnife.DA_FieldKnife": "Knife",

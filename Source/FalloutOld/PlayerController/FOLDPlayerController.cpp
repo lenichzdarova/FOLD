@@ -1,6 +1,9 @@
 #include "PlayerController/FOLDPlayerController.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "UI/FOLDPrimaryGameLayout.h"
+#include "UI/FOLDStartMenu.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
+#include "Core/FOLDGameplayTags.h"
 #include "UI/FOLDCharacterConsole.h"
 
 #include "EnhancedInputComponent.h"
@@ -27,6 +30,17 @@ AFOLDPlayerController::AFOLDPlayerController()
 bool AFOLDPlayerController::IsInteractionBlocked()
 {
 	return UFOLDPrimaryGameLayout::BlocksGameplay(this);
+}
+
+bool AFOLDPlayerController::ConfirmGroupTravel(TFunction<void()> Accept)
+{
+	auto* Root = UPrimaryGameLayout::GetPrimaryGameLayout(this);
+	auto* Layer = Root ? Root->GetLayerWidget(FOLDTags::LayerGame) : nullptr;
+	auto* HUDLayer = Layer ? Layer->GetActiveWidget() : nullptr;
+	if (!HUDLayer || IsInteractionBlocked() || !HUDLayer->IsActivated()) return false;
+	UFOLDRetroConfirm::Ask(*HUDLayer,TEXT("ПЕРЕЙТИ ВСЕМ ОТРЯДОМ?"),
+		TEXT("Все группы покинут эту локацию."), MoveTemp(Accept));
+	return IsInteractionBlocked();
 }
 
 bool AFOLDPlayerController::RequestExchange(AFOLDCharacter& Actor, AActor& Target, bool bTrade)

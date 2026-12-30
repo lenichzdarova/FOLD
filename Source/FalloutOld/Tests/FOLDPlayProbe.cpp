@@ -40,7 +40,6 @@
 #include "World/FOLDWorldState.h"
 #include "UI/FOLDCharacterConsole.h"
 #include "UI/FOLDInteractionPopup.h"
-#include "UI/FOLDRetroTheme.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "UI/FOLDStartMenu.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
@@ -175,8 +174,9 @@ namespace FOLDPlayProbe
 				*ID, *It->CharacterName(), Instance->Progression.Experience, Instance->Inventory->Items().Num());
 			for (const auto& Item : Instance->Inventory->Items())
 				if (Item)
-					UE_LOG(LogTemp, Display, TEXT("FOLD snapshot owner=%s item=%s amount=%d"),
-						*ID, *GetNameSafe(Item->GetDefinition()), Item->GetQuantity());
+					UE_LOG(LogTemp, Display, TEXT("FOLD snapshot owner=%s item=%s amount=%d guid=%s rounds=%d drawn=%d"),
+						*ID, *GetNameSafe(Item->GetDefinition()), Item->GetQuantity(), *Item->GetInstanceID().ToString(),
+						Item->GetRounds(), Instance->Inventory->Gear().Weapon() == Item);
 		}
 		for (const auto& Entry : Save->Stories)
 			UE_LOG(LogTemp, Display, TEXT("FOLD snapshot story=%s stage=%s"), *Entry.Key.ToString(), *Entry.Value.Current.ToString());
@@ -272,17 +272,6 @@ namespace FOLDPlayProbe
 		if (Op == TEXT("Squad"))
 		{
 			const bool bReady = MakeSquad(*World);
-			if (auto* Theme = UFOLDRetroTheme::Get(); bReady && Theme)
-			{
-				for (auto It = Theme->TestPortraits.CreateIterator(); It; ++It)
-					if (!It.Key().IsValid()) It.RemoveCurrent();
-				const auto Members = UFOLDStatics::GetPlayerParty(World)->GetMembers();
-				const TCHAR* Faces[] = { TEXT("PartyHUD.Courier"), TEXT("PartyHUD.Medic"), TEXT("PartyHUD.Sniper"),
-					TEXT("PartyHUD.Raider"), TEXT("PartyHUD.Mechanic"), TEXT("PartyHUD.Scout") };
-				for (int32 I=0; I<UE_ARRAY_COUNT(Faces); ++I)
-					if (auto* Member = UFOLDStatics::PartyActor(World,Members[I]))
-						Theme->TestPortraits.Add(Member->GetEntityInstance(),FName(Faces[I]));
-			}
 			UE_LOG(LogTemp, Display, TEXT("FOLD squad ready=%d"), bReady);
 			DescribeOrder(*World);
 			return;

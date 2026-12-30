@@ -24,7 +24,7 @@
 
 namespace
 {
-	constexpr float Left = 20.f;
+	constexpr float PanelInset = 20.f;
 	constexpr float Card = 104.f;
 	constexpr float BreakDistance = 84.f;
 	constexpr float ControlsHeight = 58.f;
@@ -61,7 +61,7 @@ namespace
 
 		const FRow* Hit(FVector2D Position) const
 		{
-			if (Position.X < Left || Position.X >= Left + Card) return nullptr;
+			if (Position.X < PanelInset || Position.X >= PanelInset + Card) return nullptr;
 			return Rows.FindByPredicate([Position](const FRow& Row)
 				{ return Position.Y >= Row.Y && Position.Y < Row.Y + Card; });
 		}
@@ -69,8 +69,8 @@ namespace
 		int32 Button(FVector2D Position) const
 		{
 			if (Position.Y < Height-44 || Position.Y >= Height) return INDEX_NONE;
-			if (Position.X >= Left+4 && Position.X < Left+48) return 0;
-			if (Position.X >= Left+56 && Position.X < Left+100) return 1;
+			if (Position.X >= PanelInset+4 && Position.X < PanelInset+48) return 0;
+			if (Position.X >= PanelInset+56 && Position.X < PanelInset+100) return 1;
 			return INDEX_NONE;
 		}
 	};
@@ -99,7 +99,7 @@ namespace
 				Brush.DrawAs = ESlateBrushDrawType::Image;
 				if (Size.IsZero()) Size = FVector2f(Theme.PartySizes.FindRef(Key));
 				if (Size.X <= 0 || Size.Y <= 0) return;
-				const auto Paint = Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(FVector2f(Left+X,Y+Offset)));
+				const auto Paint = Geometry.ToPaintGeometry(Size, FSlateLayoutTransform(FVector2f(PanelInset+X,Y+Offset)));
 				FSlateDrawElement::MakeBox(Canvas, ++Layer, Paint, &Brush, ESlateDrawEffect::None, FLinearColor(1,1,1,Alpha));
 			}
 		}
@@ -138,10 +138,9 @@ namespace
 		void DrawMember(AFOLDCharacter* Actor, float Y, bool bCombat)
 		{
 			const auto* Instance = Actor ? Actor->GetEntityInstance() : nullptr;
-			auto Key = Theme.Art(Instance ? Instance->GetDefinition() : nullptr, TEXT("PartyHUD.Unknown"));
-#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
-			if (const auto* Preview = Theme.TestPortraits.Find(Instance)) Key = *Preview;
-#endif
+			const auto* Asset = Instance ? Instance->GetDefinition() : nullptr;
+			const FName* Portrait = Asset ? Theme.PartyPortraits.Find(FSoftObjectPath(Asset)) : nullptr;
+			const FName Key = Portrait && Theme.Texture(*Portrait) ? *Portrait : FName(TEXT("PartyHUD.Unknown"));
 			Image(Key,12,Y+12,FVector2f(80,80));
 			Part(TEXT("Frame"),0,Y);
 			Part(TEXT("HPWell"),16,Y+92);
@@ -153,7 +152,7 @@ namespace
 			const float Ratio = Max > 0.f ? FMath::Clamp(HP/Max,0.f,1.f) : 0.f;
 			if (Ratio > 0)
 			{
-				const float End = Left + 19 + 66*Ratio;
+				const float End = PanelInset + 19 + 66*Ratio;
 				const auto Rect = Geometry.GetLayoutBoundingRect();
 				const auto Edge = Geometry.LocalToAbsolute(FVector2D(End,Y+Offset));
 				Canvas.PushClip(FSlateClippingZone(FSlateRect(Rect.Left,Rect.Top,Edge.X,Rect.Bottom)));

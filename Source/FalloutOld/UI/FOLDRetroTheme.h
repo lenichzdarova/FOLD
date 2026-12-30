@@ -75,10 +75,9 @@ public:
 	UPROPERTY()
 	TMap<FName, FVector2D> PartySizes;
 
-#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
-	// Test-only, non-owning keys keep previews local to the spawned PIE instances.
-	TMap<TWeakObjectPtr<const UObject>, FName> TestPortraits;
-#endif
+	// Portrait art is independent of the icon used in trade and inventory.
+	UPROPERTY(EditAnywhere, Category="Retro")
+	TMap<FSoftObjectPath, FName> PartyPortraits;
 
 	UPROPERTY(EditAnywhere, Category="Retro")
 	TMap<FSoftObjectPath, FName> Artwork;

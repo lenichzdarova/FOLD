@@ -52,6 +52,24 @@ bool FFOLDPartyOrder::Matches(const TArray<FGuid>& Roster) const
 		!Groups.ContainsByPredicate([](const FFOLDSubgroup& Group) { return Group.Leader.IsValid(); })));
 }
 
+bool FFOLDPartyOrder::HasValidLeaders(const TSet<FGuid>& Blocked) const
+{
+	for (const auto& Group : Groups)
+	{
+		const bool bCanLead = Group.Members.ContainsByPredicate([&Blocked](FGuid ID) { return !Blocked.Contains(ID); });
+		if (bCanLead != Group.Leader.IsValid() || Blocked.Contains(Group.Leader)) return false;
+	}
+	return true;
+}
+
+bool UFOLDParty::RestoreOrder(const FFOLDPartyOrder& Saved, TSet<FGuid> Blocked)
+{
+	if (!Saved.Matches(Members) || !Saved.HasValidLeaders(Blocked)) return false;
+	Unavailable = MoveTemp(Blocked);
+	Publish(Saved,true);
+	return true;
+}
+
 void UFOLDParty::Publish(FFOLDPartyOrder Next, bool bForce)
 {
 	Next.Groups.RemoveAll([](const FFOLDSubgroup& Group) { return Group.Members.IsEmpty(); });

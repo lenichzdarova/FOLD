@@ -46,6 +46,7 @@ EXPECTED_TESTS = {
     "FOLD.Story.Branch",
     "FOLD.Save.Recovery",
     "FOLD.Save.RoundTrip",
+    "FOLD.Save.Party",
     "FOLD.Save.ActorRedirect",
     "FOLD.Save.ObjectSnapshot",
     "FOLD.Save.WorldRestore",

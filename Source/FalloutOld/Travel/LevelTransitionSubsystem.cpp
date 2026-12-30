@@ -4,6 +4,8 @@
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDLog.h"
 #include "Core/Misc/FOLDStatics.h"
+#include "Core/Misc/FOLDParty.h"
+#include "Contracts/FOLDInteractionView.h"
 #include "Core/WorldPresetSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -51,6 +53,26 @@ bool ULevelTransitionSubsystem::Travel(UFOLDWorldMap* Map, FName Route)
 }
 
 bool ULevelTransitionSubsystem::TravelTo(TSoftObjectPtr<UWorld> TargetLevelAsset, FGameplayTag Arrival, int32 Duration)
+{
+	auto* World = GetWorld();
+	const auto* Party = UFOLDStatics::GetPlayerParty(World);
+	if (!Party || Party->GetOrder().Groups.Num() < 2) return Depart(TargetLevelAsset,Arrival,Duration);
+	const auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>();
+	auto* View = IFOLDInteractionView::Find(World);
+	if (!View || !Modes || Modes->IsInCombat() || Modes->IsChangingMode() || HasPendingTravel()
+		|| Duration < 0 || TargetLevelAsset.IsNull() || UFOLDDialogueSubsystem::IsTalking(World)
+		|| !FPackageName::DoesPackageExist(UFOLDStatics::GetMapPackage(TargetLevelAsset).ToString())) return false;
+	return View->ConfirmGroupTravel([Weak=TWeakObjectPtr<ULevelTransitionSubsystem>(this),
+		Source=TWeakObjectPtr<UWorld>(World),Revision=Party->GetRevision(),TargetLevelAsset,Arrival,Duration]
+	{
+		auto* System = Weak.Get();
+		const auto* Current = UFOLDStatics::GetPlayerParty(Source.Get());
+		if (System && Current && System->GetWorld() == Source.Get() && Current->GetRevision() == Revision)
+			System->Depart(TargetLevelAsset,Arrival,Duration);
+	});
+}
+
+bool ULevelTransitionSubsystem::Depart(TSoftObjectPtr<UWorld> TargetLevelAsset, FGameplayTag Arrival, int32 Duration)
 {
 	UWorld* World = GetWorld();
 	if (!World || !GEngine || HasPendingTravel() || UFOLDDialogueSubsystem::IsTalking(World) || Duration < 0) return false;
