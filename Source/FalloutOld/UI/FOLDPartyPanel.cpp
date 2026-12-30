@@ -6,6 +6,7 @@
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Core/Misc/FOLDStatics.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -21,6 +22,7 @@
 #include "Core/FOLDGameplayTags.h"
 #include "UI/FOLDRetroTheme.h"
 #include "Widgets/SLeafWidget.h"
+#include "Widgets/SViewport.h"
 
 namespace
 {
@@ -251,7 +253,7 @@ namespace
 		{
 			if (E.GetKey() != EKeys::Escape || !HasMouseCapture()) return FReply::Unhandled();
 			ResetDrag();
-			return FReply::Handled().ReleaseMouseCapture().ClearUserFocus();
+			return ReleasePointer();
 		}
 
 		virtual void OnMouseCaptureLost(const FCaptureLostEvent& Event) override
@@ -283,7 +285,7 @@ namespace
 			if (Team->GetRevision() != Revision || !Allowed())
 			{
 				ResetDrag();
-				return FReply::Handled().ReleaseMouseCapture();
+				return ReleasePointer();
 			}
 			if (Pressed.IsValid() && (Pointer-Start).SizeSquared() >= 64.)
 			{
@@ -352,10 +354,24 @@ namespace
 				}
 			}
 			ResetDrag();
-			return FReply::Handled().ReleaseMouseCapture().ClearUserFocus();
+			return ReleasePointer();
 		}
 
 	private:
+		FReply ReleasePointer() const
+		{
+			FReply Reply = FReply::Handled().ReleaseMouseCapture();
+			// A modal opened during the drag can already own focus.
+			if (HasKeyboardFocus() && PC.IsValid())
+			{
+				auto* World = PC->GetWorld();
+				auto* View = World ? World->GetGameViewport() : nullptr;
+				if (auto Widget = View ? View->GetGameViewportWidget() : nullptr)
+					Reply.SetUserFocus(Widget.ToSharedRef(), EFocusCause::Mouse);
+			}
+			return Reply;
+		}
+
 		UFOLDParty* Party() const { return PC.IsValid() ? UFOLDStatics::GetPlayerParty(PC.Get()) : nullptr; }
 		bool InCombat() const
 		{

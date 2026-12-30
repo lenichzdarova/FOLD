@@ -10,6 +10,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "GameFramework/Character.h"
 #include "NavigationSystem.h"
+#include "World/FOLDCommunity.h"
 
 AFOLDPartyArrival::AFOLDPartyArrival()
 {
@@ -38,6 +39,7 @@ void AFOLDPartyArrival::PlaceParty()
 		const int32 Index = Identity ? Members.IndexOfByKey(Identity->GetID()) : INDEX_NONE;
 		if (Index != INDEX_NONE) Actors[Index] = *It;
 	}
+	auto* Community = GetWorld()->GetSubsystem<UFOLDCommunity>();
 	TArray<FVector> Occupied;
 	auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	for (int32 Index = 0; Index < Actors.Num(); ++Index)
@@ -74,6 +76,7 @@ void AFOLDPartyArrival::PlaceParty()
 			}
 			if (!Actor->TeleportTo(Goal,GetActorRotation(),false,false)) return false;
 			Occupied.Add(Actor->GetActorLocation());
+			if (Community) Community->RegisterArrival(Members[Index], Actor->GetNavAgentLocation());
 			return true;
 		};
 		const FVector* Slot = Index && CompanionOffsets.IsValidIndex(Index-1) ? &CompanionOffsets[Index-1] : nullptr;

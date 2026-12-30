@@ -1,5 +1,6 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "AIController.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "Character/FOLDCharacterBody.h"
 #include "Character/FOLDCharacterFeatures.h"
 #include "Components/CapsuleComponent.h"
@@ -113,6 +114,10 @@ void AFOLDCharacter::OnActionsReady(const FActorInitStateChangedParams& Params)
 	if (const auto* Definition = Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr)
 		Body->ApplyDefinition(*Definition);
 	if (!IsValid(this) || IsActorBeingDestroyed()) return;
+	// A stalled capsule can still move a few centimetres as avoidance changes direction.
+	if (auto* AI = Cast<AAIController>(GetController()))
+		if (auto* Path = AI->GetPathFollowingComponent())
+			Path->SetBlockDetection(GetSimpleCollisionRadius() * 1.5f, .35f, 7);
 	Presentation->Refresh();
 	if (auto* Community = GetWorld()->GetSubsystem<UFOLDCommunity>()) Community->Register(*this);
 	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(

@@ -127,6 +127,7 @@ public:
 
 	bool IsStranded(const AFOLDCharacter& Actor) const;
 	void PassageChanged();
+	void RegisterArrival(FGuid ID, FVector Feet) { Arrivals.Add(ID, Feet); }
 #if WITH_DEV_AUTOMATION_TESTS
 	int32 SlotChecks = 0;
 	int32 MarchCommands = 0;
@@ -155,11 +156,13 @@ private:
 		TArray<FGuid> Members;
 		EFOLDFormation Formation{};
 		FVector Origin = FVector::ZeroVector;
+		TArray<FVector, TInlineAllocator<12>> Approach;
 		FVector Heading = FVector::ForwardVector;
 		bool bDirty = true;
 		bool bColumn = false;
 	};
 
+	TMap<FGuid, FVector> Arrivals;
 	TMap<FGuid,FRoute> Routes;
 	TMap<FGuid,FAnchor> Anchors;
 	TWeakObjectPtr<UFOLDParty> BoundParty;

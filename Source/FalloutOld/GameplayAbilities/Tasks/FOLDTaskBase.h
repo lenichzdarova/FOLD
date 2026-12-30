@@ -37,6 +37,8 @@ private:
 	TWeakObjectPtr<AAIController> MoveController;
 	TWeakObjectPtr<UFOLDNavigationSubsystem> Navigation;
 	FFOLDMovePlan Plan;
+	TOptional<FVector> ClearancePoint;
+	bool bCanRetry = false;
 	bool bReserved = false;
 	int32 NextStep = 0;
 	FDelegateHandle Listener;

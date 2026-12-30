@@ -88,8 +88,22 @@ void UFOLDCursorComponent::Refresh()
 	}
 	Focus.Interactor = Hero->GetOwner();
 	PC->GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), true, Focus.Hit);
-	Options = FOLDInteraction::Gather(Focus);
 	const auto* Combat = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
+	if (Focus.Hit.GetActor() == Hero->GetOwner() && Combat && !Combat->HasEncounter())
+	{
+		// In an isometric view the player's capsule can cover a visible neighbour.
+		// Ignore only that capsule owner. Keep the first obstruction and never click through to the floor.
+		FFOLDInteractionQuery Neighbour;
+		Neighbour.Interactor = Focus.Interactor;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(FOLDCursorNeighbour), true, Hero->GetOwner());
+		if (GetWorld()->LineTraceSingleByChannel(Neighbour.Hit, Focus.Hit.TraceStart, Focus.Hit.TraceEnd,
+			ECC_Visibility, Params) && Cast<AFOLDCharacter>(Neighbour.Hit.GetActor()))
+		{
+			Options = FOLDInteraction::Gather(Neighbour);
+			if (!Options.IsEmpty()) Focus = Neighbour;
+		}
+	}
+	else Options = FOLDInteraction::Gather(Focus);
 	auto* Source = Cast<AFOLDCharacter>(Focus.Interactor.Get());
 	auto* Target = Cast<AFOLDCharacter>(Focus.Hit.GetActor());
 	bAttack = Options.IsEmpty() && Combat && Combat->IsHostile(Source, Target);

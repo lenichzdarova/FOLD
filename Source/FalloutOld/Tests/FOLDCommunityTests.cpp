@@ -64,6 +64,8 @@ bool FFOLDFollowTest::RunTest(const FString& Parameters)
 	const auto Goal = Feet + Settings->Offset(EFOLDFormation::Column,0,FVector::ForwardVector,100.f);
 	TestTrue(TEXT("Catch up at floor height"), Settings->NeedsMove(Feet-FVector(600,0,0),Goal)
 		&& Goal.Equals(Feet-FVector(200,0,0)) && Goal.Z < Leader->GetActorLocation().Z);
+	TestTrue(TEXT("A position on another floor is not the same slot"),
+		Settings->NeedsMove(Feet,Feet+FVector(0,0,240)));
 	TestFalse(TEXT("Keep the nearby arrival slot"), Settings->NeedsMove(Feet+FVector(0,120,0),Feet+FVector(0,135,0)));
 	TestFalse(TEXT("No repeated orders near the goal"), Settings->NeedsMove(Feet-FVector(201,0,0),Goal));
 	for (auto Form : {EFOLDFormation::Wedge, EFOLDFormation::Column, EFOLDFormation::Line, EFOLDFormation::Spread})

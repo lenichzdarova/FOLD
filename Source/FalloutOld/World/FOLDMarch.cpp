@@ -56,7 +56,7 @@ FVector UFOLDMarchSettings::Offset(EFOLDFormation Form, int32 Index, const FVect
 
 bool UFOLDMarchSettings::NeedsMove(const FVector& Feet, const FVector& Target) const
 {
-	return FVector::Dist2D(Feet,Target) > FMath::Max(1.f,StopRadius);
+	return FVector::Dist(Feet,Target) > FMath::Max(1.f,StopRadius);
 }
 
 void UFOLDCommunity::FRoute::Stop()
@@ -140,14 +140,24 @@ void UFOLDCommunity::March()
 		if (UFOLDStatics::CanLead(Leader)) Follow(Group,*Leader,Taken);
 	}
 
+	Arrivals.Reset();
+
 	// A stationary neighbour may seal the next segment against another capsule.
-	// Yield only the follower on the segment. Never displace a leader or a solo player.
+	// Leaders have priority. Also let the tail of a passing group clear the same gap.
+	// Only a stationary follower can yield. Never move a leader or a solo player.
+	TArray<FGuid,TInlineAllocator<6>> Moving;
+	for (const auto& Group : Order.Groups) if (Group.Leader.IsValid()) Moving.Add(Group.Leader);
 	for (const auto& Group : Order.Groups)
+		for (FGuid ID : Group.Members)
+			if (ID != Group.Leader && Routes.Contains(ID)) Moving.Add(ID);
+	for (FGuid ID : Moving)
 	{
-		auto* Leader = UFOLDStatics::PartyActor(this,Group.Leader);
-		auto* Driver = Leader ? Cast<AAIController>(Leader->GetController()) : nullptr;
+		auto* Walker = UFOLDStatics::PartyActor(this,ID);
+		auto* Driver = Walker ? Cast<AAIController>(Walker->GetController()) : nullptr;
 		if (!Driver || Driver->GetMoveStatus() != EPathFollowingStatus::Moving) continue;
-		const FVector Start = Leader->GetNavAgentLocation();
+		const auto* Tail = Routes.Find(ID);
+		if (Tail && (!Tail->Request.IsValid() || Tail->Request != Walker->Actions->GetActiveID())) continue;
+		const FVector Start = Walker->GetNavAgentLocation();
 		const FVector Ahead = (Driver->GetImmediateMoveDestination()-Start).GetSafeNormal2D();
 		const FVector Side(-Ahead.Y,Ahead.X,0.);
 		for (auto& Pair : Routes)
@@ -155,10 +165,12 @@ void UFOLDCommunity::March()
 			auto& Route = Pair.Value;
 			auto* Actor = Route.Actor.Get();
 			if (!Actor || Actor->Actions->GetActiveID().IsValid() || !UFOLDStatics::CanLead(Actor)) continue;
+			if (Tail && Tail->Leader == Route.Leader && Moving.IndexOfByKey(ID) >= Moving.IndexOfByKey(Pair.Key))
+				continue;
 			auto* AI = Cast<AAIController>(Actor->GetController());
 			if (!AI) continue;
 			const FVector Feet = Actor->GetNavAgentLocation();
-			const float Gap = Actor->GetSimpleCollisionRadius()+Leader->GetSimpleCollisionRadius()+12.f;
+			const float Gap = Actor->GetSimpleCollisionRadius()+Walker->GetSimpleCollisionRadius()+12.f;
 			const double Along = FVector::DotProduct(Feet-Start,Ahead);
 			const double Across = FVector::DotProduct(Feet-Start,Side);
 			if (Along < 0. || Along > 2.3*Gap || FMath::Abs(Across) >= Gap
@@ -175,7 +187,10 @@ void UFOLDCommunity::March()
 			Taken.Add(Goal);
 			Route.Destination = Goal;
 			Route.bHasGoal = true;
-			Route.bDetour = Route.bStranded = false;
+			// A member waiting at a blocked entrance is still owed a route to its group.
+			// Yielding there must not turn a temporary sidestep into a final slot.
+			Route.bDetour |= Route.bStranded;
+			Route.bStranded = false;
 			Route.bCheckPath = true;
 			Route.IdleSamples = Route.Failures = 0;
 			Route.Sample = Feet;
@@ -201,7 +216,14 @@ void UFOLDCommunity::Follow(const FFOLDSubgroup& Group, AFOLDCharacter& Leader, 
 	const bool bAdvanced = !bFirst && Settings->NeedsMove(Origin,Anchor.Origin);
 	const bool bReset = bFirst || bAdvanced || Anchor.bDirty || Anchor.Members != Group.Members || Anchor.Formation != Group.Formation;
 	if (bFirst) Anchor.Heading = Leader.GetActorForwardVector().GetSafeNormal2D();
-	if (bAdvanced) Anchor.Heading = (Origin-Anchor.Origin).GetSafeNormal2D();
+	if (bAdvanced)
+	{
+		Anchor.Heading = (Origin-Anchor.Origin).GetSafeNormal2D();
+		// A short history of real positions helps a follower find the entrance to a ramp
+		// when dynamic neighbours occupy the shortest path from the side.
+		if (Anchor.Approach.Num() == 12) Anchor.Approach.RemoveAt(0, 1, EAllowShrinking::No);
+		Anchor.Approach.Add(Anchor.Origin);
+	}
 	if (bReset)
 	{
 		Anchor.Members = Group.Members;
@@ -252,6 +274,20 @@ void UFOLDCommunity::Follow(const FFOLDSubgroup& Group, AFOLDCharacter& Leader, 
 		const FVector Feet = Actor->GetNavAgentLocation();
 		auto* AI = Cast<AAIController>(Actor->GetController());
 		if (!AI) continue;
+		// Entrance slots were validated together before BeginPlay. Do not send the
+		// group through itself until the leader moves or the player changes order.
+		if (bFirst)
+		{
+			const auto* Entrance = Arrivals.Find(Followers[I]);
+			const auto* Start = Arrivals.Find(Group.Leader);
+			if (Entrance && Start && !Settings->NeedsMove(Feet, *Entrance) && !Settings->NeedsMove(Origin, *Start))
+			{
+				Route.Destination = Feet;
+				Route.bHasGoal = true;
+				Taken.Add(Feet);
+				continue;
+			}
+		}
 		if (bReset)
 		{
 			Route.Failures = 0;
@@ -270,22 +306,29 @@ void UFOLDCommunity::Follow(const FFOLDSubgroup& Group, AFOLDCharacter& Leader, 
 				continue;
 			}
 		}
+		if (!bReset && Route.bHasGoal && !Route.bDetour && !Settings->NeedsMove(Feet,Route.Destination))
+		{
+			Route.Stop();
+			Route.Failures = 0;
+			Taken.Add(Route.Destination);
+			continue;
+		}
 		if (!bReset && Active.IsValid())
 		{
-			Route.IdleSamples = FVector::Dist2D(Feet,Route.Sample) < 12. ? Route.IdleSamples+1 : 0;
-			Route.Sample = Feet;
+			// Going around a wall can initially increase the distance to the final slot.
+			const FVector Goal = AI->GetImmediateMoveDestination();
+			if (FVector::Dist(Feet,Goal) + 10. < FVector::Dist(Route.Sample,Goal))
+			{
+				Route.Sample = Feet;
+				Route.IdleSamples = 0;
+			}
+			else ++Route.IdleSamples;
 			if (Route.IdleSamples < 3)
 			{
 				Taken.Add(Route.Destination);
 				continue;
 			}
 			Route.Stop();
-		}
-		if (!bReset && Route.bHasGoal && !Route.bDetour && !Settings->NeedsMove(Feet,Route.Destination))
-		{
-			Route.Failures = 0;
-			Taken.Add(Route.Destination);
-			continue;
 		}
 		if (!bReset && !Route.bDetour && ++Route.Failures > 2)
 		{
@@ -304,6 +347,15 @@ void UFOLDCommunity::Follow(const FFOLDSubgroup& Group, AFOLDCharacter& Leader, 
 			if (FVector::Dist2D(Destination,Origin) < Clearance) continue;
 			bFound = !Taken.ContainsByPredicate([&](const FVector& Other)
 				{ return FVector::Dist2D(Other,Destination) < Clearance; });
+		}
+		// Near an entrance, authored slots can be beside the leader with no free space behind.
+		if (!bFound && FVector::Dist(Feet,Origin) <= Settings->Spacing * (1 + Followers.Num())
+			&& !Taken.ContainsByPredicate([&](const FVector& Other) { return FVector::Dist(Other,Feet)<Clearance; }))
+		{
+#if WITH_DEV_AUTOMATION_TESTS
+			++SlotChecks;
+#endif
+			bFound = Nav->FormationSlot(*AI,Origin,Feet,Destination,true);
 		}
 		if (!bFound)
 		{
@@ -324,7 +376,27 @@ void UFOLDCommunity::Follow(const FFOLDSubgroup& Group, AFOLDCharacter& Leader, 
 			Route.Failures = 0;
 			continue;
 		}
-		if (bTrySide)
+		if (bTrySide && FMath::Abs(Destination.Z - Feet.Z) > Clearance)
+		{
+			// Stop at the furthest reachable point along the leader's approach, then
+			// recalculate the slot. Never replay a trail through a newly closed door.
+			for (int32 Step = Anchor.Approach.Num() - 1; Step >= 0; --Step)
+			{
+				const FVector& Via = Anchor.Approach[Step];
+				if (FVector::Dist2D(Via, Feet) < Clearance || FVector::Dist2D(Via, Origin) < Clearance) continue;
+				FVector Point;
+#if WITH_DEV_AUTOMATION_TESTS
+				++SlotChecks;
+#endif
+				if (!Nav->FormationSlot(*AI, Feet, Via, Point, true)) continue;
+				if (Taken.ContainsByPredicate([&](const FVector& Other) { return FVector::Dist(Other,Point) < Clearance; })) continue;
+				Taken.Add(Point);
+				Destination = Point;
+				Route.bDetour = true;
+				break;
+			}
+		}
+		if (bTrySide && !Route.bDetour)
 		{
 			// A temporary sidestep avoids pushing a stationary neighbour out of its slot.
 			const FVector ToGoal = (Destination-Feet).GetSafeNormal2D();

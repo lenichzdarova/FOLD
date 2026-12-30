@@ -44,6 +44,7 @@
 #include "UI/FOLDStartMenu.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 #include "Widgets/SWindow.h"
+#include "Widgets/SViewport.h"
 #include "World/FOLDWorldObjects.h"
 #include "World/FOLDCommunity.h"
 
@@ -338,6 +339,23 @@ namespace FOLDPlayProbe
 				FMath::Clamp(FCString::Atoi(*Args[2]),600,2160) - FMath::RoundToInt(View->Viewport->GetSizeXY().Y - View->GetWindow()->GetClientSizeInScreen().Y)));
 			return;
 		}
+		// Exercise the real Slate focus path after releasing/cancelling a portrait.
+		// Never dispatch a shortcut into the editor or another window.
+		if (Op == TEXT("ViewportKey") && Args.Num() == 2 && View)
+		{
+			auto& Slate = FSlateApplication::Get();
+			const FKey Key(*Args[1]);
+			const auto Focused = Slate.GetKeyboardFocusedWidget();
+			const bool bReady = Focused && Focused == View->GetGameViewportWidget();
+			UE_LOG(LogTemp, Display, TEXT("FOLD viewport key=%s focused=%d"), *Args[1], bReady);
+			if (bReady && (Key == EKeys::G || Key == EKeys::F1 || Key == EKeys::F2 || Key == EKeys::F3
+				|| Key == EKeys::F4 || Key == EKeys::F5 || Key == EKeys::F6))
+			{
+				Slate.ProcessKeyDownEvent(FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0));
+				Slate.ProcessKeyUpEvent(FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0));
+			}
+			return;
+		}
 		if (Op == TEXT("EscapeDrag"))
 		{
 			auto& Slate = FSlateApplication::Get();
@@ -464,11 +482,12 @@ namespace FOLDPlayProbe
 				});
 			return;
 		}
-		if (Op == TEXT("Walk") && Args.Num() == 3 && Hero)
+		if (Op == TEXT("Walk") && (Args.Num() == 3 || Args.Num() == 4) && Hero)
 		{
 			FFOLDActionRequest Move;
 			Move.ActionTag = FOLDTags::MoveToLocation;
-			Move.Hit.Location = FVector(FCString::Atod(*Args[1]), FCString::Atod(*Args[2]), Hero->GetNavAgentLocation().Z);
+			Move.Hit.Location = FVector(FCString::Atod(*Args[1]), FCString::Atod(*Args[2]),
+				Args.Num() == 4 ? FCString::Atod(*Args[3]) : Hero->GetNavAgentLocation().Z);
 			const auto ID = Hero->Hero->Submit(Move);
 			UE_LOG(LogTemp, Display, TEXT("FOLD walk %s %s"), *ID.ToString(), *Move.Hit.Location.ToCompactString());
 			return;

@@ -1,6 +1,8 @@
 #include "Character/FOLDCharacterExtensionComponent.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityCombat.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 #include "Character/FOLDCharacterInstance.h"
 #include "Character/FOLDCharacterFeatures.h"
@@ -99,6 +101,17 @@ void UFOLDCharacterExtensionComponent::HandleChangeInitState(UGameFrameworkCompo
 void UFOLDCharacterExtensionComponent::UpdateModeTag(FGameplayTag NewTag)
 {
 	if (AppliedModeTag == NewTag) return;
+	// Other parties can cross this path. Grid steps, however, must stay on the reserved edge.
+	if (auto* Character = Cast<ACharacter>(GetOwner()))
+	{
+		if (auto* Movement = Character->GetCharacterMovement())
+		{
+			// A long prediction horizon steers agents away from their neighbours' formation slots.
+			const float Separation = 2.f * Character->GetSimpleCollisionRadius();
+			Movement->AvoidanceConsiderationRadius = FMath::Min(Movement->AvoidanceConsiderationRadius, 1.5f * Separation);
+			Movement->SetAvoidanceEnabled(NewTag == FOLDTags::ModeExploration);
+		}
+	}
 	// Tag change callbacks can tear down the avatar synchronously.
 	const FGameplayTag PreviousTag = AppliedModeTag;
 	AppliedModeTag = FGameplayTag();

@@ -8,6 +8,7 @@
 #include "Core/FOLDGameplayTags.h"
 #include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
 #include "Misc/AutomationTest.h"
+#include "GameFramework/Actor.h"
 #include "Rules/FOLDRuleScope.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDInteractionOrderTest, "FOLD.Interaction.ChoiceOrder",
@@ -75,6 +76,12 @@ bool FFOLDInteractionRulesTest::RunTest(const FString& Parameters)
 	Option.Ability = UFOLDTalkInteraction::StaticClass();
 	Option.Range = 0.f;
 	TestFalse(TEXT("Range must be positive"), Option.Allows(Tags, Scope));
+	FFOLDInteractionQuery Self;
+	auto* Source = GetMutableDefault<AActor>();
+	Self.Interactor = Source;
+	Self.Hit = FHitResult(Source,nullptr,FVector::ZeroVector,FVector::UpVector);
+	Self.Hit.bBlockingHit = true;
+	TestTrue(TEXT("Own capsule is never an interaction target"), FOLDInteraction::Gather(Self).IsEmpty());
 	const FFOLDInteractionQuery Missing;
 	TestTrue(TEXT("Missing target"), FOLDInteraction::Gather(Missing).IsEmpty());
 	TestFalse(TEXT("Missing target out of reach"), FOLDInteraction::InReach(Missing, 100.f));
