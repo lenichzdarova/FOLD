@@ -97,6 +97,20 @@ bool FFOLDGenesisTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(TEXT("At least one mutual exclusion"),bConflict);
+	const auto& Profile = Rules->Profiles[0].Draft;
+	auto* Full = Registry->ResolveCharacter(FGuid::NewGuid(), Type);
+	auto* Spent = Registry->ResolveCharacter(FGuid::NewGuid(), Type);
+	if (!Full || !Spent) return false;
+	Spent->Snapshot.ActionPoints = 3.f;
+	TestTrue(TEXT("Entire initial AP budget for a new hero"), Full->FinalizeCreation(Profile)
+		&& Full->Snapshot.ActionPoints == Full->ReadStats().ActionPoints
+		&& Full->Snapshot.MaxActionPoints == Full->Snapshot.ActionPoints);
+	TestTrue(TEXT("Direct creation does not refund a partially spent turn"), Spent->FinalizeCreation(Profile)
+		&& Spent->Snapshot.ActionPoints == 3.f);
+	Full->Snapshot.Individual.Appearance.Portrait = TEXT("RemovedFace");
+	TestTrue(TEXT("Missing portrait uses placeholder with original key intact"),
+		Theme->Portrait(Full, true) == TEXT("PartyHUD.Unknown")
+		&& Theme->Texture(Theme->Portrait(Full)) && Full->Appearance().Portrait == TEXT("RemovedFace"));
 	Traits.Reset();
 	Traits.AddTag(Cards[0].Trait);
 	Traits.AddTag(Cards[1].Trait);

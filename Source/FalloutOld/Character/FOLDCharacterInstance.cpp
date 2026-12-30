@@ -163,8 +163,10 @@ bool UFOLDCharacterInstance::FinalizeCreation(const FFOLDCharacterDraft& Candida
 		const auto Stats = EvaluateStats(nullptr);
 		Snapshot.Health = FMath::Max(1.f, Snapshot.Health + Stats.StartingHealth - Snapshot.MaxHealth);
 		Snapshot.MaxHealth = Stats.StartingHealth;
+		// A full template is not a partially spent turn. Never refill a character who already acted.
+		const bool bFull = Snapshot.ActionPoints == Snapshot.MaxActionPoints;
 		Snapshot.MaxActionPoints = Stats.ActionPoints;
-		Snapshot.ActionPoints = FMath::Min(Snapshot.ActionPoints, Snapshot.MaxActionPoints);
+		Snapshot.ActionPoints = bFull ? Snapshot.MaxActionPoints : FMath::Min(Snapshot.ActionPoints, Snapshot.MaxActionPoints);
 	}
 	if (ASC) Apply(*ASC);
 	if (auto* Actor = GetRepresentation())
