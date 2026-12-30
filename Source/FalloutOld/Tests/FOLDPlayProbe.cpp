@@ -2,6 +2,8 @@
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 #include "Character/FOLDCharacterInstance.h"
+#include "Entities/FOLDEntitySpawnSubsystem.h"
+#include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Core/FOLDPlayModeSubsystem.h"
@@ -30,6 +32,7 @@
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "InputCoreTypes.h"
+#include "InputKeyEventArgs.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "World/FOLDWorldState.h"
@@ -131,6 +134,35 @@ namespace FOLDPlayProbe
 		if (!Root) return;
 		const auto& Op = Args[0];
 		auto* View = World->GetGameViewport();
+		if (Args.Num() == 2 && View && (Op == TEXT("Press") || Op == TEXT("Release") || Op == TEXT("Held")))
+		{
+			const FKey Key(*Args[1]);
+			if (!Key.IsValid()) return;
+			if (Op != TEXT("Held"))
+			{
+				const bool bPress = Op == TEXT("Press");
+				PC->InputKey(FInputKeyEventArgs(View->Viewport, INPUTDEVICEID_NONE, Key,
+					bPress ? IE_Pressed : IE_Released, bPress ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+			}
+			UE_LOG(LogTemp, Display, TEXT("FOLD key %s %s held=%d"), *Op, *Args[1], PC->IsInputKeyDown(Key));
+			return;
+		}
+		if (Op == TEXT("SpawnPeer") && Args.Num() == 2)
+		{
+			for (TActorIterator<AFOLDCharacter> It(World); It; ++It)
+			{
+				if (It->GetActorLabel() != Args[1] || !It->GetEntityInstance()) continue;
+				auto* Definition = Cast<UFOLDCharacterDefinition>(It->GetEntityInstance()->GetDefinition());
+				if (!Definition) return;
+				auto* Registry = World->GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>();
+				auto* Instance = Registry->ResolveCharacter(FGuid::NewGuid(), Definition);
+				auto* Peer = World->GetSubsystem<UFOLDEntitySpawnSubsystem>()->SpawnCharacter(Instance, nullptr,
+					FTransform(It->GetActorLocation() + FVector(180., 0., 0.)));
+				if (Peer) Peer->SetActorLabel(TEXT("Peer"), false);
+				return;
+			}
+			return;
+		}
 		if (Op == TEXT("Snapshot"))
 		{
 			Snapshot(World);

@@ -14,6 +14,8 @@ struct FAIMoveRequest;
 
 namespace FOLDNavigation
 {
+	float ApproachTolerance(const FBox& Bounds, const FVector& Origin, float Range, float AgentRadius);
+
 	// Try the nearest point on each side of an obstacle, closest side first.
 	bool FindApproach(const FBox& Bounds, const FVector& Feet, float Offset,
 		TFunctionRef<bool(const FVector&, FVector&)> Probe, FVector& Out);

@@ -13,6 +13,8 @@
 #include "PlayerController/FOLDSelectionComponent.h"
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Text/STextBlock.h"
+#include "Styling/CoreStyle.h"
 
 using namespace FOLDRetro;
 
@@ -223,9 +225,18 @@ void UFOLDCharacterConsole::RenderHistory()
 {
 	if (!History) return;
 	History->ClearChildren();
+	// Measure wrapped entries before ScrollToEnd, including on the first frame of combat.
 	for (const auto& Entry : Recent)
-		History->AddSlot()[SNew(SBox).HeightOverride(33).ToolTipText(FText::FromString(Entry))
-			.HAlign(HAlign_Left).VAlign(VAlign_Center)[Line(TEXT("• ")+Entry,10)]];
+	{
+		History->AddSlot()[SNew(SBox).MinDesiredHeight(30).ToolTipText(FText::FromString(Entry))
+			.VAlign(VAlign_Center)
+			[
+				SNew(STextBlock).Text(FText::FromString(TEXT("• ") + Entry))
+				.Font(FCoreStyle::GetDefaultFontStyle("Regular",15)).ColorAndOpacity(Green)
+				.WrapTextAt(350.f).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+				.Visibility(EVisibility::HitTestInvisible)
+			]];
+	}
 	History->ScrollToEnd();
 }
 

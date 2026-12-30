@@ -3,6 +3,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Editor.h"
 #include "HAL/IConsoleManager.h"
+#include "NavigationData.h"
+#include "NavigationSystem.h"
 #include "PlayInEditorDataTypes.h"
 #include "Settings/LevelEditorPlaySettings.h"
 
@@ -13,6 +15,17 @@ namespace
 		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 		{
 			if (!GEditor || GEditor->PlayWorld || GEditor->GetPlaySessionRequest().IsSet()) return;
+			// A startup command can run before the first editor tick. PIE pauses the
+			// editor world's Recast jobs and would duplicate an unfinished mesh.
+			UWorld* World = GEditor->GetEditorWorldContext().World();
+			if (!World) return;
+			if (auto* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
+			{
+				if (auto* Data = Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate))
+				{
+					Data->EnsureBuildCompletion();
+				}
+			}
 			FRequestPlaySessionParams Request;
 			auto* Settings = NewObject<ULevelEditorPlaySettings>();
 			Settings->NewWindowWidth = Args.Num()==2 ? FMath::Clamp(FCString::Atoi(*Args[0]),800,3840) : 1280;

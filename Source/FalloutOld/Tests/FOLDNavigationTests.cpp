@@ -21,6 +21,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDApproachTest, "FOLD.Navigation.Approach",
 
 bool FFOLDApproachTest::RunTest(const FString& Parameters)
 {
+	const FBox Gate(FVector(337.5, -150, 0), FVector(362.5, 150, 190));
+	const FVector Goal(257.5, 44, 98);
+	const FVector Stopped(263.557, 48.655, 98);
+	const float Tolerance = FOLDNavigation::ApproachTolerance(Gate, Goal, 160.f, 40.f);
+	TestTrue(TEXT("A neighbouring pawn blocks the last centimetres but the gate is in reach"),
+		FVector::Dist2D(Goal, Stopped) < Tolerance && Tolerance <= 40.f);
+	TestEqual(TEXT("Projection at the edge cannot expand interaction range"),
+		FOLDNavigation::ApproachTolerance(Gate, FVector(180, 0, 98), 160.f, 40.f), 2.5f);
+	TestEqual(TEXT("No spare range after vertical projection"),
+		FOLDNavigation::ApproachTolerance(Gate, FVector(350, 0, 350), 160.f, 40.f), 0.f);
+
 	const FBox Station(FVector(-30, -90, 0), FVector(30, 90, 120));
 	const FVector Feet(-600, 40, 0);
 	FVector Point = Feet;

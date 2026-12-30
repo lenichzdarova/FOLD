@@ -159,6 +159,14 @@ namespace
 	};
 }
 
+float FOLDNavigation::ApproachTolerance(const FBox& Bounds, const FVector& Origin, float Range, float AgentRadius)
+{
+	// A nearby pawn may occupy the exact projected point. Leave room to stop on its perimeter.
+	// Use only the remaining reach budget. Execution rechecks line of sight and distance.
+	const float Distance = static_cast<float>(FVector::Dist(Origin, Bounds.GetClosestPointTo(Origin)));
+	return FMath::Max(0.f, FMath::Min(AgentRadius, Range - Distance));
+}
+
 bool FOLDNavigation::FindApproach(const FBox& Bounds, const FVector& Feet, float Offset,
 	TFunctionRef<bool(const FVector&, FVector&)> Probe, FVector& Out)
 {
@@ -359,6 +367,7 @@ bool UFOLDNavigationSubsystem::PrepareMove(AAIController& Controller, FAIMoveReq
 	const FFOLDAgentQuery Query(Controller, Reservations);
 	if (!Query.Data || Query.Feet.ContainsNaN() || Request.GetDestination().ContainsNaN()) return false;
 	const bool bTrackActor = bApproach && Target->IsA<APawn>();
+	float Acceptance = bTrackActor ? FMath::Max(1.f, InteractionRange * 0.6f) : 1.f;
 	if (!bTrackActor)
 	{
 		FVector Projected;
@@ -372,8 +381,9 @@ bool UFOLDNavigationSubsystem::PrepareMove(AAIController& Controller, FAIMoveReq
 					&& FOLDInteraction::InReachFrom(&Query.Agent, Target, Point + AgentOffset, InteractionRange);
 			};
 			const float Offset = FMath::Max(Query.Radius, InteractionRange * 0.5f);
-			if (!FOLDNavigation::FindApproach(Target->GetComponentsBoundingBox(false), Query.Feet,
-				Offset, Probe, Projected)) return false;
+			const FBox Bounds = Target->GetComponentsBoundingBox(false);
+			if (!FOLDNavigation::FindApproach(Bounds, Query.Feet, Offset, Probe, Projected)) return false;
+			Acceptance = FOLDNavigation::ApproachTolerance(Bounds, Projected + AgentOffset, InteractionRange, Query.Radius);
 			Request = FAIMoveRequest(Projected);
 		}
 		else
@@ -389,7 +399,7 @@ bool UFOLDNavigationSubsystem::PrepareMove(AAIController& Controller, FAIMoveReq
 	Request.SetUsePathfinding(true);
 	Request.SetCanStrafe(true);
 	Request.SetReachTestIncludesAgentRadius(false);
-	Request.SetAcceptanceRadius(bTrackActor ? FMath::Max(1.f, InteractionRange * 0.6f) : 1.f);
+	Request.SetAcceptanceRadius(Acceptance);
 	return true;
 }
 

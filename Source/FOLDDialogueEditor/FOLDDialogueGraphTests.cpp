@@ -11,6 +11,46 @@
 #include "FOLDDialoguePreview.h"
 #include "HAL/PlatformTime.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDStoredGraphTest, "FOLD.Dialogue.StoredGraph",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDStoredGraphTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Path : {TEXT("/Game/Dialogues/DLG_Serum.DLG_Serum"), TEXT("/Game/Dialogues/DLG_Warden.DLG_Warden")})
+	{
+		auto* Asset = LoadObject<UFOLDDialogueDefinition>(nullptr, Path);
+		const auto* Graph = Asset ? Cast<UFOLDDialogueGraph>(Asset->EditorGraph) : nullptr;
+		if (!TestTrue(Path, Graph && Graph->IsEntry(Asset->Entry) && Graph->Nodes.Num() == Asset->Nodes.Num()))
+			return false;
+
+		// Read pins without recompiling the production asset in the designer's session.
+		TSet<FGuid> Seen;
+		for (const auto& Item : Graph->Nodes)
+		{
+			const auto* Node = Cast<UFOLDDialogueGraphNode>(Item);
+			const auto* Line = Node ? Asset->Nodes.Find(Node->NodeGuid) : nullptr;
+			if (!TestTrue(TEXT("Unique saved node"), Line && !Seen.Contains(Node->NodeGuid))) return false;
+			Seen.Add(Node->NodeGuid);
+			const auto Exported = Node->ExportNode();
+			if (!TestTrue(FString::Printf(TEXT("Graph matches runtime %s %s"), Path, *Node->NodeGuid.ToString()),
+				FFOLDDialogueNode::StaticStruct()->CompareScriptStruct(Line, &Exported, 0))) return false;
+		}
+		if (Asset->GetFName() == TEXT("DLG_Serum"))
+		{
+			const FGuid Warehouse(0xf01d0012, 0xd0c70001, 0x927c441a, 0xb9ed02a3);
+			const auto* Topic = Graph->FindNextLine(Warehouse.ToString(), nullptr);
+			if (!TestTrue(TEXT("Shared warehouse has both callers"), Topic && Graph->FindCallers(Topic->NodeGuid).Num() == 2))
+				return false;
+			for (const auto ID : Graph->FindCallers(Topic->NodeGuid))
+			{
+				const auto* Caller = Graph->FindNextLine(ID.ToString(), nullptr);
+				TestTrue(TEXT("Jump back to caller by ID"), Caller && Caller->NodeGuid == ID);
+			}
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDDialogueGraphTest, "FOLD.Dialogue.Graph",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
