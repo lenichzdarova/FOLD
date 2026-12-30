@@ -26,7 +26,7 @@ void UFOLDHUDLayout::NativeOnInitialized()
 		auto* PointSlot = Root->AddChildToOverlay(Point);
 		PointSlot->SetHorizontalAlignment(Horizontal);
 		PointSlot->SetVerticalAlignment(Vertical);
-		PointSlot->SetPadding(FMargin(Tag == FOLDTags::HUDActions ? 0.f : 16.f));
+		PointSlot->SetPadding(FMargin(Tag == FOLDTags::HUDActions || Tag == FOLDTags::HUDParty ? 0.f : 16.f));
 	};
 	AddPoint(FOLDTags::HUDParty, HAlign_Left, VAlign_Center);
 	AddPoint(FOLDTags::HUDStatus, HAlign_Left, VAlign_Top);

@@ -29,6 +29,20 @@ bool UFOLDRetroTheme::IsComplete(FString& Error) const
 		Error = TEXT("Missing or obsolete FullHD theme. Run FOLDRetroImport -UpdateLayout");
 		return false;
 	}
+	if (PartySizes.Num() != 45)
+	{
+		Error = TEXT("Missing PartyHUD manifest. Run FOLDRetroImport -UpdateParty");
+		return false;
+	}
+	for (const auto& Pair : PartySizes)
+	{
+		auto* ArtTexture = Texture(Pair.Key);
+		if (!ArtTexture || !Pair.Key.ToString().StartsWith(TEXT("PartyHUD.")) || Pair.Value.X <= 0 || Pair.Value.Y <= 0)
+		{
+			Error = TEXT("Invalid PartyHUD image ") + Pair.Key.ToString();
+			return false;
+		}
+	}
 	for (const auto& Pair : Bodies)
 	{
 		if (!Texture(Pair.Key) || !Texture(Pair.Value))

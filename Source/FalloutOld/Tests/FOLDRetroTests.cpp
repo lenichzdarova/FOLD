@@ -8,6 +8,10 @@
 #include "UI/FOLDStartMenu.h"
 #include "UI/FOLDInteractionPopup.h"
 #include "Engine/UserInterfaceSettings.h"
+#include "Engine/Texture2D.h"
+#if WITH_EDITOR
+#include "TextureCompiler.h"
+#endif
 #include "Layout/ArrangedChildren.h"
 #include "SaveGame/PersistentDataSubsystem.h"
 
@@ -20,6 +24,38 @@ bool FFOLDRetroThemeTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("Load the game theme"),Theme)) return false;
 	FString Error;
 	if (!Theme->IsComplete(Error)) AddError(Error);
+	TestEqual(TEXT("Separate PartyHUD textures"),Theme->PartySizes.Num(),45);
+#if WITH_EDITOR
+	TArray<UTexture*> Pending;
+	for (const auto& Pair : Theme->PartySizes)
+		if (auto* Image = Theme->Texture(Pair.Key)) Pending.Add(Image);
+	FTextureCompilingManager::Get().FinishCompilation(Pending);
+#endif
+	for (const auto& Pair : Theme->PartySizes)
+	{
+		auto* Art = Theme->Texture(Pair.Key);
+		const FString Label = Pair.Key.ToString();
+		if (!TestNotNull(Label,Art)) continue;
+		const int32 W = int32(2*Pair.Value.X), H = int32(2*Pair.Value.Y);
+#if WITH_EDITOR
+		TestEqual(Label+TEXT(" source width"),Art->Source.GetSizeX(),W);
+		TestEqual(Label+TEXT(" source height"),Art->Source.GetSizeY(),H);
+#endif
+		if (FApp::CanEverRender())
+		{
+			TestEqual(Label+TEXT(" platform width"),Art->GetSizeX(),W);
+			TestEqual(Label+TEXT(" platform height"),Art->GetSizeY(),H);
+		}
+		TestTrue(Label+TEXT(" SRGB"),Art->SRGB != 0);
+		TestTrue(Label+TEXT(" resident"),Art->NeverStream != 0);
+		TestFalse(Label+TEXT(" discard alpha"),Art->CompressionNoAlpha != 0);
+	}
+	for (const auto* Name : {TEXT("Courier"), TEXT("Medic")})
+	{
+		auto* Base = Theme->Texture(Name);
+		auto* Portrait = Theme->Texture(FName(*(FString(TEXT("PartyHUD.")) + Name)));
+		TestTrue(TEXT("Party portrait keeps the original artwork"), Base && Portrait && Base != Portrait);
+	}
 	const TCHAR* Pages[] = { TEXT("HUD"), TEXT("Inventory"), TEXT("UseOn"), TEXT("Loot"), TEXT("Dialogue"),
 		TEXT("SceneTalk"), TEXT("Barter"), TEXT("Review"), TEXT("Sheet"), TEXT("Creation"), TEXT("Perks"),
 		TEXT("Select"), TEXT("Target"), TEXT("Skilldex"), TEXT("Status"), TEXT("Journal"), TEXT("CombatLog"),

@@ -107,17 +107,12 @@ int32 UFOLDRetroImportCommandlet::Main(const FString& Params)
 	FString Error;
 	FOLDFoundation::FAssetSetup Setup(FOLDFoundation::EMode::CreateMissing, Error);
 	TMap<FName, TObjectPtr<UTexture2D>> Textures;
-	for (const auto& Pair : Layout->GetObjectField(TEXT("textures"))->Values)
+	auto ImportTexture = [&](const FString& Path, const FString& File, int32 Width, int32 Height)
 	{
-		const auto& Spec = Pair.Value->AsObject();
-		const FString File = Spec->GetStringField(TEXT("file"));
-		if (!File.EndsWith(TEXT(".png")) || (File != TEXT("Parts/") + FString(*Pair.Key) + TEXT(".png")
-			&& File != TEXT("../PNG/") + FString(*Pair.Key) + TEXT(".png"))) return 1;
-		auto* Texture = Setup.Resolve<UTexture2D>(TEXT("/Game/UI/Retro/Textures/T_") + FString(*Pair.Key), [&](UTexture2D& Asset)
+		auto* Result = Setup.Resolve<UTexture2D>(Path, [&](UTexture2D& Asset)
 		{
 			FImage Image;
-			if (!FImageUtils::LoadImage(*(Root / File), Image) || Image.SizeX != Spec->GetNumberField(TEXT("width"))
-				|| Image.SizeY != Spec->GetNumberField(TEXT("height"))) return false;
+			if (!FImageUtils::LoadImage(*(Root / File), Image) || Image.SizeX != Width || Image.SizeY != Height) return false;
 			Asset.Source.Init(Image);
 			Asset.CompressionSettings = TC_EditorIcon;
 			Asset.LODGroup = TEXTUREGROUP_UI;
@@ -127,6 +122,41 @@ int32 UFOLDRetroImportCommandlet::Main(const FString& Params)
 			Asset.PostEditChange();
 			return true;
 		});
+		return Result && Result->Source.GetSizeX() == Width && Result->Source.GetSizeY() == Height ? Result : nullptr;
+	};
+	const auto Party = ReadDocument(Root / TEXT("PartyHUD/Layout.json"));
+	if (!Party || Party->GetObjectField(TEXT("assets"))->Values.Num() != 45) return 1;
+	TMap<FName, FVector2D> PartySizes;
+	for (const auto& Pair : Party->GetObjectField(TEXT("assets"))->Values)
+	{
+		const auto& Spec = Pair.Value->AsObject();
+		const FString File = Spec->GetStringField(TEXT("file"));
+		const auto& Size = Spec->GetArrayField(TEXT("size"));
+		const auto& Pixels = Spec->GetArrayField(TEXT("pixels"));
+		if (Size.Num() != 2 || Pixels.Num() != 2 || (File != TEXT("Parts/") + FString(*Pair.Key) + TEXT(".png")
+			&& File != TEXT("Portraits/") + FString(*Pair.Key) + TEXT(".png"))) return 1;
+		FVector2D Display(Size[0]->AsNumber(), Size[1]->AsNumber());
+		if (Display.X <= 0 || Display.Y <= 0 || Display.X * 2 != Pixels[0]->AsNumber()
+			|| Display.Y * 2 != Pixels[1]->AsNumber()) return 1;
+		const FName Key(*(TEXT("PartyHUD.") + FString(*Pair.Key)));
+		auto* Texture = ImportTexture(TEXT("/Game/UI/Retro/PartyHUD/T_PartyHUD_") + FString(*Pair.Key),
+			TEXT("PartyHUD/") + File, Pixels[0]->AsNumber(), Pixels[1]->AsNumber());
+		if (!Texture)
+		{
+			UE_LOG(LogTemp, Error, TEXT("Cannot import %s: %s"), *File, *Error);
+			return 1;
+		}
+		Textures.Add(Key, Texture);
+		PartySizes.Add(Key, Display);
+	}
+	for (const auto& Pair : Layout->GetObjectField(TEXT("textures"))->Values)
+	{
+		const auto& Spec = Pair.Value->AsObject();
+		const FString File = Spec->GetStringField(TEXT("file"));
+		if (!File.EndsWith(TEXT(".png")) || (File != TEXT("Parts/") + FString(*Pair.Key) + TEXT(".png")
+			&& File != TEXT("../PNG/") + FString(*Pair.Key) + TEXT(".png"))) return 1;
+		auto* Texture = ImportTexture(TEXT("/Game/UI/Retro/Textures/T_") + FString(*Pair.Key), File,
+			Spec->GetNumberField(TEXT("width")), Spec->GetNumberField(TEXT("height")));
 		if (!Texture)
 		{
 			UE_LOG(LogTemp, Error, TEXT("%s: %s"), *File, *Error);
@@ -139,6 +169,7 @@ int32 UFOLDRetroImportCommandlet::Main(const FString& Params)
 	auto* Theme = Setup.Resolve<UFOLDRetroTheme>(PackageName, [&](UFOLDRetroTheme& Asset)
 	{
 		Asset.Textures = Textures;
+		Asset.PartySizes = PartySizes;
 		ReadViews(Asset, *Layout, *Bindings);
 		ReadBindings(Asset, *Bindings);
 		return Asset.IsComplete(Error);
@@ -148,11 +179,21 @@ int32 UFOLDRetroImportCommandlet::Main(const FString& Params)
 		UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
 		return 1;
 	}
-	if (bUpdate && Theme)
+	const bool bUpdateParty = FParse::Param(*Params, TEXT("UpdateParty"));
+	if (bUpdateParty)
+	{
+		for (const auto& Pair : PartySizes)
+			Theme->Textures.Add(Pair.Key, Textures.FindChecked(Pair.Key));
+		Theme->PartySizes = PartySizes;
+	}
+	if (bUpdate)
 	{
 		// Explicit layout migration only. Keep authored labels, icons and zone bindings.
 		Theme->Views.Reset();
 		ReadViews(*Theme, *Layout, *Bindings);
+	}
+	if (bUpdate || bUpdateParty)
+	{
 		if (!Theme->IsComplete(Error))
 		{
 			UE_LOG(LogTemp, Error, TEXT("%s"), *Error);

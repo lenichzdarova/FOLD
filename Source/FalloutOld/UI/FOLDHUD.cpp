@@ -1,4 +1,6 @@
 #include "UI/FOLDHUD.h"
+#include "UI/FOLDPartyPanel.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "UI/FOLDCharacterConsole.h"
 
@@ -19,6 +21,8 @@ void AFOLDHUD::DrawHUD()
 {
 	if (PlayerOwner && !UFOLDPrimaryGameLayout::BlocksGameplay(PlayerOwner))
 	{
+		const float Margin = WidgetHandles.Contains(INDEX_NONE-1)
+			? UFOLDPartyPanel::DesignWidth * UWidgetLayoutLibrary::GetViewportScale(this) : 0.f;
 		const auto* Cursor = PlayerOwner->FindComponentByClass<UFOLDCursorComponent>();
 		float MouseX = 0.f;
 		float MouseY = 0.f;
@@ -26,6 +30,7 @@ void AFOLDHUD::DrawHUD()
 		{
 			float W = 0.f;
 			float H = 0.f;
+			MouseX = FMath::Max(MouseX, Margin);
 			GetTextSize(Cursor->GetHint(), W, H, nullptr, 1.f);
 			DrawRect(FLinearColor(0.02f, 0.03f, 0.02f, 0.92f), MouseX + 14, MouseY + 18, W + 16, H + 10);
 			DrawText(Cursor->GetHint(), FLinearColor(0.72f, 0.95f, 0.47f), MouseX + 22, MouseY + 23);
@@ -35,7 +40,7 @@ void AFOLDHUD::DrawHUD()
 			int32 Width = 0;
 			int32 Height = 0;
 			PlayerOwner->GetViewportSize(Width, Height);
-			Preview->Draw(*this, static_cast<float>(Width), static_cast<float>(Height));
+			Preview->Draw(*this, static_cast<float>(Width), static_cast<float>(Height), Margin);
 		}
 	}
 	Super::DrawHUD();
@@ -76,6 +81,9 @@ void AFOLDHUD::StartUI(const UFOLDExperienceDefinition& Experience)
 		auto Handle = Extensions->RegisterExtensionAsWidgetForContext(FOLDTags::HUDActions,
 			PlayerOwner->GetLocalPlayer(), UFOLDCharacterConsole::StaticClass(), -1);
 		if (Handle.IsValid()) WidgetHandles.Add(INDEX_NONE, Handle);
+		auto Panel = Extensions->RegisterExtensionAsWidgetForContext(FOLDTags::HUDParty,
+			PlayerOwner->GetLocalPlayer(), UFOLDPartyPanel::StaticClass(), -1);
+		if (Panel.IsValid()) WidgetHandles.Add(INDEX_NONE-1, Panel);
 	}
 	Modes->OnModeChanged.AddUniqueDynamic(this, &ThisClass::OnModeChanged);
 	RefreshWidgets(Modes->GetMode());

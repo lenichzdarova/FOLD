@@ -38,6 +38,7 @@
 #include "World/FOLDWorldState.h"
 #include "UI/FOLDCharacterConsole.h"
 #include "UI/FOLDInteractionPopup.h"
+#include "UI/FOLDRetroTheme.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "UI/FOLDStartMenu.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
@@ -223,6 +224,17 @@ namespace FOLDPlayProbe
 		if (Op == TEXT("Squad"))
 		{
 			const bool bReady = MakeSquad(*World);
+			if (auto* Theme = UFOLDRetroTheme::Get(); bReady && Theme)
+			{
+				for (auto It = Theme->TestPortraits.CreateIterator(); It; ++It)
+					if (!It.Key().IsValid()) It.RemoveCurrent();
+				const auto Members = UFOLDStatics::GetPlayerParty(World)->GetMembers();
+				const TCHAR* Faces[] = { TEXT("PartyHUD.Courier"), TEXT("PartyHUD.Medic"), TEXT("PartyHUD.Sniper"),
+					TEXT("PartyHUD.Raider"), TEXT("PartyHUD.Mechanic"), TEXT("PartyHUD.Scout") };
+				for (int32 I=0; I<UE_ARRAY_COUNT(Faces); ++I)
+					if (auto* Member = UFOLDStatics::PartyActor(World,Members[I]))
+						Theme->TestPortraits.Add(Member->GetEntityInstance(),FName(Faces[I]));
+			}
 			UE_LOG(LogTemp, Display, TEXT("FOLD squad ready=%d"), bReady);
 			DescribeOrder(*World);
 			return;
@@ -267,9 +279,21 @@ namespace FOLDPlayProbe
 				FMath::Clamp(FCString::Atoi(*Args[2]),600,2160) - FMath::RoundToInt(View->Viewport->GetSizeXY().Y - View->GetWindow()->GetClientSizeInScreen().Y)));
 			return;
 		}
-		const bool bDrag = Op == TEXT("Drag") && Args.Num() == 5;
+		if (Op == TEXT("EscapeDrag"))
+		{
+			auto& Slate = FSlateApplication::Get();
+			const auto Focused = Slate.GetKeyboardFocusedWidget();
+			if (Focused && Focused->HasMouseCapture() && Focused->GetType() == FName(TEXT("SFOLDPartyColumn")))
+			{
+				Slate.ProcessKeyDownEvent(FKeyEvent(EKeys::Escape, FModifierKeysState(),0,false,0,0));
+				Slate.ProcessKeyUpEvent(FKeyEvent(EKeys::Escape, FModifierKeysState(),0,false,0,0));
+				UE_LOG(LogTemp, Display, TEXT("FOLD escape captured=%d"),Focused->HasMouseCapture());
+			}
+			return;
+		}
+		const bool bDrag = (Op == TEXT("Drag") || Op == TEXT("Pull")) && Args.Num() == 5;
 		const bool bWheel = Op == TEXT("Wheel") && Args.Num() == 4;
-		if ((bWheel || bDrag || ((Op == TEXT("Left") || Op == TEXT("Right")) && Args.Num() == 3)) && View && View->GetWindow())
+		if ((bWheel || bDrag || ((Op == TEXT("Left") || Op == TEXT("Right") || Op == TEXT("Double") || Op == TEXT("Drop")) && Args.Num() == 3)) && View && View->GetWindow())
 		{
 			// Limit synthetic input to the current PIE window, even with several editors running.
 			const auto Window = View->GetWindow().ToSharedRef();
@@ -306,7 +330,8 @@ namespace FOLDPlayProbe
 				+ FVector2D(FCString::Atof(*Args[3]), FCString::Atof(*Args[4])) : Position;
 			const FWidgetPath Destination = bDrag ? Slate.LocateWindowUnderMouse(End, {Window}) : Path;
 			if (!Destination.IsValid() || Destination.GetWindow() != Window) return;
-			const bool bDown = Slate.RoutePointerDownEvent(Path, Down).IsEventHandled();
+			const bool bDown = Op == TEXT("Drop") || (Op == TEXT("Double") ? Slate.RoutePointerDoubleClickEvent(Path,Down)
+				: Slate.RoutePointerDownEvent(Path, Down)).IsEventHandled();
 			FVector2D Previous = Position;
 			if (bDrag)
 			{
@@ -318,6 +343,7 @@ namespace FOLDPlayProbe
 				UE_LOG(LogTemp, Display, TEXT("FOLD probe drag active=%d target=%s"), Slate.IsDragDropping(),
 					*Destination.GetLastWidget()->GetTypeAsString());
 			}
+			if (Op == TEXT("Pull")) return;
 			const FPointerEvent Up(0, End, Previous, Released, Button, 0.f, FModifierKeysState());
 			const bool bUp = Slate.RoutePointerUpEvent(Destination, Up).IsEventHandled();
 			UE_LOG(LogTemp,Display,TEXT("FOLD probe click %s leaf=%s down=%d up=%d"),

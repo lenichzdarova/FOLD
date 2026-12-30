@@ -72,6 +72,14 @@ public:
 	UPROPERTY(EditAnywhere, Category="Retro")
 	TMap<FName, TObjectPtr<UTexture2D>> Textures;
 
+	UPROPERTY()
+	TMap<FName, FVector2D> PartySizes;
+
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+	// Test-only, non-owning keys keep previews local to the spawned PIE instances.
+	TMap<TWeakObjectPtr<const UObject>, FName> TestPortraits;
+#endif
+
 	UPROPERTY(EditAnywhere, Category="Retro")
 	TMap<FSoftObjectPath, FName> Artwork;
 

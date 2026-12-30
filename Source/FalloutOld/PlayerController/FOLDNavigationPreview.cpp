@@ -187,7 +187,7 @@ void UFOLDNavigationPreview::UpdateRoute(UFOLDNavigationSubsystem& Navigation, A
 		: NSLOCTEXT("FOLD", "MoveBlocked", "Нет пути").ToString();
 }
 
-void UFOLDNavigationPreview::Draw(AHUD& HUD, float Width, float Height) const
+void UFOLDNavigationPreview::Draw(AHUD& HUD, float Width, float Height, float LeftMargin) const
 {
 	if (!Agent.IsValid() || Width < 1.f || Height < 1.f) return;
 	const auto* Navigation = GetWorld()->GetSubsystem<UFOLDNavigationSubsystem>();
@@ -251,7 +251,7 @@ void UFOLDNavigationPreview::Draw(AHUD& HUD, float Width, float Height) const
 	float H = 0.f;
 	HUD.GetTextSize(CostLabel, W, H, nullptr, Scale);
 	const float Pad = 6.f * Scale;
-	const float X = FMath::Clamp(float(Screen.X) + 2.f * Pad, Pad, FMath::Max(Pad, Width - W - Pad));
+	const float X = FMath::Clamp(float(Screen.X) + 2.f * Pad, LeftMargin + Pad, FMath::Max(LeftMargin + Pad, Width - W - Pad));
 	const float Y = FMath::Clamp(float(Screen.Y) - H - 3.f * Pad, Pad, FMath::Max(Pad, Height - H - Pad));
 	HUD.DrawRect(Ink, X - Pad, Y - Pad, W + 2.f * Pad, H + 2.f * Pad);
 	HUD.DrawRect(Accent, X - Pad, Y - Pad, 2.f * Scale, H + 2.f * Pad);

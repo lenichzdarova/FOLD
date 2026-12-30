@@ -18,7 +18,7 @@ class FALLOUTOLD_API UFOLDNavigationPreview : public UActorComponent
 public:
 	UFOLDNavigationPreview();
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
-	void Draw(AHUD& HUD, float Width, float Height) const;
+	void Draw(AHUD& HUD, float Width, float Height, float LeftMargin) const;
 
 protected:
 	virtual void BeginPlay() override;
