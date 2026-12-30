@@ -4,6 +4,8 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Character/FOLDCharacterInstance.h"
+#include "Character/FOLDAppearanceCatalog.h"
+#include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Combat/FOLDAttackOptions.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -23,41 +25,31 @@ namespace
 
 bool UFOLDActionPresentation::OwnsVisual(const UActorComponent* Component) const
 {
-	return Attachment && Attachment.Get() == Component;
+	return Attachments.ContainsByPredicate([Component](const auto& Part) { return Part.Get() == Component; });
 }
 
 void UFOLDActionPresentation::ClearEquipment()
 {
-	if (Attachment) Attachment->DestroyComponent();
-	Attachment = nullptr;
+	for (const auto& Part : Attachments) if (IsValid(Part)) Part->DestroyComponent();
+	Attachments.Reset();
 	auto* Actor = Cast<AFOLDCharacter>(GetOwner());
 	if (Actor && LinkedLayer && Actor->GetMesh()->GetAnimInstance())
 		Actor->GetMesh()->GetAnimInstance()->UnlinkAnimClassLayers(LinkedLayer);
 	LinkedLayer = nullptr;
-	Rendered.Invalidate();
 }
 
 void UFOLDActionPresentation::Refresh()
 {
 	auto* Actor = Cast<AFOLDCharacter>(GetOwner());
 	auto* Instance = Actor ? Actor->CharacterExtension->GetCharacterInstance() : nullptr;
-	const auto* Item = Instance ? Instance->Inventory->Gear().Weapon() : nullptr;
-	if (Item && Rendered == Item->GetInstanceID()) return;
 	ClearEquipment();
+	const auto* Type = Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr;
+	if (!Type) return;
+	auto* Body = Actor->GetMesh();
+	UFOLDAppearanceCatalog::Assemble(*Body, *Type, Instance->Appearance(), Instance->Inventory, Attachments);
+	const auto* Item = Instance->Inventory->Gear().Weapon();
 	const auto* Visuals = Item ? Item->Fragment<UFOLDActionVisuals>() : nullptr;
 	if (!Visuals) return;
-	Rendered = Item->GetInstanceID();
-	auto* Body = Actor->GetMesh();
-	if (Visuals->Mesh)
-	{
-		Attachment = NewObject<UStaticMeshComponent>(Actor, NAME_None, RF_Transient);
-		Attachment->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Attachment->SetCanEverAffectNavigation(false);
-		Attachment->SetStaticMesh(Visuals->Mesh);
-		Attachment->SetupAttachment(Body, Visuals->Socket);
-		Attachment->SetRelativeTransform(Visuals->Offset);
-		Attachment->RegisterComponent();
-	}
 	if (Visuals->AnimationLayer && Body->GetAnimInstance())
 	{
 		LinkedLayer = Visuals->AnimationLayer;
@@ -109,7 +101,6 @@ void UFOLDActionPresentation::Impact(AActor* Target)
 	const auto Tag = PendingCue;
 	Playing = nullptr;
 	PendingCue = {};
-	Refresh();
 	Cue(Tag, Target);
 }
 

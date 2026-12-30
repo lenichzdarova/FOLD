@@ -7,6 +7,7 @@
 #include "GameplayAbilities/FOLDAbilitySet.h"
 #include "FOLDCharacterDefinition.generated.h"
 
+class UFOLDAppearanceCatalog;
 class UFOLDPerkCatalog;
 class UFOLDCharacterBodyFragment;
 class UAnimInstance;
@@ -53,6 +54,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	FFOLDCharacterAppearance Appearance;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	TObjectPtr<UFOLDAppearanceCatalog> Looks;
 
 	// Opt in on playable templates. Scenario loadout and faction stay on the definition.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Creation")

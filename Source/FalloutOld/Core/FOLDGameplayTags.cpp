@@ -16,6 +16,7 @@ namespace FOLDTags
 	UE_DEFINE_GAMEPLAY_TAG(PickUp, "Interaction.Type.PickUp");
 	UE_DEFINE_GAMEPLAY_TAG(CheckpointReward, "Dialogue.Reward.Checkpoint");
 	UE_DEFINE_GAMEPLAY_TAG(Physical, "Damage.Physical");
+	UE_DEFINE_GAMEPLAY_TAG(Headwear, "Equipment.Head");
 	UE_DEFINE_GAMEPLAY_TAG(BodyArmor, "Equipment.Armor");
 	UE_DEFINE_GAMEPLAY_TAG(OffHand, "Equipment.Hand.Off");
 	UE_DEFINE_GAMEPLAY_TAG(MainHand, "Equipment.Hand.Main");

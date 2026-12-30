@@ -112,7 +112,7 @@ void AFOLDCharacter::OnActionsReady(const FActorInitStateChangedParams& Params)
 	// Installing an animation class can replace the anim instance. Link equipment layers afterwards.
 	const auto* Instance = GetEntityInstance();
 	if (const auto* Definition = Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr)
-		Body->ApplyDefinition(*Definition);
+		if (const auto* Shape = Definition->GetBody()) Body->ApplyGeometry(*Shape);
 	if (!IsValid(this) || IsActorBeingDestroyed()) return;
 	// A stalled capsule can still move a few centimetres as avoidance changes direction.
 	if (auto* AI = Cast<AAIController>(GetController()))

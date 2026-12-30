@@ -223,7 +223,10 @@ TArray<FFOLDInteractionOption> UFOLDBarterComponent::GatherInteractionOptions_Im
 
 void UFOLDEquipmentUserComponent::Bind(UFOLDInventory& Inventory, UFOLDAbilitySystemComponent& Abilities)
 {
+	Unbind();
 	BoundInventory = &Inventory;
+	if (auto* Visuals = GetOwner()->FindComponentByClass<UFOLDActionPresentation>())
+		Inventory.OnEquipmentChanged().AddUObject(Visuals, &UFOLDActionPresentation::Refresh);
 	Inventory.BindAbilities(&Abilities);
 }
 
@@ -231,7 +234,10 @@ void UFOLDEquipmentUserComponent::Unbind()
 {
 	auto* Inventory = BoundInventory.Get();
 	BoundInventory.Reset();
-	if (Inventory) Inventory->BindAbilities(nullptr);
+	if (!Inventory) return;
+	if (auto* Visuals = GetOwner()->FindComponentByClass<UFOLDActionPresentation>())
+		Inventory->OnEquipmentChanged().RemoveAll(Visuals);
+	Inventory->BindAbilities(nullptr);
 }
 
 void UFOLDEquipmentUserComponent::EndPlay(const EEndPlayReason::Type Reason)

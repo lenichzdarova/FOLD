@@ -41,6 +41,21 @@ public:
 	FTransform Offset;
 
 	UPROPERTY(EditDefaultsOnly, Category="Presentation")
+	FName OffSocket;
+
+	UPROPERTY(EditDefaultsOnly, Category="Presentation")
+	bool bHideHair = false;
+
+	UPROPERTY(EditDefaultsOnly, Category="Presentation")
+	bool bHideBeard = false;
+
+	UPROPERTY(EditDefaultsOnly, Category="Presentation")
+	bool bUseTint = false;
+
+	UPROPERTY(EditDefaultsOnly, Category="Presentation")
+	FLinearColor Tint = FLinearColor::White;
+
+	UPROPERTY(EditDefaultsOnly, Category="Presentation")
 	TSubclassOf<UAnimInstance> AnimationLayer;
 
 	UPROPERTY(EditDefaultsOnly, Category="Presentation")
@@ -75,7 +90,7 @@ private:
 	void ClearEquipment();
 
 	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> Attachment;
+	TArray<TObjectPtr<UStaticMeshComponent>> Attachments;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimMontage> Playing;
@@ -84,5 +99,4 @@ private:
 	TSubclassOf<UAnimInstance> LinkedLayer;
 
 	FGameplayTag PendingCue;
-	FGuid Rendered;
 };

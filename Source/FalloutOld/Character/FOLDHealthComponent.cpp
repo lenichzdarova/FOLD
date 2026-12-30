@@ -45,7 +45,6 @@ void UFOLDHealthComponent::UpdateDeath(bool bNewDead)
 					const auto Slot = Inventory.Gear().SlotOf(Item);
 					if (Slot.IsValid()) Inventory.Unequip(Slot);
 				}
-				Actor->Presentation->Refresh();
 			}
 		}
 	}

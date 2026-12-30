@@ -2,6 +2,8 @@
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
+#include "Actions/FOLDActionPresentation.h"
+#include "GameFramework/Actor.h"
 #include "Character/FOLDPerkCatalog.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "GameplayAbilities/Attributes/FOLDSpecialSet.h"
@@ -157,6 +159,8 @@ bool UFOLDCharacterInstance::FinalizeCreation(const FFOLDAttributes& Attributes,
 		Snapshot.ActionPoints = FMath::Min(Snapshot.ActionPoints, Snapshot.MaxActionPoints);
 	}
 	if (ASC) Apply(*ASC);
+	if (auto* Actor = GetRepresentation())
+		if (auto* Visuals = Actor->FindComponentByClass<UFOLDActionPresentation>()) Visuals->Refresh();
 	return true;
 }
 

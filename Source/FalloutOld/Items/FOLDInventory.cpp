@@ -199,6 +199,7 @@ bool UFOLDInventory::EquipIn(UFOLDItemInstance* Item, FGameplayTag Slot)
 	TGuardValue<bool> Guard(bUpdating, true);
 	GrantEquipment(*Item);
 	if (Resolved == Equipment.ActiveHand()) ActiveHandChanged.Broadcast();
+	EquipmentChanged.Broadcast();
 	return true;
 }
 
@@ -215,6 +216,7 @@ bool UFOLDInventory::SwitchHand()
 	TGuardValue<bool> Guard(bUpdating, true);
 	Equipment.bOffHand = !Equipment.bOffHand;
 	ActiveHandChanged.Broadcast();
+	EquipmentChanged.Broadcast();
 	return true;
 }
 
@@ -259,6 +261,7 @@ bool UFOLDInventory::ThrowWeapon(UFOLDItemInstance* Weapon)
 	verify(GetTypedOuter<UFOLDEntitySubsystem>()->ReleaseItem(Weapon));
 	if (auto* ASC = AbilitySystem.Get()) ASC->RevokeAbilities(ID);
 	ActiveHandChanged.Broadcast();
+	EquipmentChanged.Broadcast();
 	return true;
 }
 
@@ -270,6 +273,7 @@ bool UFOLDInventory::Unequip(FGameplayTag Slot)
 	TGuardValue<bool> Guard(bUpdating, true);
 	if (auto* ASC = AbilitySystem.Get()) ASC->RevokeAbilities(Removed->GetInstanceID());
 	if (Slot == Equipment.ActiveHand()) ActiveHandChanged.Broadcast();
+	EquipmentChanged.Broadcast();
 	return true;
 }
 

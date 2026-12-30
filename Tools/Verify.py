@@ -30,6 +30,7 @@ EXPECTED_TESTS = {
     "FOLD.Progression.SkillBudget",
     "FOLD.Progression.Perks",
     "FOLD.Character.Individual",
+    "FOLD.Character.Appearance",
     "FOLD.Progression.TemporaryEffect",
     "FOLD.Progression.Experience",
     "FOLD.Inventory.Exchange",

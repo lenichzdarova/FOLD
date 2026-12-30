@@ -12,6 +12,7 @@ class UFOLDItemDefinition;
 class UFOLDItemInstance;
 
 DECLARE_MULTICAST_DELEGATE(FFOLDActiveHandChanged);
+DECLARE_MULTICAST_DELEGATE(FFOLDEquipmentChanged);
 
 UCLASS(BlueprintType)
 class FALLOUTOLD_API UFOLDInventory : public UObject
@@ -61,6 +62,7 @@ public:
 	bool SupportsWeapons() const;
 	bool CanSwitchHand() const { return !bUpdating && SupportsEquipment(); }
 	bool SwitchHand();
+	FFOLDEquipmentChanged& OnEquipmentChanged() { return EquipmentChanged; }
 	FFOLDActiveHandChanged& OnActiveHandChanged() { return ActiveHandChanged; }
 	int32 ReloadAmount() const;
 	bool Reload();
@@ -96,5 +98,6 @@ private:
 
 	TWeakObjectPtr<UFOLDAbilitySystemComponent> AbilitySystem;
 	FFOLDActiveHandChanged ActiveHandChanged;
+	FFOLDEquipmentChanged EquipmentChanged;
 	bool bUpdating = false;
 };

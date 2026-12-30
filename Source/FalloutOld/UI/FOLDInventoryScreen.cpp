@@ -137,7 +137,7 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 			Offer(FOLDTags::BodyArmor,TEXT("Надеть"));
 			const auto Extra = Bag.Gear().ResolveSlot(*Item,{});
 			if (Extra.IsValid() && Extra!=FOLDTags::BodyArmor && Extra!=FOLDTags::MainHand && Extra!=FOLDTags::OffHand)
-				Offer(Extra,Label(Extra.GetTagName()));
+				Offer(Extra,Extra==FOLDTags::Headwear ? TEXT("Надеть на голову") : Label(Extra.GetTagName()));
 		}
 	}
 	else
