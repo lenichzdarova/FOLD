@@ -182,7 +182,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ue", default=os.environ.get("UE_ROOT"), help="UE 5.8 installation")
     parser.add_argument("--project", type=Path, default=Path(__file__).resolve().parents[1] / "FalloutOld.uproject")
-    parser.add_argument("--size", action="append", choices=SIZES, help="Repeat to limit the run to selected sizes")
+    parser.add_argument("--size", action="append", choices=[*SIZES, "1280x1024"], help="Repeat to limit the run to selected sizes")
     args = parser.parse_args()
     project = args.project.resolve()
     editor = Path(args.ue or "") / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"

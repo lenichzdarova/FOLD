@@ -1,5 +1,11 @@
 # Проверка FOLD на Unreal Engine 5.8
 
+## M0 · подготовка 30 декабря 2026
+
+[Протокол M0](M0.md) содержит исходную ревизию, состояния, ожидаемые результаты и незаполненные поля для фактов. Сборку и проверки M0 отложил владелец. Дальше приведены исторические результаты.
+
+## Работы по #12, #14 и #15
+
 29–30 декабря 2026 года, Windows x64, UE 5.8.4 CL 58902052. Проект FalloutOld, ветка codex/field-console, [PR #13](https://github.com/lenichzdarova/FOLD/pull/13). Объём работ задан [#12](https://github.com/lenichzdarova/FOLD/issues/12), [#14](https://github.com/lenichzdarova/FOLD/issues/14) и [#15](https://github.com/lenichzdarova/FOLD/issues/15).
 
 [37 видов и слои](Retro.md) · [Инструменты диалогов](SerumStudy.md) · [Реестр систем](LegacyAudit.md) · [Как продолжить](Handoff.md)

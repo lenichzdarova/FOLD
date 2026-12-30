@@ -25,6 +25,8 @@
 #include "GameplayAbilities/Attributes/FOLDHealthSet.h"
 #include "Engine/GameInstance.h"
 #include "SaveGame/PersistentDataSubsystem.h"
+#include "SaveGame/FOLDSaveGame.h"
+#include "Story/FOLDJournal.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "InputCoreTypes.h"
@@ -41,6 +43,38 @@
 
 namespace FOLDPlayProbe
 {
+	void Snapshot(UWorld* World)
+	{
+		auto* Game = World->GetGameInstance();
+		auto* Save = NewObject<UFOLDSaveGame>();
+		Game->GetSubsystem<UFOLDWorldStateSubsystem>()->CaptureSave(*Save);
+		Game->GetSubsystem<UFOLDJournal>()->CaptureSave(*Save);
+		const auto& Sim = Save->Simulation;
+		const auto* Party = UFOLDStatics::GetPlayerParty(World);
+		UE_LOG(LogTemp, Display, TEXT("FOLD snapshot map=%s minutes=%lld leader=%s karma=%d settlers=%d facts=%s quests=%d events=%d"),
+			*World->GetName(), Sim.Minutes, Party ? *Party->GetLeaderID().ToString() : TEXT("-"), Sim.Karma,
+			Sim.Reputation.FindRef(FOLDTags::Settlers), *Sim.Facts.ToStringSimple(), Save->Stories.Num(), Sim.Events.Num());
+		if (Party)
+			for (const FGuid ID : Party->GetMembers())
+				UE_LOG(LogTemp, Display, TEXT("FOLD snapshot party=%s"), *ID.ToString());
+		for (TActorIterator<AFOLDCharacter> It(World); It; ++It)
+		{
+			const auto* Instance = It->CharacterExtension->GetCharacterInstance();
+			if (!Instance || !Instance->Inventory) continue;
+			const FString ID = Instance->GetInstanceID().ToString();
+			UE_LOG(LogTemp, Display, TEXT("FOLD snapshot id=%s name=%s xp=%d items=%d"),
+				*ID, *It->CharacterName(), Instance->Progression.Experience, Instance->Inventory->Items().Num());
+			for (const auto& Item : Instance->Inventory->Items())
+				if (Item)
+					UE_LOG(LogTemp, Display, TEXT("FOLD snapshot owner=%s item=%s amount=%d"),
+						*ID, *GetNameSafe(Item->GetDefinition()), Item->GetQuantity());
+		}
+		for (const auto& Entry : Save->Stories)
+			UE_LOG(LogTemp, Display, TEXT("FOLD snapshot story=%s stage=%s"), *Entry.Key.ToString(), *Entry.Value.Current.ToString());
+		for (const auto& Event : Sim.Events)
+			UE_LOG(LogTemp, Display, TEXT("FOLD snapshot event=%s due=%lld"), *Event.ID.ToString(), Event.Due);
+	}
+
 	using EPage = EFOLDConsolePage;
 	const TMap<FString,EPage>& Pages()
 	{
@@ -97,6 +131,11 @@ namespace FOLDPlayProbe
 		if (!Root) return;
 		const auto& Op = Args[0];
 		auto* View = World->GetGameViewport();
+		if (Op == TEXT("Snapshot"))
+		{
+			Snapshot(World);
+			return;
+		}
 		if (Op == TEXT("Shot") && Args.Num()==2)
 		{
 			for (TCHAR Ch : Args[1]) if (!FChar::IsAlnum(Ch) && Ch!='_') return;
@@ -330,7 +369,7 @@ namespace FOLDPlayProbe
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs Command(TEXT("FOLD.PIE.Probe"),
-		TEXT("PIE only. Page name, Close, Confirm, Mode, State, Size W H, Drag X Y U V, Wheel X Y Delta, CloseSource, Path X Y Z U V W, or actor label and interaction tag."),
+		TEXT("PIE only. Page name, Close, Confirm, Mode, State, Snapshot, Size W H, Drag X Y U V, Wheel X Y Delta, CloseSource, Path X Y Z U V W, or actor label and interaction tag."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Run));
 }
 #endif
