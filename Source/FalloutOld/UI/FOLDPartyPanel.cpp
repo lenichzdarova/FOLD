@@ -15,6 +15,9 @@
 #include "PlayerController/FOLDSelectionComponent.h"
 #include "Rendering/DrawElements.h"
 #include "UI/FOLDPrimaryGameLayout.h"
+#include "UI/FOLDInteractionPopup.h"
+#include "UI/FOLDCharacterConsole.h"
+#include "Core/FOLDGameplayTags.h"
 #include "UI/FOLDRetroTheme.h"
 #include "Widgets/SLeafWidget.h"
 
@@ -292,12 +295,25 @@ namespace
 			const int32 Button = Layout.Button(Start);
 			if (!Row && Button == INDEX_NONE) return FReply::Unhandled();
 			if (!Allowed()) return FReply::Handled();
+			if (E.GetEffectingButton() == EKeys::RightMouseButton && Row) OpenMenu(*Team,Row->ID,E.GetScreenSpacePosition());
 			if (E.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Handled();
 			Revision = Team->GetRevision();
 			Pressed = Row ? Row->ID : FGuid();
 			PressedButton = Button;
 			bDragging = false;
 			return FReply::Handled().CaptureMouse(SharedThis(this)).SetUserFocus(SharedThis(this),EFocusCause::Mouse);
+		}
+
+		virtual FReply OnMouseButtonDoubleClick(const FGeometry& G, const FPointerEvent& E) override
+		{
+			if (E.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Unhandled();
+			const FColumn Layout(Party());
+			auto Pos = G.AbsoluteToLocal(E.GetScreenSpacePosition()) - FVector2D(0,Base(G,Layout));
+			const auto* Row = Layout.Hit(Pos);
+			if (!Row) return FReply::Unhandled();
+			if (PC.IsValid() && Allowed())
+				if (auto* Local = PC->FindComponentByClass<UFOLDSelectionComponent>()) Local->FocusMember(Row->ID);
+			return FReply::Handled();
 		}
 
 		virtual FReply OnMouseButtonUp(const FGeometry& G, const FPointerEvent& E) override
@@ -338,7 +354,68 @@ namespace
 			return !Modes || Modes->IsInCombat() || Modes->IsChangingMode();
 		}
 
-		bool Allowed() const { return !InCombat() && !UFOLDPrimaryGameLayout::BlocksGameplay(PC.Get()); }
+		bool Allowed() const
+		{
+			const auto* Local = PC.IsValid() ? PC->FindComponentByClass<UFOLDSelectionComponent>() : nullptr;
+			return Local && Local->CanChangeOrder();
+		}
+
+		enum class ECommand : uint8 { Select, Sheet, Detach, Join, Unite };
+
+		void OpenMenu(UFOLDParty& Team, FGuid ID, FVector2D Screen)
+		{
+			const auto& Order = Team.GetOrder();
+			const auto* Group = Order.Find(ID);
+			const auto* Target = Order.Find(Order.Active);
+			auto* Root = UPrimaryGameLayout::GetPrimaryGameLayout(PC.Get());
+			if (!Root || !Group || !Target) return;
+			TArray<FText> Labels;
+			TArray<ECommand> Operations;
+			auto Add = [&](ECommand Command, const TCHAR* Label)
+			{
+				Labels.Add(FText::FromString(Label));
+				Operations.Add(Command);
+			};
+			if (UFOLDStatics::CanLead(UFOLDStatics::PartyActor(PC.Get(),ID)))
+			{
+				if (Order.Active != ID) Add(ECommand::Select,TEXT("Выбрать"));
+				Add(ECommand::Sheet,TEXT("Персонаж"));
+			}
+			if (Group->Members.Num() > 1) Add(ECommand::Detach,TEXT("Отделить"));
+			if (Group != Target) Add(ECommand::Join,TEXT("В активную группу"));
+			if (Order.Groups.Num() > 1 && (Group == Target || Group->Members.Num()>1 || Order.Groups.Num()>2))
+				Add(ECommand::Unite,TEXT("Объединить всех"));
+			if (Labels.IsEmpty()) return;
+			auto Callback = UFOLDInteractionPopup::FOnChoice::CreateSP(this,&SFOLDPartyColumn::Execute,
+				ID,Team.GetRevision(),Operations);
+			Root->PushWidgetToLayerStack<UFOLDInteractionPopup>(FOLDTags::LayerGameMenu,
+				UFOLDInteractionPopup::StaticClass(),[&Labels, Callback, Screen](UFOLDInteractionPopup& Popup)
+				{
+					Popup.Configure(MoveTemp(Labels),Callback,{},Screen);
+				});
+		}
+
+		void Execute(int32 Index, FGuid ID, uint64 Version, TArray<ECommand> Operations)
+		{
+			auto* Team = Party();
+			if (!Team || Team->GetRevision() != Version || !Operations.IsValidIndex(Index) || !Allowed()) return;
+			const auto& Order = Team->GetOrder();
+			const auto* Target = Order.Find(Order.Active);
+			switch (Operations[Index])
+			{
+			case ECommand::Detach: Team->Detach(ID); break;
+			case ECommand::Join:
+				if (Target) Team->Insert(ID,Target->Members.Last(),true);
+				break;
+			case ECommand::Unite: Team->ToggleLinks(); break;
+			case ECommand::Select:
+			case ECommand::Sheet:
+				if (auto* Choice = PC->FindComponentByClass<UFOLDSelectionComponent>())
+					if (Choice->SelectMember(UFOLDStatics::PartyActor(PC.Get(),ID)) && Operations[Index] == ECommand::Sheet)
+						UFOLDCharacterScreen::Open(PC.Get(),EFOLDConsolePage::Sheet);
+				break;
+			}
+		}
 
 		static float MaxScroll(const FGeometry& G, float H)
 		{

@@ -24,10 +24,15 @@ public:
 protected:
 	virtual void BindInputEvents() PURE_VIRTUAL(UFOLDInputComponent::BindInputEvents, );
 
+	void AddLocalMapping(UInputMappingContext* Mapping);
+
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 	void ReleaseBindings();
 	TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> BoundSubsystem;
 	TWeakObjectPtr<UInputMappingContext> BoundMapping;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> LocalMapping;
 };

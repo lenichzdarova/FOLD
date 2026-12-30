@@ -15,6 +15,7 @@ private:
 	class AFOLDPlayerView* GetCamera() const;
 	bool IsGameplayBlocked() const;
 	void OnToggleCombat();
+	void PartyCommand(int32 Index);
 	void OnCursorAction(const FInputActionValue& InputValue);
 	void OnCursorContext(const FInputActionValue& InputValue);
 	void OnCancel(const FInputActionValue& InputValue);

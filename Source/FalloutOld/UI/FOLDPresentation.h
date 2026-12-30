@@ -76,6 +76,7 @@ private:
 	UFUNCTION()
 	void HealthChanged(float Previous, float Current);
 
+	void SelectionChanged();
 	void Observe(AFOLDCharacter* Character);
 	TWeakObjectPtr<AFOLDCharacter> Observed;
 	TWeakObjectPtr<AFOLDCharacter> CameraTarget;

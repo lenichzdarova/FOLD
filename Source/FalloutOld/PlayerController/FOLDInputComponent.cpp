@@ -30,6 +30,14 @@ void UFOLDInputComponent::Initialize(UEnhancedInputComponent* InInputComponent, 
 	BindInputEvents();
 }
 
+void UFOLDInputComponent::AddLocalMapping(UInputMappingContext* Mapping)
+{
+	if (!Mapping || !BoundSubsystem.IsValid()) return;
+	if (LocalMapping) BoundSubsystem->RemoveMappingContext(LocalMapping);
+	LocalMapping = Mapping;
+	BoundSubsystem->AddMappingContext(Mapping, 2);
+}
+
 void UFOLDInputComponent::ReleaseBindings()
 {
 	if (IsValid(InputComponent.Get())) InputComponent->ClearBindingsForObject(this);
@@ -38,6 +46,8 @@ void UFOLDInputComponent::ReleaseBindings()
 	{
 		BoundSubsystem->RemoveMappingContext(BoundMapping.Get());
 	}
+	if (BoundSubsystem.IsValid() && LocalMapping) BoundSubsystem->RemoveMappingContext(LocalMapping);
+	LocalMapping = nullptr;
 	BoundMapping.Reset();
 	BoundSubsystem.Reset();
 	InputComponent = nullptr;

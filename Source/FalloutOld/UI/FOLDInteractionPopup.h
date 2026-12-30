@@ -14,7 +14,8 @@ class FALLOUTOLD_API UFOLDInteractionPopup : public UFOLDMenuScreen
 
 public:
 	DECLARE_DELEGATE_OneParam(FOnChoice, int32);
-	void Configure(TArray<FText> Labels, FOnChoice Callback, TArray<FGameplayTag> Actions = {});
+	void Configure(TArray<FText> Labels, FOnChoice Callback, TArray<FGameplayTag> Actions = {},
+		TOptional<FVector2D> ScreenPosition = {});
 	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 
 protected:
@@ -33,4 +34,5 @@ private:
 	TArray<FText> Rows;
 	TArray<FGameplayTag> Commands;
 	FOnChoice OnChoice;
+	TOptional<FVector2D> MenuPosition;
 };

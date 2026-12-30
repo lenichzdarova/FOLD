@@ -32,7 +32,7 @@ void UFOLDCharacterScreen::Party(AFOLDCharacter& Actor)
 		auto* Entry = GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>()->FindCharacter(Member);
 		auto* Target = Entry ? Cast<AFOLDCharacter>(Entry->GetRepresentation()) : nullptr;
 		auto* Selection = GetOwningPlayer()->FindComponentByClass<UFOLDSelectionComponent>();
-		if (!Target || !Selection || !Selection->SelectMember(Target)) return Back();
+		if (!Target || !Selection || !Selection->SelectFromPartyScreen(Target)) return Back();
 		if (Customer.Get() != Target) Positions.Reset();
 		Customer = Target;
 		Inspected.Reset();

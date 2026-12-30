@@ -81,6 +81,9 @@ bool FFOLDPlayModeInput::RunTest(const FString& Parameters)
 	const auto* Defaults = LoadObject<UInputConfig>(nullptr,
 		TEXT("/Game/Data/Input/DA_DefaultInputConfig.DA_DefaultInputConfig"));
 	if (!TestNotNull(TEXT("Default input config"), Defaults)) return false;
+	const TArray<FKey> Keys{ EKeys::F1,EKeys::F2,EKeys::F3,EKeys::F4,EKeys::F5,EKeys::F6 };
+	TestTrue(TEXT("Party keys follow portrait order"), Defaults->PortraitKeys == Keys);
+	TestTrue(TEXT("Toggle is separate from row keys"), Defaults->ToggleLinksKey == EKeys::G);
 	TestNotNull(TEXT("Default toggle action"), Defaults->FindAction(FOLDTags::InputToggleCombat));
 	const auto* Controller = LoadObject<UPlayerControllerConfig>(nullptr,
 		TEXT("/Game/Data/DA_ControllerConfig.DA_ControllerConfig"));

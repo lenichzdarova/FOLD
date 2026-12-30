@@ -4,6 +4,9 @@
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Engine/World.h"
+#include "Core/FOLDPlayModeSubsystem.h"
+#include "PlayerController/FOLDPlayerView.h"
+#include "UI/FOLDPrimaryGameLayout.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
 #include "GameFramework/PlayerController.h"
@@ -13,8 +16,42 @@ AActor* UFOLDSelectionComponent::GetSelected() const
 	return Selected.IsValid() ? Selected->GetOwner() : nullptr;
 }
 
+bool UFOLDSelectionComponent::CanChangeOrder() const
+{
+	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	auto* PC = Cast<APlayerController>(GetOwner());
+	return PC && Modes && !Modes->IsInCombat() && !Modes->IsChangingMode()
+		&& !UFOLDPrimaryGameLayout::BlocksGameplay(PC);
+}
+
+bool UFOLDSelectionComponent::FocusMember(FGuid ID)
+{
+	auto* Actor = UFOLDStatics::PartyActor(this,ID);
+	if (!Actor || !SelectMember(Actor)) return false;
+	auto* PC = Cast<APlayerController>(GetOwner());
+	auto* View = PC ? Cast<AFOLDPlayerView>(PC->GetViewTarget()) : nullptr;
+	return View && View->SetActorLocation(Actor->GetActorLocation());
+}
+
 bool UFOLDSelectionComponent::SelectMember(AActor* Actor)
 {
+	return Choose(Actor,false);
+}
+
+bool UFOLDSelectionComponent::SelectFromPartyScreen(AActor* Actor)
+{
+	return Choose(Actor,true);
+}
+
+bool UFOLDSelectionComponent::Choose(AActor* Actor, bool bPartyScreen)
+{
+	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
+	if (!CanChangeOrder() && !(bPartyScreen && Modes && !Modes->IsInCombat() && !Modes->IsChangingMode()))
+	{
+		if (auto* Presenter = GetOwner()->FindComponentByClass<UFOLDInteractionPresenter>())
+			Presenter->ShowNotice(NSLOCTEXT("FOLD","PartyBusy","Смена персонажа недоступна во время боя или открытого действия."));
+		return false;
+	}
 	auto* Party = UFOLDStatics::GetPlayerParty(this);
 	auto* Target = Cast<AFOLDCharacter>(Actor);
 	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();

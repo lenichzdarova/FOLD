@@ -15,6 +15,9 @@ class FALLOUTOLD_API UFOLDSelectionComponent : public UActorComponent
 public:
 	UFUNCTION(BlueprintCallable, Category="Party")
 	bool SelectMember(AActor* Actor);
+	bool CanChangeOrder() const;
+	bool SelectFromPartyScreen(AActor* Actor);
+	bool FocusMember(FGuid ID);
 
 	UFUNCTION(BlueprintPure, Category="Party")
 	AActor* GetSelected() const;
@@ -25,6 +28,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	bool Choose(AActor* Actor, bool bPartyScreen);
 	bool Assign(AFOLDCharacter* Actor);
 	void ClearSelection(bool bKeepMove = false);
 	TWeakObjectPtr<UFOLDHeroComponent> Selected;

@@ -43,11 +43,24 @@ void UFOLDPresentation::BeginPlay()
 	if (!PC || !PC->IsLocalController()) return;
 	if (auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>())
 		Encounter->OnTurnChanged.AddUniqueDynamic(this, &UFOLDPresentation::TurnChanged);
-	Observe(Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(GetWorld())));
+	if (auto* Local = PC->FindComponentByClass<UFOLDSelectionComponent>())
+	{
+		Local->OnSelectionChanged.AddUObject(this,&ThisClass::SelectionChanged);
+		Local->ResolveHero();
+		SelectionChanged();
+	}
+}
+
+void UFOLDPresentation::SelectionChanged()
+{
+	Highlight(nullptr);
+	auto* Selection = GetOwner()->FindComponentByClass<UFOLDSelectionComponent>();
+	Observe(Selection ? Cast<AFOLDCharacter>(Selection->GetSelected()) : nullptr);
 }
 
 void UFOLDPresentation::Observe(AFOLDCharacter* Character)
 {
+	if (Observed.Get() == Character) return;
 	if (auto* Old = Observed.Get()) Old->Health->OnHealthChanged.RemoveDynamic(this, &UFOLDPresentation::HealthChanged);
 	Observed = Character;
 	if (Character) Character->Health->OnHealthChanged.AddUniqueDynamic(this, &UFOLDPresentation::HealthChanged);
@@ -117,6 +130,8 @@ void UFOLDPresentation::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>())
 		Encounter->OnTurnChanged.RemoveDynamic(this, &UFOLDPresentation::TurnChanged);
+	if (auto* Local = GetOwner()->FindComponentByClass<UFOLDSelectionComponent>())
+		Local->OnSelectionChanged.RemoveAll(this);
 	Observe(nullptr);
 	Highlight(nullptr);
 	Super::EndPlay(Reason);

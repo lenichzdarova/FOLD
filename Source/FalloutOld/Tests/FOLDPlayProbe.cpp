@@ -23,6 +23,8 @@
 #include "HAL/IConsoleManager.h"
 #include "Items/FOLDItem.h"
 #include "PlayerController/FOLDSelectionComponent.h"
+#include "PlayerController/FOLDPlayerView.h"
+#include "UObject/UObjectIterator.h"
 #include "GameplayAbilities/Attributes/FOLDActionPointSet.h"
 #include "GameplayAbilities/Attributes/FOLDHealthSet.h"
 #include "Engine/GameInstance.h"
@@ -95,6 +97,32 @@ namespace FOLDPlayProbe
 		}
 		UE_LOG(LogTemp, Display, TEXT("FOLD order %s active=%c rev=%llu valid=%d"), *State, Label(Order.Active),
 			Party->GetRevision(), Order.Matches(Roster));
+		auto* PC = World.GetFirstPlayerController();
+		const auto* Selection = PC ? PC->FindComponentByClass<UFOLDSelectionComponent>() : nullptr;
+		auto* ActorNow = Selection ? Cast<AFOLDCharacter>(Selection->GetSelected()) : nullptr;
+		auto* Camera = PC ? PC->GetViewTarget() : nullptr;
+		if (ActorNow && ActorNow->GetEntityInstance() && Camera)
+			UE_LOG(LogTemp, Display, TEXT("FOLD control %c camera=%s atHero=%d"),
+				Label(ActorNow->GetEntityInstance()->GetInstanceID()), *GetNameSafe(Camera),
+				FVector::Dist2D(Camera->GetActorLocation(),ActorNow->GetActorLocation()) < 2.);
+		int32 Cameras = 0, Panels = 0, Subjects = 0, Stale = 0;
+		for (TActorIterator<AFOLDPlayerView> It(&World); It; ++It) ++Cameras;
+		for (TObjectIterator<UFOLDCharacterConsole> It; It; ++It)
+		{
+			if (It->GetWorld() != &World || !It->GetCachedWidget().IsValid()) continue;
+			++Panels;
+			for (FGuid ID : Roster)
+			{
+				auto* Actor = UFOLDStatics::PartyActor(&World, ID);
+				auto* ASC = Actor ? Actor->GetAbilitySystemComponent() : nullptr;
+				if (!ASC || !ASC->GetGameplayAttributeValueChangeDelegate(UFOLDHealthSet::GetCurrentHealthAttribute())
+					.IsBoundToObject(*It)) continue;
+				++Subjects;
+				if (Actor != ActorNow) ++Stale;
+			}
+		}
+		UE_LOG(LogTemp, Display, TEXT("FOLD watch cameras=%d consoles=%d observed=%d stale=%d"),
+			Cameras,Panels,Subjects,Stale);
 		for (FGuid ID : Roster)
 		{
 			const auto* Actor = UFOLDStatics::PartyActor(&World, ID);
@@ -250,6 +278,12 @@ namespace FOLDPlayProbe
 			};
 			if (Party && Args.Num() > 1)
 			{
+				if (Args[1] == TEXT("Health") && Args.Num() == 4)
+				{
+					auto* Target = UFOLDStatics::PartyActor(World,ID(2));
+					if (auto* ASC = Target ? Target->GetAbilitySystemComponent() : nullptr)
+						ASC->SetNumericAttributeBase(UFOLDHealthSet::GetCurrentHealthAttribute(),FCString::Atof(*Args[3]));
+				}
 				if (Args[1] == TEXT("Detach")) Party->Detach(ID(2));
 				if (Args[1] == TEXT("After")) Party->Insert(ID(2), ID(3), true);
 				if (Args[1] == TEXT("Toggle")) Party->ToggleLinks();

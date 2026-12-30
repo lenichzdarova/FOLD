@@ -12,8 +12,10 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 
-void UFOLDInteractionPopup::Configure(TArray<FText> Labels, FOnChoice Callback, TArray<FGameplayTag> Actions)
+void UFOLDInteractionPopup::Configure(TArray<FText> Labels, FOnChoice Callback, TArray<FGameplayTag> Actions,
+	TOptional<FVector2D> ScreenPosition)
 {
+	MenuPosition = ScreenPosition;
 	Commands = MoveTemp(Actions);
 	Rows = MoveTemp(Labels);
 	OnChoice = MoveTemp(Callback);
@@ -42,7 +44,10 @@ void UFOLDInteractionPopup::NativeOnActivated()
 	auto Menu = BuildMenu();
 	Menu->SlatePrepass(1.f);
 	const FVector2D Size = Menu->GetDesiredSize();
-	const FVector2D Anchor = UWidgetLayoutLibrary::GetMousePositionOnViewport(this) + FVector2D(8, 8);
+	const FVector2D Point = MenuPosition.IsSet()
+		? UWidgetLayoutLibrary::GetViewportWidgetGeometry(this).AbsoluteToLocal(*MenuPosition)
+		: UWidgetLayoutLibrary::GetMousePositionOnViewport(this);
+	const FVector2D Anchor = Point + FVector2D(8, 8);
 	ContentBox->SetPadding(TAttribute<FMargin>::CreateWeakLambda(this, [this, Size, Anchor]
 	{
 		const float Scale = FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this));
