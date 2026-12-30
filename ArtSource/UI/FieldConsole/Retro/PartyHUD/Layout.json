@@ -1,0 +1,613 @@
+{
+  "base": [
+    1920,
+    1080
+  ],
+  "anchor": "left-center",
+  "left": 20,
+  "card": [
+    104,
+    104
+  ],
+  "slots": {
+    "portrait": [
+      12,
+      12,
+      80,
+      80
+    ],
+    "Frame": [
+      0,
+      0,
+      104,
+      104
+    ],
+    "Selected": [
+      -4,
+      -4,
+      112,
+      112
+    ],
+    "Leader": [
+      -5,
+      11,
+      26,
+      30
+    ],
+    "HPWell": [
+      16,
+      92,
+      72,
+      10
+    ],
+    "healthFill": [
+      19,
+      94,
+      66,
+      5
+    ],
+    "APWell": [
+      104,
+      9,
+      14,
+      86
+    ],
+    "Turn": [
+      119,
+      38,
+      24,
+      28
+    ],
+    "status": [
+      79,
+      14,
+      22,
+      22
+    ]
+  },
+  "ap": {
+    "first": [
+      107,
+      13
+    ],
+    "stepY": 8,
+    "count": 10
+  },
+  "statusStepY": 22,
+  "gap": {
+    "linked": 24,
+    "split": 40
+  },
+  "chain": [
+    [
+      1,
+      94,
+      14,
+      44
+    ],
+    [
+      89,
+      94,
+      14,
+      44
+    ]
+  ],
+  "controls": {
+    "gapTop": 14,
+    "buttons": [
+      [
+        4,
+        0,
+        44,
+        44
+      ],
+      [
+        56,
+        0,
+        44,
+        44
+      ]
+    ],
+    "iconOffset": [
+      8,
+      8
+    ]
+  },
+  "assets": {
+    "Courier": {
+      "file": "Portraits/Courier.png",
+      "size": [
+        80,
+        80
+      ],
+      "pixels": [
+        160,
+        160
+      ]
+    },
+    "Medic": {
+      "file": "Portraits/Medic.png",
+      "size": [
+        80,
+        80
+      ],
+      "pixels": [
+        160,
+        160
+      ]
+    },
+    "Sniper": {
+      "file": "Portraits/Sniper.png",
+      "size": [
+        80,
+        80
+      ],
+      "pixels": [
+        160,
+        160
+      ]
+    },
+    "Raider": {
+      "file": "Portraits/Raider.png",
+      "size": [
+        80,
+        80
+      ],
+      "pixels": [
+        160,
+        160
+      ]
+    },
+    "Mechanic": {
+      "file": "Portraits/Mechanic.png",
+      "size": [
+        80,
+        80
+      ],
+      "pixels": [
+        160,
+        160
+      ]
+    },
+    "Scout": {
+      "file": "Portraits/Scout.png",
+      "size": [
+        80,
+        80
+      ],
+      "pixels": [
+        160,
+        160
+      ]
+    },
+    "Frame": {
+      "file": "Parts/Frame.png",
+      "size": [
+        104,
+        104
+      ],
+      "pixels": [
+        208,
+        208
+      ]
+    },
+    "Chain": {
+      "file": "Parts/Chain.png",
+      "size": [
+        14,
+        44
+      ],
+      "pixels": [
+        28,
+        88
+      ]
+    },
+    "Button": {
+      "file": "Parts/Button.png",
+      "size": [
+        44,
+        44
+      ],
+      "pixels": [
+        88,
+        88
+      ]
+    },
+    "Selected": {
+      "file": "Parts/Selected.png",
+      "size": [
+        112,
+        112
+      ],
+      "pixels": [
+        224,
+        224
+      ]
+    },
+    "Hover": {
+      "file": "Parts/Hover.png",
+      "size": [
+        112,
+        112
+      ],
+      "pixels": [
+        224,
+        224
+      ]
+    },
+    "DropTarget": {
+      "file": "Parts/DropTarget.png",
+      "size": [
+        112,
+        112
+      ],
+      "pixels": [
+        224,
+        224
+      ]
+    },
+    "Blocked": {
+      "file": "Parts/Blocked.png",
+      "size": [
+        112,
+        112
+      ],
+      "pixels": [
+        224,
+        224
+      ]
+    },
+    "Unknown": {
+      "file": "Parts/Unknown.png",
+      "size": [
+        80,
+        80
+      ],
+      "pixels": [
+        160,
+        160
+      ]
+    },
+    "Leader": {
+      "file": "Parts/Leader.png",
+      "size": [
+        26,
+        30
+      ],
+      "pixels": [
+        52,
+        60
+      ]
+    },
+    "Turn": {
+      "file": "Parts/Turn.png",
+      "size": [
+        24,
+        28
+      ],
+      "pixels": [
+        48,
+        56
+      ]
+    },
+    "Disabled": {
+      "file": "Parts/Disabled.png",
+      "size": [
+        104,
+        104
+      ],
+      "pixels": [
+        208,
+        208
+      ]
+    },
+    "HPWell": {
+      "file": "Parts/HPWell.png",
+      "size": [
+        72,
+        10
+      ],
+      "pixels": [
+        144,
+        20
+      ]
+    },
+    "Health": {
+      "file": "Parts/Health.png",
+      "size": [
+        66,
+        5
+      ],
+      "pixels": [
+        132,
+        10
+      ]
+    },
+    "Hurt": {
+      "file": "Parts/Hurt.png",
+      "size": [
+        66,
+        5
+      ],
+      "pixels": [
+        132,
+        10
+      ]
+    },
+    "Critical": {
+      "file": "Parts/Critical.png",
+      "size": [
+        66,
+        5
+      ],
+      "pixels": [
+        132,
+        10
+      ]
+    },
+    "APWell": {
+      "file": "Parts/APWell.png",
+      "size": [
+        14,
+        86
+      ],
+      "pixels": [
+        28,
+        172
+      ]
+    },
+    "APOn": {
+      "file": "Parts/APOn.png",
+      "size": [
+        8,
+        6
+      ],
+      "pixels": [
+        16,
+        12
+      ]
+    },
+    "APOff": {
+      "file": "Parts/APOff.png",
+      "size": [
+        8,
+        6
+      ],
+      "pixels": [
+        16,
+        12
+      ]
+    },
+    "Poison": {
+      "file": "Parts/Poison.png",
+      "size": [
+        22,
+        22
+      ],
+      "pixels": [
+        44,
+        44
+      ]
+    },
+    "Radiation": {
+      "file": "Parts/Radiation.png",
+      "size": [
+        22,
+        22
+      ],
+      "pixels": [
+        44,
+        44
+      ]
+    },
+    "Wound": {
+      "file": "Parts/Wound.png",
+      "size": [
+        22,
+        22
+      ],
+      "pixels": [
+        44,
+        44
+      ]
+    },
+    "Unconscious": {
+      "file": "Parts/Unconscious.png",
+      "size": [
+        22,
+        22
+      ],
+      "pixels": [
+        44,
+        44
+      ]
+    },
+    "Dead": {
+      "file": "Parts/Dead.png",
+      "size": [
+        22,
+        22
+      ],
+      "pixels": [
+        44,
+        44
+      ]
+    },
+    "Stuck": {
+      "file": "Parts/Stuck.png",
+      "size": [
+        22,
+        22
+      ],
+      "pixels": [
+        44,
+        44
+      ]
+    },
+    "More": {
+      "file": "Parts/More.png",
+      "size": [
+        22,
+        22
+      ],
+      "pixels": [
+        44,
+        44
+      ]
+    },
+    "ChainTaut": {
+      "file": "Parts/ChainTaut.png",
+      "size": [
+        14,
+        44
+      ],
+      "pixels": [
+        28,
+        88
+      ]
+    },
+    "ChainBreak": {
+      "file": "Parts/ChainBreak.png",
+      "size": [
+        14,
+        44
+      ],
+      "pixels": [
+        28,
+        88
+      ]
+    },
+    "ButtonHover": {
+      "file": "Parts/ButtonHover.png",
+      "size": [
+        44,
+        44
+      ],
+      "pixels": [
+        88,
+        88
+      ]
+    },
+    "ButtonDown": {
+      "file": "Parts/ButtonDown.png",
+      "size": [
+        44,
+        44
+      ],
+      "pixels": [
+        88,
+        88
+      ]
+    },
+    "ButtonDisabled": {
+      "file": "Parts/ButtonDisabled.png",
+      "size": [
+        44,
+        44
+      ],
+      "pixels": [
+        88,
+        88
+      ]
+    },
+    "Link": {
+      "file": "Parts/Link.png",
+      "size": [
+        14,
+        18
+      ],
+      "pixels": [
+        28,
+        36
+      ]
+    },
+    "Insert": {
+      "file": "Parts/Insert.png",
+      "size": [
+        112,
+        10
+      ],
+      "pixels": [
+        224,
+        20
+      ]
+    },
+    "Pin": {
+      "file": "Parts/Pin.png",
+      "size": [
+        10,
+        10
+      ],
+      "pixels": [
+        20,
+        20
+      ]
+    },
+    "Join": {
+      "file": "Parts/Join.png",
+      "size": [
+        28,
+        28
+      ],
+      "pixels": [
+        56,
+        56
+      ]
+    },
+    "Split": {
+      "file": "Parts/Split.png",
+      "size": [
+        28,
+        28
+      ],
+      "pixels": [
+        56,
+        56
+      ]
+    },
+    "Wedge": {
+      "file": "Parts/Wedge.png",
+      "size": [
+        28,
+        28
+      ],
+      "pixels": [
+        56,
+        56
+      ]
+    },
+    "Column": {
+      "file": "Parts/Column.png",
+      "size": [
+        28,
+        28
+      ],
+      "pixels": [
+        56,
+        56
+      ]
+    },
+    "Line": {
+      "file": "Parts/Line.png",
+      "size": [
+        28,
+        28
+      ],
+      "pixels": [
+        56,
+        56
+      ]
+    },
+    "Spread": {
+      "file": "Parts/Spread.png",
+      "size": [
+        28,
+        28
+      ],
+      "pixels": [
+        56,
+        56
+      ]
+    }
+  }
+}
