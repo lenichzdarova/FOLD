@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/FOLDCharacterIdentity.h"
 #include "Character/FOLDProgressionSettings.h"
 #include "Items/FOLDInventory.h"
 #include "Entities/FOLDEntity.h"
@@ -19,6 +20,9 @@ struct FALLOUTOLD_API FFOLDCharacterState
 
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
 	float Health = 30.f;
+
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
+	FFOLDIndividual Individual;
 
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
 	TArray<FFOLDConditionState> Conditions;
@@ -76,6 +80,18 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Progression")
 	FFOLDCharacterStats ReadStats() const;
+
+	UFUNCTION(BlueprintPure, Category="Character")
+	FText DisplayName() const;
+
+	UFUNCTION(BlueprintPure, Category="Character")
+	FFOLDCharacterIdentity Identity() const;
+
+	UFUNCTION(BlueprintPure, Category="Character")
+	FFOLDCharacterAppearance Appearance() const;
+
+	UFUNCTION(BlueprintPure, Category="Character")
+	FGameplayTagContainer Traits() const;
 
 	int32 CreationBudget() const;
 	bool FinalizeCreation(const FFOLDAttributes& Attributes, const FGameplayTagContainer& TaggedSkills);

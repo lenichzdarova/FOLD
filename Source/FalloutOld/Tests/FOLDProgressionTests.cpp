@@ -12,6 +12,45 @@
 #include "Rules/FOLDRuleScope.h"
 #include "SaveGame/FOLDSaveGame.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDIndividualTest, "FOLD.Character.Individual",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDIndividualTest::RunTest(const FString& Parameters)
+{
+	auto* Registry = NewObject<UFOLDEntitySubsystem>(NewObject<UGameInstance>());
+	auto* Type = NewObject<UFOLDCharacterDefinition>();
+	Type->Name = NSLOCTEXT("FOLDTest", "Local", "Житель");
+	Type->Age = 42;
+	Type->Appearance.Beard = TEXT("Short");
+	Type->PerkCatalog = NewObject<UFOLDPerkCatalog>();
+	Type->Traits.AddTag(FOLDTags::Inspect);
+	Type->PerkCatalog->Traits.Add(FOLDTags::Inspect).Special.Charisma = 1;
+	FFOLDIndividual One;
+	One.Identity.Name = TEXT("Лия");
+	One.Identity.Age = 21;
+	One.Appearance.Beard = TEXT("Bare");
+	One.Appearance.Portrait = TEXT("PartyHUD.Medic");
+	One.bOverrideTraits = true;
+	FFOLDIndividual Two;
+	Two.Identity.Name = TEXT("Макар");
+	Two.Appearance.Portrait = TEXT("PartyHUD.Courier");
+	auto* B = Registry->ResolveIndividual(FGuid::NewGuid(), Type, Two);
+	auto* A = Registry->ResolveIndividual(FGuid::NewGuid(), Type, One);
+	auto* Original = Registry->ResolveCharacter(FGuid::NewGuid(), Type);
+	if (!A || !B || !Original) return false;
+	TestTrue(TEXT("Independent values"), A->Identity().Age == 21 && B->Identity().Age == 42
+		&& A->Appearance().Beard == TEXT("Bare") && B->Appearance().Beard == TEXT("Short")
+		&& A->Appearance().Portrait != B->Appearance().Portrait);
+	TestTrue(TEXT("Explicit empty vs inherited trait"), A->ReadStats().Attributes.Charisma == 5
+		&& B->ReadStats().Attributes.Charisma == 6 && FFOLDRuleScope(A).Snapshot().Hero.Traits.IsEmpty()
+		&& FFOLDRuleScope(B).Snapshot().Hero.Traits == Type->Traits);
+	A->Snapshot.Individual.Identity.Name = TEXT("Ника");
+	TestTrue(TEXT("Resolve existing ignores initialization"), Registry->ResolveIndividual(A->GetInstanceID(), Type, Two) == A
+		&& A->DisplayName().ToString() == TEXT("Ника") && B->DisplayName().ToString() == TEXT("Макар")
+		&& Original->DisplayName().IdenticalTo(Type->Name) && Type->Age == 42 && Type->Appearance.Portrait.IsNone());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDStatsTest, "FOLD.Progression.Special",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

@@ -93,10 +93,11 @@ bool FFOLDCreationTest::RunTest(const FString& Parameters)
 {
 	auto* Registry = NewObject<UFOLDEntitySubsystem>(NewObject<UGameInstance>());
 	auto* Type = NewObject<UFOLDCharacterDefinition>();
-	Type->CreationBudget = 6;
+	Type->Creation = NewObject<UFOLDPlayerDefaults>();
+	Type->Creation->Budget = 6;
 	FFOLDProgression Invalid;
 	TestFalse(TEXT("Budget below minimum"), Type->BuildProgression(Invalid));
-	Type->CreationBudget = 40;
+	Type->Creation->Budget = 40;
 	auto* Hero = Registry->ResolveCharacter(FGuid::NewGuid(), Type);
 	if (!TestNotNull(TEXT("Character"), Hero)) return false;
 	FFOLDAttributes Stats;

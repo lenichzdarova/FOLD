@@ -5,6 +5,7 @@
 #include "FOLDRetroTheme.generated.h"
 
 class UTexture2D;
+class UFOLDCharacterInstance;
 
 USTRUCT()
 struct FFOLDRetroLayer
@@ -66,6 +67,7 @@ class FALLOUTOLD_API UFOLDRetroTheme : public UDataAsset
 public:
 	static UFOLDRetroTheme* Get();
 	UTexture2D* Texture(FName Key) const;
+	FName Portrait(const UFOLDCharacterInstance* Instance, bool bParty = false) const;
 	FName Art(const UObject* Definition, FName Fallback = TEXT("Unknown")) const;
 	bool IsComplete(FString& Error) const;
 

@@ -56,6 +56,12 @@ UFOLDCharacterInstance* UFOLDEntitySubsystem::FindCharacter(FGuid ID) const
 
 UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveCharacter(FGuid ID, UFOLDCharacterDefinition* Definition)
 {
+	return ResolveIndividual(ID, Definition, {});
+}
+
+UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveIndividual(FGuid ID, UFOLDCharacterDefinition* Definition,
+	const FFOLDIndividual& Individual)
+{
 	if (!ID.IsValid() || (Definition && !IsValid(Definition))) return nullptr;
 	if (auto* Entity = FindEntity(ID))
 	{
@@ -79,6 +85,7 @@ UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveCharacter(FGuid ID, UFOLDCh
 	Instance->InstanceID = ID;
 	Instance->Definition = Definition;
 	Instance->Progression = MoveTemp(Initial);
+	Instance->Snapshot.Individual = Individual;
 	const auto Stats = Instance->ReadStats();
 	const bool bDerive = !Definition || Definition->bDeriveResources;
 	auto& State = Instance->Snapshot;

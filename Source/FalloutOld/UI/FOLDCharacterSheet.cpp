@@ -54,7 +54,7 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter* Actor)
 	const FFOLDProgression Empty;
 	const auto& P = Instance ? Instance->Progression : Empty;
 	const auto* Rules = GetDefault<UFOLDProgressionSettings>();
-	const int32 Remaining = (DraftType ? DraftType->CreationBudget : Instance->CreationBudget()) - Draft.Total();
+	const int32 Remaining = (DraftType ? DraftType->CreationBudget() : Instance->CreationBudget()) - Draft.Total();
 	const int32 Limit = Rules->Advancement.MaxTaggedSkills;
 	FFOLDProgression Preview;
 	const bool bComplete = bCreate && Type && Type->BuildPlayerProgression(Draft,DraftSkills,Preview);
@@ -81,7 +81,7 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter* Actor)
 		auto Step = [this,Field,I](int32 Delta)
 		{
 			if (!DraftType && (!Customer.IsValid() || !CanCreate(*Customer))) return Back();
-			const int32 Budget = DraftType ? DraftType->CreationBudget : Customer->CharacterExtension->GetCharacterInstance()->CreationBudget();
+			const int32 Budget = DraftType ? DraftType->CreationBudget() : Customer->CharacterExtension->GetCharacterInstance()->CreationBudget();
 			if (FMath::IsWithinInclusive(Draft.*Field+Delta,1,10) && (Delta<0 || Draft.Total()+Delta<=Budget))
 				Draft.*Field += Delta;
 			AttributeIndex = I;
@@ -148,8 +148,9 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter* Actor)
 		C.Number(110,287,FString::Printf(TEXT("%02d"),FMath::Clamp(Remaining,0,99)));
 		C.Text(184,286,180,24,TEXT("ОСОБЕННОСТИ"),11,Gold,true);
 		C.Text(396,286,213,24,FString::Printf(TEXT("КЛЮЧЕВЫЕ   %d / %d"),Tags.Num(),Limit),11,Gold,true);
-		if (Type && !Type->Traits.IsEmpty())
-			for (auto Tag : Type->Traits) Append(Details,Label(Tag.GetTagName()));
+		const auto Traits = Instance ? Instance->Traits() : Type->Traits;
+		if (!Traits.IsEmpty())
+			for (auto Tag : Traits) Append(Details,Label(Tag.GetTagName()));
 		else Append(Details,TEXT("Особенности не заданы"));
 		if (!bComplete) Append(Details,Remaining ? TEXT("Распределите очки SPECIAL") : TEXT("Проверьте выбранные навыки"),Gold);
 		C.Put(29,327,317,93,Details);

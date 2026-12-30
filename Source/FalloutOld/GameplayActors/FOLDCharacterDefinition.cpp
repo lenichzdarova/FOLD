@@ -26,7 +26,7 @@ bool UFOLDCharacterDefinition::BuildProgression(FFOLDProgression& OutProgression
 bool UFOLDCharacterDefinition::BuildPlayerProgression(const FFOLDAttributes& Allocation,
 	const FGameplayTagContainer& ChosenSkills, FFOLDProgression& OutProgression) const
 {
-	if (!Allocation.IsValid() || Allocation.Total() != CreationBudget) return false;
+	if (!Allocation.IsValid() || Allocation.Total() != CreationBudget()) return false;
 	FFOLDProgression Initial;
 	Initial.Attributes = Allocation;
 	Initial.TaggedSkills = ChosenSkills;
@@ -37,7 +37,7 @@ bool UFOLDCharacterDefinition::BuildPlayerProgression(const FFOLDAttributes& All
 
 bool UFOLDCharacterDefinition::InitializeProgression(FFOLDProgression& Initial) const
 {
-	if (CreationBudget != 0 && !FMath::IsWithinInclusive(CreationBudget, 7, 70)) return false;
+	if (Creation && !FMath::IsWithinInclusive(CreationBudget(), 7, 70)) return false;
 	if (!GetDefault<UFOLDProgressionSettings>()->Initialize(Initial)) return false;
 	for (const auto& Rank : StartingRanks)
 	{

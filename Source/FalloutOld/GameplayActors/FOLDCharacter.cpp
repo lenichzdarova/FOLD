@@ -65,9 +65,9 @@ UFOLDEntityInstance* AFOLDCharacter::GetEntityInstance() const
 
 FString AFOLDCharacter::CharacterName() const
 {
-	const auto* Instance = GetEntityInstance();
-	const auto* Type = Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr;
-	return Type && !Type->Name.IsEmpty() ? Type->Name.ToString() : GetName();
+	const auto* Instance = Cast<UFOLDCharacterInstance>(GetEntityInstance());
+	const FText Name = Instance ? Instance->DisplayName() : FText::GetEmpty();
+	return Name.IsEmpty() ? GetName() : Name.ToString();
 }
 
 void AFOLDCharacter::BeginPlay()

@@ -182,12 +182,16 @@ void UFOLDDialogueSubsystem::Show(const FFOLDRuleContext& Context, const FText& 
 	const auto* Type = Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr;
 	if (Type)
 	{
+		if (!Instance->Appearance().Portrait.IsNone())
+		{
+			if (auto* Theme = UFOLDRetroTheme::Get()) Portrait = Theme->Texture(Theme->Portrait(Instance));
+		}
 		if (!Portrait) Portrait = Type->Portrait.LoadSynchronous();
 		if (!Portrait)
 		{
 			if (auto* Theme = UFOLDRetroTheme::Get()) Portrait = Theme->Texture(Theme->Art(Type,NAME_None));
 		}
-		if (View.Speaker.IsEmpty()) View.Speaker = Type->Name;
+		if (View.Speaker.IsEmpty() || View.Speaker.EqualTo(Type->Name)) View.Speaker = Instance->DisplayName();
 	}
 	if (!Notice.IsEmpty() && View.HasEnabledResponse()) View.Notice = Notice;
 	if (Screen) Screen->Present(View, Portrait);

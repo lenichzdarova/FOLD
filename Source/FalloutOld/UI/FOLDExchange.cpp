@@ -163,7 +163,7 @@ void UFOLDCharacterScreen::Exchange()
 	};
 	if (bBarter)
 	{
-		if (C.Theme) C.Art(C.Theme->Art(Vendor->GetEntityInstance()->GetDefinition()),126,9,388,205);
+		if (C.Theme) C.Art(C.Theme->Portrait(Vendor->CharacterExtension->GetCharacterInstance()),126,9,388,205);
 		C.Scanlines();
 		C.Text(133,231,369,18,Name,12,Gold,true);
 		C.Text(133,250,369,22,Message.IsEmpty() ? TEXT("Выберите стопки для обмена") : Message,11);

@@ -122,7 +122,7 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 		Type.Mesh = Base->Mesh;
 		Type.Animation = Base->Animation;
 		Type.Faction = FOLDTags::Travellers;
-		Type.CreationBudget = 40;
+		Type.Creation = LoadObject<UFOLDPlayerDefaults>(nullptr, TEXT("/Game/Characters/Definitions/DA_PlayerDefault.DA_PlayerDefault"));
 		auto& Items = AddPart<UFOLDLoadoutFragment>(Type).Items;
 		Items.Add({Sidearm, 1, FOLDTags::MainHand, Ballistics->Capacity});
 		Items.Add({Knife, 1, {}, 0});

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/FOLDCharacterIdentity.h"
 #include "Character/FOLDProgression.h"
 #include "Entities/FOLDEntity.h"
 #include "GameplayAbilities/FOLDAbilitySet.h"
@@ -44,9 +45,20 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
 	bool bDeriveResources = true;
 
-	// Opt in only on playable templates. Zero keeps authored SPECIAL fixed.
-	UPROPERTY(EditDefaultsOnly, Category="Creation", meta=(ClampMin="0", ClampMax="70"))
-	int32 CreationBudget = 0;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	int32 Age = 0;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	FName Gender;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character")
+	FFOLDCharacterAppearance Appearance;
+
+	// Opt in on playable templates. Scenario loadout and faction stay on the definition.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Creation")
+	TObjectPtr<UFOLDPlayerDefaults> Creation;
+
+	int32 CreationBudget() const { return Creation ? Creation->Budget : 0; }
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Character", meta=(Categories="Character.Skills"))
 	FGameplayTagContainer TaggedSkills;

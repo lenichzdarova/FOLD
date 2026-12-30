@@ -1,5 +1,6 @@
 #include "UI/FOLDRetroTheme.h"
 
+#include "Character/FOLDCharacterInstance.h"
 #include "Engine/Texture2D.h"
 
 UFOLDRetroTheme* UFOLDRetroTheme::Get()
@@ -14,6 +15,16 @@ UFOLDRetroTheme* UFOLDRetroTheme::Get()
 UTexture2D* UFOLDRetroTheme::Texture(FName Key) const
 {
 	return Textures.FindRef(Key);
+}
+
+FName UFOLDRetroTheme::Portrait(const UFOLDCharacterInstance* Instance, bool bParty) const
+{
+	const auto* Asset = Instance ? Instance->GetDefinition() : nullptr;
+	const auto Key = Instance ? Instance->Appearance().Portrait : NAME_None;
+	if (!Key.IsNone()) return Texture(Key) ? Key : FName(TEXT("PartyHUD.Unknown"));
+	if (!bParty) return Art(Asset);
+	const auto* Face = Asset ? PartyPortraits.Find(FSoftObjectPath(Asset)) : nullptr;
+	return Face && Texture(*Face) ? *Face : FName(TEXT("PartyHUD.Unknown"));
 }
 
 FName UFOLDRetroTheme::Art(const UObject* Definition, FName Fallback) const

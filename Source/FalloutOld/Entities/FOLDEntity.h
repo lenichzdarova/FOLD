@@ -9,6 +9,7 @@ class UFOLDEntityExtensionComponent;
 class UFOLDEntityDefinition;
 class UFOLDCharacterDefinition;
 class UFOLDCharacterInstance;
+struct FFOLDIndividual;
 class UFOLDItemDefinition;
 class UFOLDItemInstance;
 
@@ -83,6 +84,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Entity")
 	UFOLDCharacterInstance* ResolveCharacter(FGuid ID, UFOLDCharacterDefinition* Definition);
+
+	UFUNCTION(BlueprintCallable, Category="Entity")
+	UFOLDCharacterInstance* ResolveIndividual(FGuid ID, UFOLDCharacterDefinition* Definition, const FFOLDIndividual& Individual);
 
 	UFUNCTION(BlueprintCallable, Category="Entity")
 	UFOLDItemInstance* CreateItem(UFOLDItemDefinition* Definition, int32 Quantity = 1);

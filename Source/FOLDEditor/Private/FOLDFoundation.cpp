@@ -205,7 +205,7 @@ bool FOLDFoundation::Run(EMode Mode, FString& Error)
 		return Asset.ValidateConfiguration(Error);
 	});
 	if (!Data || !Data->ValidateConfiguration(Error)) return false;
-	if (!Data->NewGameHero || Data->NewGameHero->CreationBudget <= 0
+	if (!Data->NewGameHero || Data->NewGameHero->CreationBudget() <= 0
 		|| Manager->GetGameDataAsset().ToSoftObjectPath() != FSoftObjectPath(Data)
 		|| !FPackageName::DoesPackageExist(Data->NewGameMap.ToSoftObjectPath().GetLongPackageName()))
 	{

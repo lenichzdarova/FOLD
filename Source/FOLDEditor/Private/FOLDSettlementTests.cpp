@@ -165,7 +165,7 @@ bool FFOLDNightShiftAccessTest::RunTest(const FString& Parameters)
 	auto* Map = Data ? Data->NewGameMap.LoadSynchronous() : nullptr;
 	auto* Quest = LoadObject<UFOLDStoryDefinition>(nullptr, TEXT("/Game/Data/Q_Serum.Q_Serum"));
 	if (!TestTrue(TEXT("Startup map, draft and quest"), Map && Map->PersistentLevel && Data->NewGameHero
-		&& Data->NewGameHero->CreationBudget == 40 && Quest && Quest->IsPlayable())) return false;
+		&& Data->NewGameHero->CreationBudget() == 40 && Quest && Quest->IsPlayable())) return false;
 	const UFOLDDialogueDefinition* Watch = nullptr;
 	const UFOLDKeyFragment* Access = nullptr;
 	const AFOLDGate* Door = nullptr;

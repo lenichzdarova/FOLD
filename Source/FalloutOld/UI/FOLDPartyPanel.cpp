@@ -139,10 +139,8 @@ namespace
 
 		void DrawMember(AFOLDCharacter* Actor, float Y, bool bCombat)
 		{
-			const auto* Instance = Actor ? Actor->GetEntityInstance() : nullptr;
-			const auto* Asset = Instance ? Instance->GetDefinition() : nullptr;
-			const FName* Portrait = Asset ? Theme.PartyPortraits.Find(FSoftObjectPath(Asset)) : nullptr;
-			const FName Key = Portrait && Theme.Texture(*Portrait) ? *Portrait : FName(TEXT("PartyHUD.Unknown"));
+			const auto* Instance = Actor ? Actor->CharacterExtension->GetCharacterInstance() : nullptr;
+			const FName Key = Theme.Portrait(Instance, true);
 			Image(Key,12,Y+12,FVector2f(80,80));
 			Part(TEXT("Frame"),0,Y);
 			Part(TEXT("HPWell"),16,Y+92);

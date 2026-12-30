@@ -28,7 +28,7 @@ namespace FOLDRetro
 	inline FName Body(const UFOLDRetroTheme* Theme, const AFOLDCharacter& Actor)
 	{
 		if (!Theme || !Actor.GetEntityInstance()) return TEXT("Unknown");
-		const FName Face = Theme->Art(Actor.GetEntityInstance()->GetDefinition());
+		const FName Face = Theme->Portrait(Actor.CharacterExtension->GetCharacterInstance());
 		const auto* Figure = Theme->Bodies.Find(Face);
 		return Figure ? *Figure : Face;
 	}

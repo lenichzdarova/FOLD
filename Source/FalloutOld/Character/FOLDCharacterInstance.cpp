@@ -10,6 +10,39 @@
 #include "GameplayAbilities/Attributes/FOLDHealthSet.h"
 #include "Items/FOLDItem.h"
 
+FText UFOLDCharacterInstance::DisplayName() const
+{
+	const auto& Personal = Snapshot.Individual.Identity.Name;
+	if (!Personal.IsEmpty()) return FText::AsCultureInvariant(Personal);
+	const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition());
+	return Type ? Type->Name : FText::GetEmpty();
+}
+
+FFOLDCharacterIdentity UFOLDCharacterInstance::Identity() const
+{
+	auto Result = Snapshot.Individual.Identity;
+	if (const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition()))
+	{
+		if (Result.Name.IsEmpty()) Result.Name = Type->Name.ToString();
+		if (!Result.Age) Result.Age = Type->Age;
+		if (Result.Gender.IsNone()) Result.Gender = Type->Gender;
+	}
+	return Result;
+}
+
+FFOLDCharacterAppearance UFOLDCharacterInstance::Appearance() const
+{
+	const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition());
+	const auto& Personal = Snapshot.Individual.Appearance;
+	return Type ? Personal.WithDefaults(Type->Appearance) : Personal;
+}
+
+FGameplayTagContainer UFOLDCharacterInstance::Traits() const
+{
+	const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition());
+	return Type && !Snapshot.Individual.bOverrideTraits ? Type->Traits : Snapshot.Individual.Traits;
+}
+
 void UFOLDCharacterInstance::Capture(const UAbilitySystemComponent& ASC)
 {
 	Snapshot.MaxHealth = ASC.GetNumericAttributeBase(UFOLDHealthSet::GetMaxHealthAttribute());
@@ -64,7 +97,7 @@ FFOLDCharacterStats UFOLDCharacterInstance::EvaluateStats(const UAbilitySystemCo
 {
 	const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition());
 	FFOLDStatModifiers Modifiers;
-	if (Type && Type->PerkCatalog) Modifiers = Type->PerkCatalog->Collect(Type->Traits, Progression);
+	if (Type && Type->PerkCatalog) Modifiers = Type->PerkCatalog->Collect(Traits(), Progression);
 
 	FFOLDAttributes Effective = Progression.Attributes;
 	const auto* Special = ASC ? ASC->GetSet<UFOLDSpecialSet>() : nullptr;
@@ -101,7 +134,7 @@ int32 UFOLDCharacterInstance::CreationBudget() const
 {
 	const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition());
 	return Type && !Snapshot.bCreated && !Progression.Experience && Progression.PerkRanks.IsEmpty()
-		? Type->CreationBudget : 0;
+		? Type->CreationBudget() : 0;
 }
 
 bool UFOLDCharacterInstance::FinalizeCreation(const FFOLDAttributes& Attributes, const FGameplayTagContainer& TaggedSkills)

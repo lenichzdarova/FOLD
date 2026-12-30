@@ -58,7 +58,7 @@ void UFOLDCharacterScreen::Party(AFOLDCharacter& Actor)
 	if (Page==EPage::Select)
 	{
 		FCanvasView C(TEXT("Select"));
-		if (C.Theme) C.Art(C.Theme->Art(Instance->GetDefinition()),63,99,150,150);
+		if (C.Theme) C.Art(C.Theme->Portrait(Instance),63,99,150,150);
 		C.Key(69,268,30,26,TEXT("◀"),[Step]{ Step(-1); },Members.Num()>1);
 		C.Key(177,268,30,26,TEXT("▶"),[Step]{ Step(1); },Members.Num()>1);
 		C.Text(100,268,76,26,Candidate->CharacterName(),11,Gold,true,HAlign_Center);

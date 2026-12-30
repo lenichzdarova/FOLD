@@ -36,8 +36,7 @@ namespace
 				Health = ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute());
 		}
 		Out.Health = FMath::FloorToInt(Health);
-		if (const auto* Definition = Cast<UFOLDCharacterDefinition>(Character->GetDefinition()))
-			Out.Traits = Definition->Traits;
+		Out.Traits = Character->Traits();
 		Character->Inventory->ReadItems(Out);
 	}
 }
