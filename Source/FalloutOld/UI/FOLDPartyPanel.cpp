@@ -75,6 +75,13 @@ namespace
 		}
 	};
 
+	bool HasInjury(const AFOLDCharacter& Actor)
+	{
+		const auto* Instance = Actor.CharacterExtension->GetCharacterInstance();
+		return Instance && Instance->Snapshot.Conditions.ContainsByPredicate([](const FFOLDConditionState& State)
+			{ return State.Type == EFOLDConditionType::Crippled; });
+	}
+
 	struct FPartyPainter
 	{
 		const FGeometry& Geometry;
@@ -122,7 +129,7 @@ namespace
 			if (Actor.Combat->Severity(EFOLDConditionType::Unconscious)) Icons.Add(TEXT("Unconscious"));
 			if (Actor.Combat->Severity(EFOLDConditionType::Poison)) Icons.Add(TEXT("Poison"));
 			if (Actor.Combat->Severity(EFOLDConditionType::Radiation)) Icons.Add(TEXT("Radiation"));
-			if (Actor.Combat->Severity(EFOLDConditionType::Crippled) || Actor.Combat->Severity(EFOLDConditionType::Blind))
+			if (HasInjury(Actor) || Actor.Combat->Severity(EFOLDConditionType::Blind))
 				Icons.Add(TEXT("Wound"));
 			for (int32 I=0; I<FMath::Min(3, Icons.Num()); ++I)
 				Part(I == 2 && Icons.Num() > 3 ? TEXT("More") : Icons[I],79,Y+14+22*I);
@@ -459,7 +466,7 @@ namespace
 					if (Actor->Combat->Severity(EFOLDConditionType::Poison)) Hint += TEXT(" · отравление");
 					if (Actor->Combat->Severity(EFOLDConditionType::Radiation)) Hint += TEXT(" · облучение");
 					if (Actor->Combat->Severity(EFOLDConditionType::Blind)) Hint += TEXT(" · слепота");
-					if (Actor->Combat->Severity(EFOLDConditionType::Crippled)) Hint += TEXT(" · травма");
+					if (HasInjury(*Actor)) Hint += TEXT(" · травма");
 				}
 			}
 			else if (Layout.Button(Pointer) != INDEX_NONE)

@@ -174,8 +174,9 @@ bool UFOLDCombatSubsystem::BothSidesAlive() const
 
 bool UFOLDCombatSubsystem::CanAct(const AActor* Actor) const
 {
-	return !bChanging && !bAttacking && (!Encounter || (GetActive() == Actor
-		&& IsCombatant(GetActive()) && GetActive()->Combat->IsTakingTurn()));
+	return IsValid(Actor) && !bChanging && !bAttacking && (!Encounter || (GetActive() == Actor
+		&& IsCombatant(GetActive()) && GetActive()->Combat->IsTakingTurn()
+		&& !GetActive()->Combat->Severity(EFOLDConditionType::Unconscious)));
 }
 
 void UFOLDCombatSubsystem::NextTurn()
@@ -220,7 +221,8 @@ void UFOLDCombatSubsystem::UpdateTurn()
 {
 	if (bChanging || bAttacking || !Encounter) return;
 	auto* Active = GetActive();
-	if (!IsCombatant(Active) || !Active->Combat->IsTakingTurn() || !BothSidesAlive())
+	if (!IsCombatant(Active) || !Active->Combat->IsTakingTurn()
+		|| Active->Combat->Severity(EFOLDConditionType::Unconscious) || !BothSidesAlive())
 	{
 		NextTurn();
 		return;

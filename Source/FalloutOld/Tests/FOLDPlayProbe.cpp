@@ -105,6 +105,22 @@ namespace FOLDPlayProbe
 		const auto* Selection = PC ? PC->FindComponentByClass<UFOLDSelectionComponent>() : nullptr;
 		auto* ActorNow = Selection ? Cast<AFOLDCharacter>(Selection->GetSelected()) : nullptr;
 		auto* Camera = PC ? PC->GetViewTarget() : nullptr;
+		auto* Fight = World.GetSubsystem<UFOLDCombatSubsystem>();
+		if (Fight && Fight->HasEncounter())
+		{
+			const auto* Current = Fight->GetActive();
+			UE_LOG(LogTemp, Display, TEXT("FOLD initiative %s round=%d"), *GetNameSafe(Current), Fight->GetRound());
+			for (FGuid ID : Roster)
+			{
+				auto* Member = UFOLDStatics::PartyActor(&World, ID);
+				if (!Member) continue;
+				auto* ASC = Member->GetAbilitySystemComponent();
+				UE_LOG(LogTemp, Display, TEXT("FOLD turn %c act=%d active=%d AP=%.0f HP=%.0f"),
+					Label(ID),Fight->CanAct(Member),Current==Member,
+					ASC->GetNumericAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute()),
+					ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute()));
+			}
+		}
 		if (ActorNow && ActorNow->GetEntityInstance() && Camera)
 			UE_LOG(LogTemp, Display, TEXT("FOLD control %c camera=%s atHero=%d"),
 				Label(ActorNow->GetEntityInstance()->GetInstanceID()), *GetNameSafe(Camera),
@@ -282,6 +298,22 @@ namespace FOLDPlayProbe
 			};
 			if (Party && Args.Num() > 1)
 			{
+				if (Args[1] == TEXT("Finish"))
+				{
+					auto* Fight = World->GetSubsystem<UFOLDCombatSubsystem>();
+					auto* Member = UFOLDStatics::PartyActor(World,ID(2));
+					if (Fight && Member)
+						for (auto* Other : Fight->EnemiesOf(Member))
+							Other->GetAbilitySystemComponent()->SetNumericAttributeBase(UFOLDHealthSet::GetCurrentHealthAttribute(),0.f);
+				}
+				if (Args[1] == TEXT("Stun") || Args[1] == TEXT("Wound"))
+				{
+					FFOLDConditionState State;
+					State.Type = Args[1] == TEXT("Stun") ? EFOLDConditionType::Unconscious : EFOLDConditionType::Crippled;
+					State.Part = EFOLDBodyPart::LeftArm;
+					State.RemainingTurns = 2;
+					if (auto* Target = UFOLDStatics::PartyActor(World,ID(2))) Target->Combat->ApplyCondition(State);
+				}
 				if (Args[1] == TEXT("Health") && Args.Num() == 4)
 				{
 					auto* Target = UFOLDStatics::PartyActor(World,ID(2));

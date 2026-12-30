@@ -452,6 +452,7 @@ bool FFOLDEncounterTest::RunTest(const FString& Parameters)
 	auto* Fight = World->GetSubsystem<UFOLDCombatSubsystem>();
 	if (TestNotNull(TEXT("Combat subsystem"), Fight))
 	{
+		TestFalse(TEXT("No commands from a missing actor"), Fight->CanAct(nullptr));
 		TestFalse(TEXT("No empty encounter"), Fight->Start({}, {}));
 		TestFalse(TEXT("Missing actors cannot start hostilities"), Fight->StartHostilities(nullptr, nullptr, nullptr));
 		bool bCommitted = false;

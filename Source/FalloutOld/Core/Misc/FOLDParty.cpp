@@ -1,4 +1,19 @@
 #include "Core/Misc/FOLDParty.h"
+#include "Core/FOLDPlayModeSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+
+namespace
+{
+	// Freeze the exploration order in place. Turn ownership never writes to the roster.
+	bool IsFrozen(const UFOLDParty& Party)
+	{
+		const auto* Instance = Party.GetTypedOuter<UGameInstance>();
+		const auto* World = Instance ? Instance->GetWorld() : nullptr;
+		const auto* Modes = World ? World->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr;
+		return Modes && (Modes->IsInCombat() || Modes->IsApplyingMode());
+	}
+}
 
 int32 FFOLDPartyOrder::Index(FGuid ID) const
 {
@@ -114,6 +129,7 @@ void UFOLDParty::UpdateUnavailable(TSet<FGuid> Blocked)
 
 bool UFOLDParty::Select(FGuid ID)
 {
+	if (IsFrozen(*this)) return false;
 	if (!Available(ID) || !Members.Contains(ID)) return false;
 	auto Next = Order;
 	Next.Active = ID;
@@ -123,6 +139,7 @@ bool UFOLDParty::Select(FGuid ID)
 
 bool UFOLDParty::Detach(FGuid ID)
 {
+	if (IsFrozen(*this)) return false;
 	const int32 From = Order.Index(ID);
 	if (From == INDEX_NONE || Order.Groups[From].Members.Num() == 1) return false;
 	auto Next = Order;
@@ -136,6 +153,7 @@ bool UFOLDParty::Detach(FGuid ID)
 
 bool UFOLDParty::Insert(FGuid ID, FGuid Target, bool bAfter)
 {
+	if (IsFrozen(*this)) return false;
 	const int32 From = Order.Index(ID);
 	const int32 To = Order.Index(Target);
 	if (ID == Target || From == INDEX_NONE || To == INDEX_NONE) return false;
@@ -149,6 +167,7 @@ bool UFOLDParty::Insert(FGuid ID, FGuid Target, bool bAfter)
 
 bool UFOLDParty::ToggleLinks()
 {
+	if (IsFrozen(*this)) return false;
 	const auto* Current = Order.Find(Order.Active);
 	if (!Current || Members.Num() < 2) return false;
 	FFOLDPartyOrder Next;
@@ -174,6 +193,7 @@ bool UFOLDParty::ToggleLinks()
 
 bool UFOLDParty::SetFormation(EFOLDFormation Formation)
 {
+	if (IsFrozen(*this)) return false;
 	const int32 I = Order.Index(Order.Active);
 	if (I == INDEX_NONE || Formation > EFOLDFormation::Spread) return false;
 	auto Next = Order;
