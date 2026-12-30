@@ -143,23 +143,9 @@ void UFOLDCharacterScreen::PreviewSlots()
 
 void UFOLDCharacterScreen::Auxiliary()
 {
-	const bool bInfo = Page==EPage::Name || Page==EPage::Age || Page==EPage::Gender;
 	const bool bAmount = Page==EPage::Amount;
-	const FName View = Page==EPage::Name ? TEXT("Name") : Page==EPage::Age ? TEXT("Age") :
-		Page==EPage::Gender ? TEXT("Gender") : bAmount ? TEXT("Amount") : TEXT("Timer");
-	FCanvasView C(View);
-	C.Text(30,14,206,25,Page==EPage::Name ? TEXT("ИМЯ") : Page==EPage::Age ? TEXT("ВОЗРАСТ") :
-		Page==EPage::Gender ? TEXT("ПОЛ") : bAmount ? TEXT("КОЛИЧЕСТВО") : TEXT("ТАЙМЕР"),12,Gold,true);
-	if (bInfo)
-	{
-		C.Text(69,59,121,25,Page==EPage::Name ? Customer->CharacterName() : TEXT("—"),13,Green,true,HAlign_Center);
-		if (Page!=EPage::Name)
-		{
-			C.Key(25,58,26,26,TEXT("◀"),{},false);
-			C.Key(209,58,26,26,TEXT("▶"),{},false);
-		}
-	}
-	else
+	FCanvasView C(bAmount ? TEXT("Amount") : TEXT("Timer"));
+	C.Text(30,14,206,25,bAmount ? TEXT("КОЛИЧЕСТВО") : TEXT("ТАЙМЕР"),12,Gold,true);
 	{
 		const auto N = bAmount && Inspected.IsValid() ? Inspected->GetQuantity() : 0;
 		C.Number(100,64,N ? FString::Printf(TEXT("%03d"),FMath::Min(N,999)) : FString(TEXT("–––")));

@@ -100,19 +100,27 @@ bool FFOLDCreationTest::RunTest(const FString& Parameters)
 	Type->Creation->Budget = 40;
 	auto* Hero = Registry->ResolveCharacter(FGuid::NewGuid(), Type);
 	if (!TestNotNull(TEXT("Character"), Hero)) return false;
-	FFOLDAttributes Stats;
-	FGameplayTagContainer Skills;
-	Skills.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Character.Skills.Passive.Speech")));
-	TestFalse(TEXT("Unspent points"), Hero->FinalizeCreation(Stats, Skills));
+	Type->Creation->Initial.Age = 18;
+	Type->Creation->Initial.Name = TEXT("  Лев  ");
+	Type->Creation->Initial.Gender = TEXT("Male");
+	Type->Creation->Genders.Add(TEXT("Male"), FText::FromString(TEXT("Мужской")));
+	auto Draft = Type->NewDraft();
+	auto& Stats = Draft.Attributes;
+	auto& Skills = Draft.TaggedSkills;
+	TestEqual(TEXT("Five free points"), Type->CreationBudget() - Stats.Total(), 5);
+	for (int32 I = 0; I < 3; ++I) Skills.AddTag(GetDefault<UFOLDProgressionSettings>()->Skills[I].Skill);
+	Stats.Strength = 9;
+	TestFalse(TEXT("39"), Hero->FinalizeCreation(Draft));
 	Stats.Strength = 10;
 	Stats.Agility = 6;
-	TestFalse(TEXT("Over budget"), Hero->FinalizeCreation(Stats, Skills));
+	TestFalse(TEXT("41"), Hero->FinalizeCreation(Draft));
 	Stats.Agility = 5;
 	const float PreviousAP = Hero->Snapshot.ActionPoints;
-	TestTrue(TEXT("Finalize"), Hero->FinalizeCreation(Stats, Skills));
+	TestTrue(TEXT("40"), Hero->FinalizeCreation(Draft));
 	TestTrue(TEXT("Stats without turn refresh"), Hero->Progression.Attributes.Strength == 10
 		&& Hero->Progression.TaggedSkills == Skills && Hero->Snapshot.ActionPoints <= PreviousAP);
-	TestFalse(TEXT("Only once"), Hero->FinalizeCreation(Stats, Skills));
+	TestTrue(TEXT("Trim Cyrillic"), Hero->Identity().Name == TEXT("Лев"));
+	TestFalse(TEXT("Only once"), Hero->FinalizeCreation(Draft));
 	return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDPartyCapacityTest, "FOLD.Character.PartyCapacity",

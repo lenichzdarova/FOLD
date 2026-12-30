@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
-#include "Rules/FOLDAttributes.h"
+#include "Character/FOLDCharacterIdentity.h"
 #include "GameplayTagContainer.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "PersistentDataSubsystem.generated.h"
@@ -31,7 +31,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Save")
 	EFOLDSlotResult LoadGame(const FString& Name);
 
-	bool StartCampaign(const FFOLDAttributes& Attributes, const FGameplayTagContainer& Skills);
+	bool StartCampaign(const FFOLDCharacterDraft& Draft);
 	TOptional<EFOLDSlotResult> SaveBlocker(const FString& Name) const;
 	TOptional<EFOLDSlotResult> LoadBlocker(const FString& Name) const;
 
@@ -58,8 +58,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UFOLDCharacterDefinition> NewHero;
-	FFOLDAttributes Allocation;
-	FGameplayTagContainer TaggedSkills;
+	FFOLDCharacterDraft PendingDraft;
 	FGuid Ticket;
 	bool bBusy = false;
 };

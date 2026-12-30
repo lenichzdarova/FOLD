@@ -1,6 +1,8 @@
 #include "GameplayActors/FOLDCharacterDefinition.h"
 
 #include "Character/FOLDCharacterBody.h"
+#include "Character/FOLDCharacterCreation.h"
+#include "Character/FOLDAppearanceCatalog.h"
 #include "Character/FOLDCharacterFeatures.h"
 #include "Character/FOLDPerkCatalog.h"
 
@@ -23,16 +25,55 @@ bool UFOLDCharacterDefinition::BuildProgression(FFOLDProgression& OutProgression
 	return true;
 }
 
-bool UFOLDCharacterDefinition::BuildPlayerProgression(const FFOLDAttributes& Allocation,
-	const FGameplayTagContainer& ChosenSkills, FFOLDProgression& OutProgression) const
+FFOLDCharacterDraft UFOLDCharacterDefinition::NewDraft() const
 {
-	if (!Allocation.IsValid() || Allocation.Total() != CreationBudget()) return false;
+	FFOLDCharacterDraft Draft;
+	if (Creation) Draft.Personal.Identity = Creation->Initial;
+	Draft.Personal.bOverrideTraits = true;
+	if (Looks) Draft.Personal.Appearance = Looks->Initial;
+	return Draft;
+}
+
+FString FOLDCharacterCreation::CheckPlayer(const UFOLDCharacterDefinition& Type, const FFOLDIndividual& Person)
+{
+	const auto* Creation = Type.Creation.Get();
+	const auto* PerkCatalog = Type.PerkCatalog.Get();
+	if (!Creation) return TEXT("Для этого персонажа создание недоступно");
+	const auto& Who = Person.Identity;
+	const FString CleanName = Who.Name.TrimStartAndEnd();
+	if (CleanName.IsEmpty() || CleanName.Len() > Creation->NameLimit || CleanName.GetCharArray().ContainsByPredicate([](TCHAR Ch){ return Ch && Ch < 32; }))
+		return FString::Printf(TEXT("Введите имя от 1 до %d знаков"), Creation->NameLimit);
+	if (!FMath::IsWithinInclusive(Who.Age, Creation->MinimumAge, Creation->MaximumAge))
+		return FString::Printf(TEXT("Возраст от %d до %d лет"), Creation->MinimumAge, Creation->MaximumAge);
+	if (!Creation->Genders.Contains(Who.Gender)) return TEXT("Выберите пол");
+	if (!Person.bOverrideTraits || Person.Traits.Num() > 2) return TEXT("Можно выбрать до двух особенностей");
+	for (const auto& Tag : Person.Traits)
+	{
+		const auto* Card = Creation->Card(Tag);
+		if (!Card || !PerkCatalog || !PerkCatalog->Traits.Contains(Tag)) return TEXT("Неизвестная особенность");
+		if (Person.Traits.HasAnyExact(Card->Conflicts))
+			return TEXT("Несовместимые особенности. Снимите отметку с «") + Card->Title.ToString() + TEXT("»");
+	}
+	return {};
+}
+
+FString UFOLDCharacterDefinition::CheckDraft(const FFOLDCharacterDraft& Draft, FFOLDProgression& OutProgression, bool bFinal) const
+{
+	const auto& Person = Draft.Personal;
+	const auto Problem = FOLDCharacterCreation::CheckPlayer(*this,Person);
+	if (!Problem.IsEmpty()) return Problem;
+	auto Look = Person.Appearance;
+	if (Looks && !Looks->Normalize(Look)) return TEXT("Проверьте совместимость облика");
+	if (!Draft.Attributes.IsValid() || Draft.Attributes.Total() > Creation->Budget) return TEXT("Превышен бюджет SPECIAL");
+	if (bFinal && Draft.Attributes.Total() != Creation->Budget) return TEXT("Распределите оставшиеся очки SPECIAL");
+	if (Draft.TaggedSkills.Num() > 3 || (bFinal && Draft.TaggedSkills.Num() != 3))
+		return TEXT("Выберите ровно три ключевых навыка");
 	FFOLDProgression Initial;
-	Initial.Attributes = Allocation;
-	Initial.TaggedSkills = ChosenSkills;
-	if (!InitializeProgression(Initial)) return false;
+	Initial.Attributes = Draft.Attributes;
+	Initial.TaggedSkills = Draft.TaggedSkills;
+	if (!InitializeProgression(Initial)) return TEXT("Проверьте начальные навыки");
 	OutProgression = MoveTemp(Initial);
-	return true;
+	return {};
 }
 
 bool UFOLDCharacterDefinition::InitializeProgression(FFOLDProgression& Initial) const

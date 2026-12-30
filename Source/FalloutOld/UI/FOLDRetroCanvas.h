@@ -40,6 +40,7 @@ namespace FOLDRetro
 	struct FFOLDRetroCanvas
 	{
 		explicit FFOLDRetroCanvas(FName Name);
+		explicit FFOLDRetroCanvas(FVector2D PanelSize);
 		void Put(float X, float Y, float W, float H, FWidget Widget);
 		void Fill(float X, float Y, float W, float H, FLinearColor Color);
 		void Art(FName Key, float X, float Y, float W, float H, bool bFit=true);

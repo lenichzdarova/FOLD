@@ -237,7 +237,7 @@ EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 	return bRecovered ? EFOLDSlotResult::BackupTravelRequested : EFOLDSlotResult::TravelRequested;
 }
 
-bool UPersistentDataSubsystem::StartCampaign(const FFOLDAttributes& Attributes, const FGameplayTagContainer& Skills)
+bool UPersistentDataSubsystem::StartCampaign(const FFOLDCharacterDraft& Draft)
 {
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	const auto* Data = Manager ? Manager->GetGameData() : nullptr;
@@ -246,15 +246,14 @@ bool UPersistentDataSubsystem::StartCampaign(const FFOLDAttributes& Attributes, 
 		|| (Travel && Travel->HasPendingTravel()) || UFOLDDialogueSubsystem::IsTalking(GetWorld())) return false;
 	const FString Map = Data->NewGameMap.ToSoftObjectPath().GetLongPackageName();
 	FFOLDProgression Preview;
-	if (!FPackageName::DoesPackageExist(Map) || !Data->NewGameHero->BuildPlayerProgression(Attributes, Skills, Preview)) return false;
+	if (!FPackageName::DoesPackageExist(Map) || !Data->NewGameHero->BuildPlayerProgression(Draft, Preview)) return false;
 
 	// Use a clean in-memory campaign. No slot is opened or written during creation.
 	auto* Fresh = NewObject<UFOLDSaveGame>(this);
 	Fresh->CampaignID = FGuid::NewGuid();
 	Fresh->CurrentLevel = FName(*Map);
 	NewHero = Data->NewGameHero;
-	Allocation = Attributes;
-	TaggedSkills = Skills;
+	PendingDraft = Draft;
 	return RequestTravel(*Fresh);
 }
 
@@ -336,7 +335,7 @@ bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options,
 		const auto* Actor = Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(&World));
 		auto* Hero = Actor && (Actor->Template.IsNull() || Actor->Template.ToSoftObjectPath() == FSoftObjectPath(NewHero.Get()))
 			? Registry->ResolveCharacter(Party->GetPlayerID(), NewHero) : nullptr;
-		bRestored = Hero && Hero->FinalizeCreation(Allocation, TaggedSkills);
+		bRestored = Hero && Hero->FinalizeCreation(PendingDraft);
 		if (!bRestored) OutError = TEXT("Starting map and hero draft are incompatible");
 	}
 	if (!bRestored)
@@ -355,7 +354,7 @@ void UPersistentDataSubsystem::ClearPending()
 	Ticket.Invalidate();
 	Pending = nullptr;
 	NewHero = nullptr;
-	TaggedSkills.Reset();
+	PendingDraft = {};
 	Staged.Reset();
 }
 

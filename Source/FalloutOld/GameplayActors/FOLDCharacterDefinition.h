@@ -82,8 +82,12 @@ public:
 
 	const UFOLDCharacterBodyFragment* GetBody() const;
 	bool BuildProgression(FFOLDProgression& OutProgression) const;
-	bool BuildPlayerProgression(const FFOLDAttributes& Allocation, const FGameplayTagContainer& ChosenSkills,
-		FFOLDProgression& OutProgression) const;
+	FFOLDCharacterDraft NewDraft() const;
+	FString CheckDraft(const FFOLDCharacterDraft& Draft, FFOLDProgression& OutProgression, bool bFinal = true) const;
+	bool BuildPlayerProgression(const FFOLDCharacterDraft& Draft, FFOLDProgression& OutProgression) const
+	{
+		return CheckDraft(Draft, OutProgression).IsEmpty();
+	}
 
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;

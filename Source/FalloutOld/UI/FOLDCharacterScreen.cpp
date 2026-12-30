@@ -1,6 +1,10 @@
 #include "UI/FOLDCharacterConsole.h"
 
 #include "UI/FOLDRetroCharacter.h"
+#include "UI/SFOLDGenesis.h"
+#include "Core/Misc/FOLDStatics.h"
+#include "Engine/GameInstance.h"
+#include "SaveGame/PersistentDataSubsystem.h"
 #include "Core/FOLDGameplayTags.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
 #include "UI/FOLDPrimaryGameLayout.h"
@@ -22,8 +26,6 @@ void UFOLDCharacterScreen::OpenDraft(APlayerController* Controller, UFOLDCharact
 			{
 				Screen.Page = EPage::Creation;
 				Screen.DraftType = &Type;
-				Screen.Draft = Type.Attributes;
-				Screen.DraftSkills = Type.TaggedSkills;
 			});
 }
 
@@ -35,17 +37,6 @@ void UFOLDCharacterScreen::Open(APlayerController* Controller,EPage Initial,EFOL
 		[Initial,Mode](UFOLDCharacterScreen& Screen)
 		{
 			Screen.Page = Initial;
-			if (Initial==EPage::Creation)
-			{
-				if (auto* Actor = Selected(Screen))
-				{
-					if (auto* Instance = Actor->CharacterExtension->GetCharacterInstance())
-					{
-						Screen.Draft = Instance->Progression.Attributes;
-						Screen.DraftSkills = Instance->Progression.TaggedSkills;
-					}
-				}
-			}
 			Screen.Aim = {};
 			Screen.Aim.Action = Mode;
 			Screen.Customer = Selected(Screen);
@@ -60,6 +51,7 @@ TSharedRef<SWidget> UFOLDCharacterScreen::RebuildWidget()
 
 void UFOLDCharacterScreen::ReleaseSlateResources(bool bReleaseChildren)
 {
+	Genesis.Reset();
 	Host.Reset();
 	Super::ReleaseSlateResources(bReleaseChildren);
 }
@@ -111,7 +103,7 @@ void UFOLDCharacterScreen::NativeOnDeactivated()
 	Message.Reset();
 	Pending.Invalidate();
 	DraftType = nullptr;
-	DraftSkills.Reset();
+	Genesis.Reset();
 	Super::NativeOnDeactivated();
 }
 
@@ -128,13 +120,6 @@ FReply UFOLDCharacterScreen::NativeOnKeyDown(const FGeometry& Geometry,const FKe
 void UFOLDCharacterScreen::Navigate(EPage Next)
 {
 	if (Pending.IsValid() || Page==Next) return;
-	if (Next==EPage::Creation)
-	{
-		if (!Customer.IsValid() || !Customer->GetEntityInstance()) return;
-		const auto& P = Customer->CharacterExtension->GetCharacterInstance()->Progression;
-		Draft = P.Attributes;
-		DraftSkills = P.TaggedSkills;
-	}
 	const int32 Existing = Previous.Find(Next);
 	if (Existing!=INDEX_NONE) Previous.SetNum(Existing);
 	else Previous.Add(Page);
@@ -145,6 +130,8 @@ void UFOLDCharacterScreen::Navigate(EPage Next)
 
 void UFOLDCharacterScreen::Back()
 {
+	if (Genesis.IsValid() && Genesis->Back()) return;
+	Genesis.Reset();
 	if (Previous.IsEmpty()) return DeactivateWidget();
 	Page = Previous.Pop();
 	Message.Reset();
@@ -246,12 +233,27 @@ void UFOLDCharacterScreen::Refresh()
 	case EPage::Loot: case EPage::Barter: return Exchange();
 	default: break;
 	}
-	if (DraftType && Page == EPage::Creation) return Sheet(nullptr);
+	if (Page == EPage::Creation)
+	{
+		auto* Instance = Actor ? Actor->CharacterExtension->GetCharacterInstance() : nullptr;
+		auto* Type = DraftType ? DraftType.Get() : Instance ? Cast<UFOLDCharacterDefinition>(Instance->GetDefinition()) : nullptr;
+		if (!Type || !Type->Creation || !Type->Looks || (!DraftType && (bInCombat || !Instance->CreationBudget()
+			|| Actor != UFOLDStatics::GetPlayerCharacter(this))))
+		{
+			Genesis.Reset();
+			return Back();
+		}
+		if (Genesis) return;
+		Host->SetContent(SAssignNew(Genesis, SFOLDGenesis, this, Type, DraftType != nullptr));
+		RequestRefreshFocus();
+		return;
+	}
+	Genesis.Reset();
 	if (!Actor || !Actor->CharacterExtension->GetCharacterInstance()) return DeactivateWidget();
 	switch (Page)
 	{
 	case EPage::Inventory: case EPage::UseOn: return Inventory(*Actor);
-	case EPage::Sheet: case EPage::Creation: return Sheet(Actor);
+	case EPage::Sheet: return Sheet(Actor);
 	case EPage::Target: return Targeting(*Actor);
 	case EPage::Skilldex: return Skilldex(*Actor);
 	case EPage::Perks: return Perks(*Actor);

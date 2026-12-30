@@ -15,6 +15,7 @@ class UFOLDInventory;
 class UFOLDCharacterDefinition;
 class UAbilitySystemComponent;
 
+class SFOLDGenesis;
 class SBox;
 class SScrollBox;
 class SButton;
@@ -95,6 +96,7 @@ protected:
 
 private:
 	friend class FFOLDScreenStateTest;
+	friend class SFOLDGenesis;
 	using EPage = EFOLDConsolePage;
 	using FCanvasView = FOLDRetro::FFOLDRetroCanvas;
 	void Navigate(EPage Next);
@@ -161,8 +163,7 @@ private:
 	void Perks(AFOLDCharacter& Actor);
 	void Party(AFOLDCharacter& Actor);
 	void Skilldex(AFOLDCharacter& Actor);
-	FFOLDAttributes Draft;
-	FGameplayTagContainer DraftSkills;
+	TSharedPtr<SFOLDGenesis> Genesis;
 	int32 AttributeIndex = 0;
 	int32 Detail = 0;
 	FGuid Member;

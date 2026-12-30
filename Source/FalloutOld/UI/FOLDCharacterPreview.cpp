@@ -73,10 +73,8 @@ TSharedRef<SWidget> FFOLDCharacterPreview::Show(UWorld& World, const UFOLDCharac
 		Capture->CaptureSource = SCS_FinalColorLDR;
 		Capture->ShowFlags.SetAtmosphere(false);
 		Capture->ShowFlags.SetFog(false);
-		Capture->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
-		Capture->PostProcessSettings.bOverride_AutoExposureMaxBrightness = true;
-		Capture->PostProcessSettings.AutoExposureMinBrightness = 0.f;
-		Capture->PostProcessSettings.AutoExposureMaxBrightness = 0.f;
+		Capture->ShowFlags.SetEyeAdaptation(false);
+		Capture->ShowFlags.SetBloom(false);
 		auto* Target = NewObject<UTextureRenderTarget2D>(Model);
 		Target->ClearColor = FLinearColor(.005f,.018f,.006f,1);
 		Target->InitCustomFormat(512, 800, PF_FloatR11G11B10, false);

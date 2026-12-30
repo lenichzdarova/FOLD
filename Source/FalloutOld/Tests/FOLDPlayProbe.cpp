@@ -62,9 +62,12 @@ namespace FOLDPlayProbe
 		if (!Player || !Player->GetRepresentation()) return false;
 		if (Player->ReadStats().CompanionLimit < 5)
 		{
-			FFOLDAttributes Allocation;
-			Allocation.Charisma = 10;
-			if (!Player->FinalizeCreation(Allocation, {}) || Player->ReadStats().CompanionLimit < 5) return false;
+			const auto* Type = Cast<UFOLDCharacterDefinition>(Player->GetDefinition());
+			if (!Type) return false;
+			auto Draft = Type->NewDraft();
+			Draft.Attributes.Charisma = 10;
+			for (int32 I = 0; I < 3; ++I) Draft.TaggedSkills.AddTag(GetDefault<UFOLDProgressionSettings>()->Skills[I].Skill);
+			if (!Player->FinalizeCreation(Draft) || Player->ReadStats().CompanionLimit < 5) return false;
 		}
 		const TCHAR* Types[] = { TEXT("DA_FieldMedic"), TEXT("DA_RangeHero"), TEXT("DA_Player"),
 			TEXT("DA_Merchant"), TEXT("DA_CheckpointGuard") };
@@ -436,6 +439,16 @@ namespace FOLDPlayProbe
 			if (Op == TEXT("Review"))
 			{
 				if (auto* Talk = Cast<UFOLDDialogueScreen>(Active)) Talk->Review();
+			}
+			else if (Op == TEXT("Type") && Args.Num() == 2 && Active->IsA<UFOLDCharacterScreen>())
+			{
+				auto& App = FSlateApplication::Get();
+				auto Focused = App.GetKeyboardFocusedWidget();
+				if (!Focused || Focused->GetType() != TEXT("SEditableText")) return;
+				int32 Handled = 0;
+				for (TCHAR Letter : Args[1])
+					Handled += App.ProcessKeyCharEvent(FCharacterEvent(Letter,FModifierKeysState(),0,false)) ? 1 : 0;
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe characters handled=%d/%d"), Handled, Args[1].Len());
 			}
 			else if (Op == TEXT("Key") && Args.Num()==2)
 			{

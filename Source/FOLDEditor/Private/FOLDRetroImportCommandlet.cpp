@@ -170,6 +170,20 @@ int32 UFOLDRetroImportCommandlet::Main(const FString& Params)
 		}
 		Textures.Add(FName(*Pair.Key), Texture);
 	}
+	const bool bGenesis = FParse::Param(*Params, TEXT("UpdateGenesis"));
+	const auto Genesis = ReadDocument(Root / TEXT("Genesis/Layout.json"));
+	if (!Genesis) return 1;
+	for (const auto& Pair : Genesis->GetObjectField(TEXT("textures"))->Values)
+	{
+		const auto& Spec = Pair.Value->AsObject();
+		const FString File = Spec->GetStringField(TEXT("file"));
+		if (!File.StartsWith(TEXT("Cards/"))) continue;
+		if (File != TEXT("Cards/") + FString(*Pair.Key) + TEXT(".png") || File.Contains(TEXT(".."))) return 1;
+		auto* Texture = ImportTexture(TEXT("/Game/UI/Retro/Genesis/T_Genesis_") + FString(*Pair.Key),
+			TEXT("Genesis/") + File, Spec->GetNumberField(TEXT("width")), Spec->GetNumberField(TEXT("height")));
+		if (!Texture) return 1;
+		Textures.Add(FName(*(TEXT("Genesis.") + FString(*Pair.Key))), Texture);
+	}
 	const FString PackageName = TEXT("/Game/UI/Retro/DA_Retro");
 	const bool bUpdate = FParse::Param(*Params, TEXT("UpdateLayout")) && FPackageName::DoesPackageExist(PackageName);
 	auto* Theme = Setup.Resolve<UFOLDRetroTheme>(PackageName, [&](UFOLDRetroTheme& Asset)
@@ -200,7 +214,10 @@ int32 UFOLDRetroImportCommandlet::Main(const FString& Params)
 		Theme->Views.Reset();
 		ReadViews(*Theme, *Layout, *Bindings);
 	}
-	if (bUpdate || bUpdateParty)
+	if (bGenesis)
+		for (const auto& Pair : Textures)
+			if (Pair.Key.ToString().StartsWith(TEXT("Genesis."))) Theme->Textures.Add(Pair.Key, Pair.Value);
+	if (bUpdate || bUpdateParty || bGenesis)
 	{
 		if (!Theme->IsComplete(Error))
 		{

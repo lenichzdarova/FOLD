@@ -109,6 +109,11 @@ namespace FOLDRetro
 		Rows->AddSlot().Padding(1,3)[Line(Value, Size, Color, false, true)];
 	}
 
+	FFOLDRetroCanvas::FFOLDRetroCanvas(FVector2D PanelSize)
+		: Theme(UFOLDRetroTheme::Get()), Size(PanelSize), Surface(SNew(SConstraintCanvas))
+	{
+	}
+
 	FFOLDRetroCanvas::FFOLDRetroCanvas(FName Name)
 		: Theme(UFOLDRetroTheme::Get()), Size(640,480), Page(Name), Surface(SNew(SConstraintCanvas))
 	{
@@ -153,7 +158,13 @@ namespace FOLDRetro
 
 	void FFOLDRetroCanvas::Box(FName Key,float X,float Y,float W,float H,float A,float B)
 	{
-		Put(X,Y,W,H,Picture(Theme ? Theme->Texture(Key) : nullptr,false,FVector2D(A,B)));
+		const auto ImageWidget = Picture(Theme ? Theme->Texture(Key) : nullptr,false,FVector2D(A,B));
+		if (!Page.IsNone()) return Put(X,Y,W,H,ImageWidget);
+		// A texture-backed Slate box uses the source texels for the corners. Fit the frame locally
+		// without scaling labels, pointer targets or the CommonGame design surface again.
+		const float Scale = Key == TEXT("Hull") ? 1.65f : Key == TEXT("CRT") ? 1.2f : 2.6f;
+		Put(X,Y,W,H,SNew(SScaleBox).Stretch(EStretch::ScaleToFit).Visibility(EVisibility::HitTestInvisible)
+			[SNew(SBox).WidthOverride(2*W*Scale).HeightOverride(2*H*Scale)[ImageWidget]]);
 	}
 
 	void FFOLDRetroCanvas::Art(FName Key,float X,float Y,float W,float H,bool bFit)

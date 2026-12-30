@@ -8,6 +8,7 @@
 #include "Combat/FOLDCombatTypes.h"
 #include "FOLDCharacterInstance.generated.h"
 
+class UFOLDPerkCatalog;
 class UFOLDItemInstance;
 class UFOLDItemDefinition;
 class UAbilitySystemComponent;
@@ -94,7 +95,9 @@ public:
 	FGameplayTagContainer Traits() const;
 
 	int32 CreationBudget() const;
-	bool FinalizeCreation(const FFOLDAttributes& Attributes, const FGameplayTagContainer& TaggedSkills);
+	bool FinalizeCreation(const FFOLDCharacterDraft& Draft);
+	static FFOLDCharacterStats Calculate(const FFOLDProgression& Sheet, const UFOLDPerkCatalog* Catalog,
+		const FGameplayTagContainer& Selected, const UAbilitySystemComponent* ASC = nullptr);
 
 	UFUNCTION(BlueprintPure, Category="Progression")
 	int32 TrainingPrice(FGameplayTag Skill) const { return Progression.TrainingPrice(Skill); }

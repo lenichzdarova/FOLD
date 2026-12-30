@@ -6,7 +6,7 @@ public class FalloutOld : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore", "GameFeatures", "EngineSettings", "PhysicsCore", "GameplayMessageRuntime" });
+		PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore", "Json", "JsonUtilities", "GameFeatures", "EngineSettings", "PhysicsCore", "GameplayMessageRuntime" });
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{

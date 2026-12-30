@@ -39,6 +39,7 @@ EXPECTED_TESTS = {
     "FOLD.World.Routines",
     "FOLD.World.Follow",
     "FOLD.Progression.Creation",
+    "FOLD.Progression.Genesis",
     "FOLD.Settlement.Bindings",
     "FOLD.Settlement.Delivery",
     "FOLD.Settlement.Topics",

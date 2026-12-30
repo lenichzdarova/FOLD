@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "GameplayTagContainer.h"
+#include "Rules/FOLDAttributes.h"
 #include "FOLDCharacterIdentity.generated.h"
 
 USTRUCT(BlueprintType)
@@ -68,6 +69,57 @@ struct FALLOUTOLD_API FFOLDIndividual
 	FGameplayTagContainer Traits;
 };
 
+USTRUCT(BlueprintType)
+struct FALLOUTOLD_API FFOLDCharacterDraft
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Creation")
+	FFOLDIndividual Personal;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Creation")
+	FFOLDAttributes Attributes;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Creation")
+	FGameplayTagContainer TaggedSkills;
+};
+
+USTRUCT(BlueprintType)
+struct FALLOUTOLD_API FFOLDProfile
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category="Creation")
+	FText Role;
+
+	UPROPERTY(EditAnywhere, Category="Creation")
+	FText Biography;
+
+	UPROPERTY(EditAnywhere, Category="Creation")
+	FFOLDCharacterDraft Draft;
+};
+
+USTRUCT(BlueprintType)
+struct FALLOUTOLD_API FFOLDTraitCard
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category="Trait")
+	FGameplayTag Trait;
+
+	UPROPERTY(EditAnywhere, Category="Trait")
+	FText Title;
+
+	UPROPERTY(EditAnywhere, Category="Trait")
+	FText Description;
+
+	UPROPERTY(EditAnywhere, Category="Trait")
+	FName Art;
+
+	UPROPERTY(EditAnywhere, Category="Trait")
+	FGameplayTagContainer Conflicts;
+};
+
 UCLASS(BlueprintType)
 class FALLOUTOLD_API UFOLDPlayerDefaults : public UDataAsset
 {
@@ -91,4 +143,15 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category="Creation")
 	FFOLDCharacterIdentity Initial;
+
+	UPROPERTY(EditDefaultsOnly, Category="Creation")
+	TArray<FFOLDProfile> Profiles;
+
+	UPROPERTY(EditDefaultsOnly, Category="Creation")
+	TArray<FFOLDTraitCard> Cards;
+
+	const FFOLDTraitCard* Card(FGameplayTag Tag) const
+	{
+		return Cards.FindByPredicate([Tag](const FFOLDTraitCard& Entry){ return Entry.Trait == Tag; });
+	}
 };

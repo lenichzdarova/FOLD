@@ -98,10 +98,16 @@ FFOLDCharacterStats UFOLDCharacterInstance::ReadStats() const
 FFOLDCharacterStats UFOLDCharacterInstance::EvaluateStats(const UAbilitySystemComponent* ASC) const
 {
 	const auto* Type = Cast<UFOLDCharacterDefinition>(GetDefinition());
-	FFOLDStatModifiers Modifiers;
-	if (Type && Type->PerkCatalog) Modifiers = Type->PerkCatalog->Collect(Traits(), Progression);
+	return Calculate(Progression, Type ? Type->PerkCatalog.Get() : nullptr, Traits(), ASC);
+}
 
-	FFOLDAttributes Effective = Progression.Attributes;
+FFOLDCharacterStats UFOLDCharacterInstance::Calculate(const FFOLDProgression& Sheet, const UFOLDPerkCatalog* Catalog,
+	const FGameplayTagContainer& Selected, const UAbilitySystemComponent* ASC)
+{
+	FFOLDStatModifiers Modifiers;
+	if (Catalog) Modifiers = Catalog->Collect(Selected, Sheet);
+
+	FFOLDAttributes Effective = Sheet.Attributes;
 	const auto* Special = ASC ? ASC->GetSet<UFOLDSpecialSet>() : nullptr;
 	if (Special)
 	{
@@ -123,11 +129,11 @@ FFOLDCharacterStats UFOLDCharacterInstance::EvaluateStats(const UAbilitySystemCo
 		ApplyBonus(Effective.Luck, Modifiers.Special.Luck);
 	}
 
-	auto Result = GetDefault<UFOLDProgressionSettings>()->Evaluate(Progression, Effective);
+	auto Result = GetDefault<UFOLDProgressionSettings>()->Evaluate(Sheet, Effective);
 	for (const auto& Bonus : Modifiers.Skills)
 	{
 		if (auto* Rank = Result.Skills.Find(Bonus.Key))
-			*Rank = static_cast<int32>(FMath::Clamp<int64>(int64(*Rank) + Bonus.Value, 0, Progression.Advancement.SkillCap()));
+			*Rank = static_cast<int32>(FMath::Clamp<int64>(int64(*Rank) + Bonus.Value, 0, Sheet.Advancement.SkillCap()));
 	}
 	return Result;
 }
@@ -139,16 +145,18 @@ int32 UFOLDCharacterInstance::CreationBudget() const
 		? Type->CreationBudget() : 0;
 }
 
-bool UFOLDCharacterInstance::FinalizeCreation(const FFOLDAttributes& Attributes, const FGameplayTagContainer& TaggedSkills)
+bool UFOLDCharacterInstance::FinalizeCreation(const FFOLDCharacterDraft& Candidate)
 {
 	if (!CreationBudget()) return false;
 	const auto* Type = CastChecked<UFOLDCharacterDefinition>(GetDefinition());
 	FFOLDProgression Draft;
-	if (!Type->BuildPlayerProgression(Attributes, TaggedSkills, Draft)) return false;
+	if (!Type->BuildPlayerProgression(Candidate, Draft)) return false;
 	auto* ASC = FindLiveASC();
 	if (ASC) Capture(*ASC);
 	if (Snapshot.Health <= 0.f) return false;
 	Progression = MoveTemp(Draft);
+	Snapshot.Individual = Candidate.Personal;
+	Snapshot.Individual.Identity.Name.TrimStartAndEndInline();
 	Snapshot.bCreated = true;
 	if (Type->bDeriveResources)
 	{
