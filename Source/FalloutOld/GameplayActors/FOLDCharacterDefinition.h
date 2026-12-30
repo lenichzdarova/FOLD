@@ -81,7 +81,7 @@ public:
 	FGameplayTagContainer Traits;
 
 	const UFOLDCharacterBodyFragment* GetBody() const;
-	bool BuildProgression(FFOLDProgression& OutProgression) const;
+	bool BuildProgression(FFOLDProgression& OutProgression, const FFOLDCharacterDraft* Overrides = nullptr) const;
 	FFOLDCharacterDraft NewDraft() const;
 	FString CheckDraft(const FFOLDCharacterDraft& Draft, FFOLDProgression& OutProgression, bool bFinal = true) const;
 	bool BuildPlayerProgression(const FFOLDCharacterDraft& Draft, FFOLDProgression& OutProgression) const

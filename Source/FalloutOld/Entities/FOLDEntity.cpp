@@ -60,7 +60,7 @@ UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveCharacter(FGuid ID, UFOLDCh
 }
 
 UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveIndividual(FGuid ID, UFOLDCharacterDefinition* Definition,
-	const FFOLDIndividual& Individual)
+	const FFOLDCharacterDraft& Draft, bool bOverrideProgression)
 {
 	if (!ID.IsValid() || (Definition && !IsValid(Definition))) return nullptr;
 	if (auto* Entity = FindEntity(ID))
@@ -78,14 +78,16 @@ UFOLDCharacterInstance* UFOLDEntitySubsystem::ResolveIndividual(FGuid ID, UFOLDC
 	if (!UFOLDCharacterFeaturesFragment::Validate(Definition, Error)) return nullptr;
 	if (Definition)
 	{
-		if (!Definition->BuildProgression(Initial)) return nullptr;
+		if (!Definition->BuildProgression(Initial, bOverrideProgression ? &Draft : nullptr)) return nullptr;
 	}
-	else if (!GetDefault<UFOLDProgressionSettings>()->Initialize(Initial)) return nullptr;
+	else if (bOverrideProgression || !GetDefault<UFOLDProgressionSettings>()->Initialize(Initial)) return nullptr;
 	auto* Instance = NewObject<UFOLDCharacterInstance>(this);
 	Instance->InstanceID = ID;
 	Instance->Definition = Definition;
 	Instance->Progression = MoveTemp(Initial);
-	Instance->Snapshot.Individual = Individual;
+	Instance->Snapshot.Individual = Draft.Personal;
+	Instance->Snapshot.Individual.Identity.Name.TrimStartAndEndInline();
+	if (!Instance->Snapshot.Individual.IsValid()) return nullptr;
 	const auto Stats = Instance->ReadStats();
 	const bool bDerive = !Definition || Definition->bDeriveResources;
 	auto& State = Instance->Snapshot;

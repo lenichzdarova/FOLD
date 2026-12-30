@@ -74,7 +74,7 @@ class FALLOUTOLD_API UFOLDSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 7;
+	static constexpr int32 CurrentVersion = 8;
 
 	UPROPERTY()
 	int32 Version = 0;

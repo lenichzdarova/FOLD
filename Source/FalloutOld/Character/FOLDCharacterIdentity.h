@@ -67,6 +67,8 @@ struct FALLOUTOLD_API FFOLDIndividual
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame, Category="Character", meta=(EditCondition="bOverrideTraits"))
 	FGameplayTagContainer Traits;
+
+	bool IsValid() const;
 };
 
 USTRUCT(BlueprintType)

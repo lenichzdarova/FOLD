@@ -262,6 +262,66 @@ static UFOLDSaveGame* MakeVersionOneSave()
 	return Save;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDIndividualSaveTest, "FOLD.Save.Individual",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDIndividualSaveTest::RunTest(const FString& Parameters)
+{
+	auto* Save = MakeVersionOneSave();
+	if (!Save->Migrate()) return false;
+	const auto A = Save->Party[0];
+	const auto B = FGuid::NewGuid();
+	auto* Template = LoadObject<UFOLDCharacterDefinition>(nullptr, TEXT("/Game/Characters/Definitions/DA_FieldMedic.DA_FieldMedic"));
+	if (!Template) return false;
+	auto& First = Save->Characters[A];
+	First.Definition.ID = Template->GetPrimaryAssetId();
+	First.Definition.Asset = Template;
+	First.Resources.bCreated = false;
+	auto& One = First.Resources.Individual;
+	One.Identity.Name = TEXT("Дина");
+	One.Identity.Age = 37;
+	One.Identity.Gender = TEXT("Female");
+	One.Appearance.Beard = TEXT("Bare");
+	One.Appearance.Portrait = TEXT("PartyHUD.Medic");
+	One.bOverrideTraits = true;
+	One.Traits.AddTag(FGameplayTag::RequestGameplayTag(TEXT("Character.Trait.Heart")));
+	const auto Avatar = Save->Actors[A];
+	Save->Actors.Add(B,Avatar);
+	Save->Maps[Save->CurrentLevel].GameplayActorsID.Add(B);
+	const auto Definition = First.Definition;
+	auto& Second = Save->Characters.Add(B);
+	if (!GetDefault<UFOLDProgressionSettings>()->Initialize(Second.Progression)) return false;
+	Second.Definition = Definition;
+	Second.Resources.Individual.Identity.Name = TEXT("Борис");
+	Second.Resources.Individual.Appearance.Portrait = TEXT("RemovedFace");
+	Second.Resources.Individual.bOverrideTraits = true;
+	TArray<uint8> Bytes;
+	if (!TestTrue(TEXT("Encode two instances"),Save->ValidateReferences() && UFOLDSaveGame::Encode(Save,Bytes))) return false;
+	auto* Copy = UFOLDSaveGame::Decode(Bytes);
+	if (!Copy || !Copy->Migrate() || !Copy->ValidateReferences()) return false;
+	const auto& Saved = Copy->Characters[A].Resources.Individual;
+	TestTrue(TEXT("Same template distinct records"), Copy->Characters[A].Definition.Resolve()==Template
+		&& Copy->Characters[B].Definition.Resolve()==Template && Saved.Identity.Name==TEXT("Дина")
+		&& Saved.Identity.Age==37 && Saved.Identity.Gender==TEXT("Female") && Saved.Appearance.Beard==TEXT("Bare")
+		&& Saved.Traits.HasTagExact(FGameplayTag::RequestGameplayTag(TEXT("Character.Trait.Heart"))) && Copy->Characters[A].Items.Num()==1);
+	auto& Other = Copy->Characters[B].Resources.Individual;
+	TestTrue(TEXT("Missing cosmetic retained"), Other.Identity.Name==TEXT("Борис") && Other.bOverrideTraits
+		&& Other.Traits.IsEmpty() && Other.Appearance.Portrait==TEXT("RemovedFace"));
+	Other.Identity.Age = -1;
+	TestFalse(TEXT("Reject damaged identity"), Copy->ValidateReferences());
+	Other.Identity.Age = 21;
+	Other.bOverrideTraits = false;
+	Other.Traits = Saved.Traits;
+	TestFalse(TEXT("Reject ambiguous inheritance"), Copy->ValidateReferences());
+	Save->Version = 7;
+	Save->Characters[A].Resources.Individual = {};
+	TestTrue(TEXT("Old record inherits without redistributing"), Save->Migrate() && Save->ValidateReferences()
+		&& Save->Characters[A].Resources.Individual.Identity.Name.IsEmpty()
+		&& !Save->Characters[A].Resources.Individual.bOverrideTraits && Save->Characters[A].Resources.Health==12
+		&& Save->Characters[A].Progression.TaggedSkills.IsEmpty() && Save->Characters[A].Items.Num()==1);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDPartySaveTest, "FOLD.Save.Party",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

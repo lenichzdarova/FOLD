@@ -15,11 +15,11 @@ const UFOLDCharacterBodyFragment* UFOLDCharacterDefinition::GetBody() const
 	return Cast<UFOLDCharacterBodyFragment>(FindFragment(UFOLDCharacterBodyFragment::StaticClass()));
 }
 
-bool UFOLDCharacterDefinition::BuildProgression(FFOLDProgression& OutProgression) const
+bool UFOLDCharacterDefinition::BuildProgression(FFOLDProgression& OutProgression, const FFOLDCharacterDraft* Overrides) const
 {
 	FFOLDProgression Initial;
-	Initial.Attributes = Attributes;
-	Initial.TaggedSkills = TaggedSkills;
+	Initial.Attributes = Overrides ? Overrides->Attributes : Attributes;
+	Initial.TaggedSkills = Overrides ? Overrides->TaggedSkills : TaggedSkills;
 	if (!InitializeProgression(Initial)) return false;
 	OutProgression = MoveTemp(Initial);
 	return true;
@@ -32,6 +32,16 @@ FFOLDCharacterDraft UFOLDCharacterDefinition::NewDraft() const
 	Draft.Personal.bOverrideTraits = true;
 	if (Looks) Draft.Personal.Appearance = Looks->Initial;
 	return Draft;
+}
+
+bool FFOLDIndividual::IsValid() const
+{
+	// RPG creation limits are stricter than these checks on inherited or authored records.
+	if (Identity.Age < 0 || Identity.Name.Len() > 1024 || Identity.Name != Identity.Name.TrimStartAndEnd()
+		|| Identity.Name.GetCharArray().ContainsByPredicate([](TCHAR Ch){ return Ch && Ch < 32; })
+		|| (!bOverrideTraits && !Traits.IsEmpty())) return false;
+	for (auto Tag : Traits) if (!Tag.IsValid()) return false;
+	return true;
 }
 
 FString FOLDCharacterCreation::CheckPlayer(const UFOLDCharacterDefinition& Type, const FFOLDIndividual& Person)
@@ -68,11 +78,7 @@ FString UFOLDCharacterDefinition::CheckDraft(const FFOLDCharacterDraft& Draft, F
 	if (bFinal && Draft.Attributes.Total() != Creation->Budget) return TEXT("Распределите оставшиеся очки SPECIAL");
 	if (Draft.TaggedSkills.Num() > 3 || (bFinal && Draft.TaggedSkills.Num() != 3))
 		return TEXT("Выберите ровно три ключевых навыка");
-	FFOLDProgression Initial;
-	Initial.Attributes = Draft.Attributes;
-	Initial.TaggedSkills = Draft.TaggedSkills;
-	if (!InitializeProgression(Initial)) return TEXT("Проверьте начальные навыки");
-	OutProgression = MoveTemp(Initial);
+	if (!BuildProgression(OutProgression, &Draft)) return TEXT("Проверьте начальные навыки");
 	return {};
 }
 

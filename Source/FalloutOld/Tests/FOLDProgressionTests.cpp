@@ -25,19 +25,27 @@ bool FFOLDIndividualTest::RunTest(const FString& Parameters)
 	Type->PerkCatalog = NewObject<UFOLDPerkCatalog>();
 	Type->Traits.AddTag(FOLDTags::Inspect);
 	Type->PerkCatalog->Traits.Add(FOLDTags::Inspect).Special.Charisma = 1;
-	FFOLDIndividual One;
+	FFOLDCharacterDraft First;
+	auto& One = First.Personal;
 	One.Identity.Name = TEXT("Лия");
 	One.Identity.Age = 21;
 	One.Appearance.Beard = TEXT("Bare");
 	One.Appearance.Portrait = TEXT("PartyHUD.Medic");
 	One.bOverrideTraits = true;
-	FFOLDIndividual Two;
+	FFOLDCharacterDraft Second;
+	auto& Two = Second.Personal;
 	Two.Identity.Name = TEXT("Макар");
 	Two.Appearance.Portrait = TEXT("PartyHUD.Courier");
-	auto* B = Registry->ResolveIndividual(FGuid::NewGuid(), Type, Two);
-	auto* A = Registry->ResolveIndividual(FGuid::NewGuid(), Type, One);
+	const auto Skill = GetDefault<UFOLDProgressionSettings>()->Skills[0].Skill;
+	Second.Attributes.Agility = 8;
+	Second.TaggedSkills.AddTag(Skill);
+	auto* B = Registry->ResolveIndividual(FGuid::NewGuid(), Type, Second, true);
+	auto* A = Registry->ResolveIndividual(FGuid::NewGuid(), Type, First);
 	auto* Original = Registry->ResolveCharacter(FGuid::NewGuid(), Type);
 	if (!A || !B || !Original) return false;
+	TestTrue(TEXT("Individual NPC allocation with one tagged skill"),
+		B->Progression.Attributes.Agility == 8 && A->Progression.Attributes.Agility == Type->Attributes.Agility
+		&& B->ReadStats().Skills.FindRef(Skill) > A->ReadStats().Skills.FindRef(Skill));
 	TestTrue(TEXT("Independent values"), A->Identity().Age == 21 && B->Identity().Age == 42
 		&& A->Appearance().Beard == TEXT("Bare") && B->Appearance().Beard == TEXT("Short")
 		&& A->Appearance().Portrait != B->Appearance().Portrait);
@@ -45,7 +53,7 @@ bool FFOLDIndividualTest::RunTest(const FString& Parameters)
 		&& B->ReadStats().Attributes.Charisma == 6 && FFOLDRuleScope(A).Snapshot().Hero.Traits.IsEmpty()
 		&& FFOLDRuleScope(B).Snapshot().Hero.Traits == Type->Traits);
 	A->Snapshot.Individual.Identity.Name = TEXT("Ника");
-	TestTrue(TEXT("Resolve existing ignores initialization"), Registry->ResolveIndividual(A->GetInstanceID(), Type, Two) == A
+	TestTrue(TEXT("Resolve existing ignores initialization"), Registry->ResolveIndividual(A->GetInstanceID(), Type, Second, true) == A
 		&& A->DisplayName().ToString() == TEXT("Ника") && B->DisplayName().ToString() == TEXT("Макар")
 		&& Original->DisplayName().IdenticalTo(Type->Name) && Type->Age == 42 && Type->Appearance.Portrait.IsNone());
 	return true;

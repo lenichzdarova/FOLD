@@ -40,6 +40,7 @@ namespace
 
 	bool ValidResources(const FFOLDCharacterState& State)
 	{
+		if (!State.Individual.IsValid()) return false;
 		for (const auto& Effect : State.Conditions) if (!Effect.IsValid()) return false;
 		return !State.Home.ContainsNaN() && FMath::IsFinite(State.MaxHealth) && State.MaxHealth >= 1.f
 			&& FMath::IsFinite(State.MaxActionPoints) && State.MaxActionPoints >= 0.f
@@ -128,6 +129,12 @@ bool UFOLDSaveGame::Migrate()
 			if (First) Group.Leader = PartyOrder.Active = *First;
 		}
 		Version = 7;
+	}
+	if (Version == 7)
+	{
+		// A missing individual inherits the authored values. Do not initialize progression or loadout.
+		// Tagged properties default to inheritance. Preserve any individual already present.
+		Version = 8;
 	}
 	return Version == CurrentVersion;
 }

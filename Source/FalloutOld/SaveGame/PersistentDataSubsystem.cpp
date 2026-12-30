@@ -1,4 +1,6 @@
 #include "SaveGame/PersistentDataSubsystem.h"
+
+#include "Character/FOLDCharacterCreation.h"
 #include "SaveGame/FOLDSlotStorage.h"
 
 #include "Character/FOLDCharacterFeatures.h"
@@ -165,7 +167,24 @@ bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
 	{
 		const auto& Record = Pair.Value;
 		auto* Type = Cast<UFOLDCharacterDefinition>(Record.Definition.Resolve());
-		if (!Type && (Record.Definition.ID.IsValid() || !Record.Definition.Asset.IsNull())) return false;
+		if (!Type && (Record.Definition.ID.IsValid() || !Record.Definition.Asset.IsNull()))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Cannot restore character %s. Missing definition %s"),
+				*Pair.Key.ToString(), *Record.Definition.ID.ToString());
+			return false;
+		}
+		const auto& Individual = Record.Resources.Individual;
+		if (Record.Resources.bCreated && Individual.bOverrideTraits)
+		{
+			// Only new player records carry both flags. Cosmetics can disappear without invalidating a campaign.
+			if (!Type) return false;
+			const FString Error = FOLDCharacterCreation::CheckPlayer(*Type, Individual);
+			if (!Error.IsEmpty())
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Cannot restore character %s. %s"), *Pair.Key.ToString(), *Error);
+				return false;
+			}
+		}
 		FString Error;
 		if (!UFOLDCharacterFeaturesFragment::Validate(Type, Error)) return false;
 		auto* Character = NewObject<UFOLDCharacterInstance>(Registry);
