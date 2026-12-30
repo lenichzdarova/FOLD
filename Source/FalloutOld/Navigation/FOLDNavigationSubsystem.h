@@ -118,6 +118,9 @@ public:
 		FFOLDMovePlan& OutPlan) const;
 	FOLDGrid::EPathStatus AdvanceCombatPath(AAIController& Controller, const FAIMoveRequest& Request,
 		float InteractionRange, FOLDGrid::FPathSearch& Search, int32 Budget, FFOLDMovePlan& OutPlan) const;
+	// Validate the full-width corridor relative to the leader, then the occupied end point.
+	bool FormationSlot(AAIController& Controller, const FVector& Origin, const FVector& Desired,
+		FVector& Out, bool bCheckOccupants) const;
 	bool ReserveRoute(UObject& Owner, const FFOLDMovePlan& Plan);
 	void ReleaseRoute(UObject& Owner) { Reservations.Release(Owner); }
 	bool CanTakeStep(AAIController& Controller, const FVector& Destination, const UObject& Owner) const;

@@ -58,14 +58,29 @@ bool FFOLDFollowTest::RunTest(const FString& Parameters)
 	};
 	auto* Leader = World->SpawnActor<ACharacter>(FVector(400, 50, 180), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("Leader"), Leader)) return false;
-	auto* Profile = NewObject<UFOLDCommunityFragment>();
-	Profile->FollowRange = 200.f;
+	auto* Settings = NewObject<UFOLDMarchSettings>();
+	Settings->ColumnSpacing = 200.f;
 	const FVector Feet = Leader->GetNavAgentLocation();
-	FVector Goal = FVector::ZeroVector;
-	TestTrue(TEXT("Catch up at floor height"), Profile->GetFollowGoal(*Leader, Feet - FVector(600, 0, 0), Goal)
-		&& Goal.Equals(Feet - FVector(200, 0, 0)) && Goal.Z < Leader->GetActorLocation().Z);
-	TestFalse(TEXT("Keep the nearby arrival slot"), Profile->GetFollowGoal(*Leader, Feet + FVector(0, 120, 0), Goal));
-	TestFalse(TEXT("No repeated orders near the goal"), Profile->GetFollowGoal(*Leader, Feet - FVector(201, 0, 0), Goal));
+	const auto Goal = Feet + Settings->Offset(EFOLDFormation::Column,0,FVector::ForwardVector,100.f);
+	TestTrue(TEXT("Catch up at floor height"), Settings->NeedsMove(Feet-FVector(600,0,0),Goal)
+		&& Goal.Equals(Feet-FVector(200,0,0)) && Goal.Z < Leader->GetActorLocation().Z);
+	TestFalse(TEXT("Keep the nearby arrival slot"), Settings->NeedsMove(Feet+FVector(0,120,0),Feet+FVector(0,135,0)));
+	TestFalse(TEXT("No repeated orders near the goal"), Settings->NeedsMove(Feet-FVector(201,0,0),Goal));
+	for (auto Form : {EFOLDFormation::Wedge, EFOLDFormation::Column, EFOLDFormation::Line, EFOLDFormation::Spread})
+	{
+		TArray<FVector> Slots{FVector::ZeroVector};
+		for (int32 I=0; I<5; ++I)
+		{
+			const auto Slot = Settings->Offset(Form,I,FVector::ForwardVector,110.f);
+			for (const FVector& Other : Slots) TestTrue(TEXT("Independent capsules"), FVector::Dist2D(Slot,Other) >= 110.f);
+			Slots.Add(Slot);
+			TestTrue(TEXT("Heading rotates with path"), Settings->Offset(Form,I,FVector::RightVector,110.f)
+				.Equals(FVector(-Slot.Y,Slot.X,0.)));
+		}
+	}
+	Settings->Line.Reset();
+	TestTrue(TEXT("Missing slot falls back to safe column"), Settings->Offset(EFOLDFormation::Line,0,
+		FVector::ForwardVector,250.f).Equals(FVector(-250,0,0)));
 	return true;
 }
 

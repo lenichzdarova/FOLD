@@ -46,6 +46,7 @@
 #include "Widgets/CommonActivatableWidgetContainer.h"
 #include "Widgets/SWindow.h"
 #include "World/FOLDWorldObjects.h"
+#include "World/FOLDCommunity.h"
 
 namespace FOLDPlayProbe
 {
@@ -86,6 +87,9 @@ namespace FOLDPlayProbe
 		const auto* Party = UFOLDStatics::GetPlayerParty(&World);
 		if (!Party) return;
 		const auto Roster = Party->GetMembers();
+		const auto* Area = World.GetSubsystem<UFOLDCommunity>();
+		if (Area) UE_LOG(LogTemp, Display, TEXT("FOLD march checks=%d moves=%d column=%d"), Area->SlotChecks, Area->MarchCommands,
+			Area->Adapted(Party->GetOrder().Active));
 		const auto& Order = Party->GetOrder();
 		auto Label = [&Roster](FGuid ID) { return TCHAR('A' + Roster.Find(ID)); };
 		FString State;
@@ -126,9 +130,9 @@ namespace FOLDPlayProbe
 		for (FGuid ID : Roster)
 		{
 			const auto* Actor = UFOLDStatics::PartyActor(&World, ID);
-			if (Actor) UE_LOG(LogTemp, Display, TEXT("FOLD member %c %s %s move=%d dead=%d"), Label(ID),
+			if (Actor) UE_LOG(LogTemp, Display, TEXT("FOLD member %c %s %s move=%d dead=%d stranded=%d"), Label(ID),
 				*ID.ToString(), *Actor->GetActorLocation().ToCompactString(), Actor->Actions->GetActiveID().IsValid(),
-				Actor->Health->bDead);
+				Actor->Health->bDead, Area && Area->IsStranded(*Actor));
 		}
 	}
 

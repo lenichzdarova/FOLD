@@ -1,4 +1,5 @@
 #include "UI/FOLDPartyPanel.h"
+#include "World/FOLDCommunity.h"
 
 #include "AbilitySystemComponent.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -116,6 +117,8 @@ namespace
 		{
 			TArray<const TCHAR*,TInlineAllocator<6>> Icons;
 			if (Actor.Health->bDead) Icons.Add(TEXT("Dead"));
+			const auto* Area = Actor.GetWorld()->GetSubsystem<UFOLDCommunity>();
+			if (Area && Area->IsStranded(Actor)) Icons.Add(TEXT("Stuck"));
 			if (Actor.Combat->Severity(EFOLDConditionType::Unconscious)) Icons.Add(TEXT("Unconscious"));
 			if (Actor.Combat->Severity(EFOLDConditionType::Poison)) Icons.Add(TEXT("Poison"));
 			if (Actor.Combat->Severity(EFOLDConditionType::Radiation)) Icons.Add(TEXT("Radiation"));
@@ -449,6 +452,8 @@ namespace
 						ASC->GetNumericAttribute(UFOLDHealthSet::GetMaxHealthAttribute()),
 						ASC->GetNumericAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute()),
 						ASC->GetNumericAttribute(UFOLDActionPointSet::GetMaxPointsAttribute()));
+					const auto* Area = Actor->GetWorld()->GetSubsystem<UFOLDCommunity>();
+					if (Area && Area->IsStranded(*Actor)) Hint += TEXT(" · нет прохода к месту в строю");
 					if (Actor->Health->bDead) Hint += TEXT(" · погиб");
 					if (Actor->Combat->Severity(EFOLDConditionType::Unconscious)) Hint += TEXT(" · без сознания");
 					if (Actor->Combat->Severity(EFOLDConditionType::Poison)) Hint += TEXT(" · отравление");

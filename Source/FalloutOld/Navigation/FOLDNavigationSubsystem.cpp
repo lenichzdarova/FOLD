@@ -73,7 +73,7 @@ namespace
 			return true;
 		}
 
-		bool ClearSegment(const FVector& From, const FVector& To) const
+		bool ClearSegment(const FVector& From, const FVector& To, bool bIgnorePawns = false) const
 		{
 			if (!Data || From.ContainsNaN() || To.ContainsNaN()) return false;
 			FVector Obstruction;
@@ -89,9 +89,10 @@ namespace
 			const float Trim = FMath::Clamp(StepHeight * 0.5f, 0.f, HalfHeight - Radius);
 			const FVector Lift(0., 0., HalfHeight + Trim);
 			const FCollisionQueryParams Params(SCENE_QUERY_STAT(FOLDGridMove), false, &Agent);
+			FCollisionResponseParams Response(Body->GetCollisionResponseToChannels());
+			if (bIgnorePawns) Response.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
 			return !Agent.GetWorld()->SweepTestByChannel(From + Lift, To + Lift, FQuat::Identity,
-				Body->GetCollisionObjectType(), FCollisionShape::MakeCapsule(Radius, HalfHeight - Trim), Params,
-				FCollisionResponseParams(Body->GetCollisionResponseToChannels()));
+				Body->GetCollisionObjectType(), FCollisionShape::MakeCapsule(Radius, HalfHeight - Trim), Params, Response);
 		}
 
 		bool Step(const FVector& From, const FVector& Desired, FVector& Out) const
@@ -339,6 +340,16 @@ bool UFOLDNavigationSubsystem::AdvanceArea(APawn& Agent, int32 Budget, FOLDGrid:
 		return Query.Step(From, Desired, Next);
 	});
 	return true;
+}
+
+bool UFOLDNavigationSubsystem::FormationSlot(AAIController& Controller, const FVector& Origin,
+	const FVector& Desired, FVector& Out, bool bCheckOccupants) const
+{
+	if (!IsValid(Controller.GetPawn()) || Controller.GetWorld() != GetWorld() || IsInCombat()) return false;
+	const FFOLDAgentQuery Query(Controller, Reservations);
+	return Query.Project(Desired, Query.Radius * .45f, Out)
+		&& Query.ClearSegment(Origin, Out, true)
+		&& (!bCheckOccupants || Query.ClearSegment(Out, Out));
 }
 
 bool UFOLDNavigationSubsystem::ReserveRoute(UObject& Owner, const FFOLDMovePlan& Plan)

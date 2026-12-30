@@ -47,20 +47,11 @@ const FFOLDShift* UFOLDCommunityFragment::Shift(int64 Minutes) const
 	return Schedule.FindByPredicate([Hour](const FFOLDShift& Entry) { return Entry.Covers(Hour); });
 }
 
-bool UFOLDCommunityFragment::GetFollowGoal(const ACharacter& Leader, const FVector& FollowerFeet, FVector& OutGoal) const
-{
-	const FVector Feet = Leader.GetNavAgentLocation();
-	if (!FMath::IsFinite(FollowRange) || FollowRange <= 0.f
-		|| FVector::Dist2D(Feet, FollowerFeet) <= FollowRange) return false;
-	const FVector Goal = Feet - Leader.GetActorForwardVector().GetSafeNormal2D() * FollowRange;
-	if (FVector::Dist2D(Goal, FollowerFeet) < FollowRange * 0.5f) return false;
-	OutGoal = Goal;
-	return true;
-}
-
 void UFOLDCommunity::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
+	const auto Rate = GetDefault<UFOLDMarchSettings>()->Interval;
+	InWorld.GetTimerManager().SetTimer(MarchTimer, this, &ThisClass::March, FMath::Max(.15f,Rate), true);
 	const float SecondsPerMinute = GetDefault<UFOLDCampaignSettings>()->SecondsPerMinute;
 	if (FMath::IsFinite(SecondsPerMinute) && SecondsPerMinute > 0.f)
 		InWorld.GetTimerManager().SetTimer(Clock, this, &ThisClass::Pulse, SecondsPerMinute, true);
@@ -69,6 +60,10 @@ void UFOLDCommunity::OnWorldBeginPlay(UWorld& InWorld)
 void UFOLDCommunity::Deinitialize()
 {
 	GetWorld()->GetTimerManager().ClearTimer(Clock);
+	GetWorld()->GetTimerManager().ClearTimer(MarchTimer);
+	if (BoundParty.IsValid()) BoundParty->Changed.RemoveAll(this);
+	Routes.Reset();
+	Anchors.Reset();
 	Homes.Reset();
 	Super::Deinitialize();
 }
@@ -171,8 +166,6 @@ void UFOLDCommunity::Pulse()
 	auto* State = GI->GetSubsystem<UFOLDWorldStateSubsystem>();
 	auto* Player = Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(World));
 	if (!State || !Player || Player->Health->bDead || !State->Advance(1)) return;
-	UFOLDStatics::RefreshAvailability(*World);
-	const auto* Party = UFOLDStatics::GetPlayerParty(World);
 
 	// Commands may create or destroy residents during callbacks.
 	TArray<TWeakObjectPtr<AFOLDCharacter>> Residents;
@@ -187,10 +180,10 @@ void UFOLDCommunity::Pulse()
 		if (!Actor || Actor->Health->bDead || Actor == Player || !IsValid(Player)) continue;
 		const auto* Profile = UFOLDCommunityFragment::Find(*Actor);
 		if (!Profile) continue;
-		const bool bFollower = IsCompanion(*Actor);
+		if (IsCompanion(*Actor)) continue;
 		const auto Faction = FactionOf(*Actor);
 		const auto Attitude = State->Relation(Faction, FactionOf(*Player)) + State->Reputation(Faction);
-		if (!bFollower && Profile->bGuard && Attitude <= Profile->HostileBelow
+		if (Profile->bGuard && Attitude <= Profile->HostileBelow
 			&& CanSee(*Actor, *Player, Profile->SightRadius))
 		{
 			auto* Combat = World->GetSubsystem<UFOLDCombatSubsystem>();
@@ -199,20 +192,10 @@ void UFOLDCommunity::Pulse()
 			return;
 		}
 		if (Actor->Actions->GetActiveID().IsValid()) continue;
-		FVector Goal;
-		if (bFollower)
-		{
-			const auto* Group = Party ? Party->GetOrder().Find(Actor->GetEntityInstance()->GetInstanceID()) : nullptr;
-			const auto* Leader = Group ? UFOLDStatics::PartyActor(World, Group->Leader) : nullptr;
-			if (!Leader || Leader == Actor || !Profile->GetFollowGoal(*Leader, Actor->GetNavAgentLocation(), Goal)) continue;
-		}
-		else
-		{
-			const auto* Current = Profile->Shift(State->GetMinutes());
-			if (!Current) continue;
-			Goal = Homes.FindRef(Weak) + Current->Offset;
-			if (FVector::Dist2D(Goal, Actor->GetNavAgentLocation()) < Profile->FollowRange * 0.5f) continue;
-		}
+		const auto* Current = Profile->Shift(State->GetMinutes());
+		if (!Current) continue;
+		const FVector Goal = Homes.FindRef(Weak) + Current->Offset;
+		if (FVector::Dist2D(Goal, Actor->GetNavAgentLocation()) < Profile->FollowRange * 0.5f) continue;
 		FFOLDActionRequest Move;
 		Move.ActionTag = FOLDTags::MoveToLocation;
 		Move.Hit.Location = Goal;

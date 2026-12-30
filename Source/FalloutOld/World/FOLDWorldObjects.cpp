@@ -1,4 +1,5 @@
 #include "World/FOLDWorldObjects.h"
+#include "World/FOLDCommunity.h"
 #include "Rules/FOLDRuleScope.h"
 
 #include "Character/FOLDCharacterInstance.h"
@@ -86,6 +87,8 @@ void AFOLDGate::SetDoorState(bool bOpened)
 	Panel->SetCollisionResponseToChannel(ECC_Pawn, bOpened ? ECR_Ignore : ECR_Block);
 	Panel->SetRelativeRotation(FRotator(0, bOpened ? 90 : 0, 0));
 	Panel->SetRelativeLocation(bOpened ? OpenOffset : FVector::ZeroVector);
+	if (auto* Area = GetWorld() ? GetWorld()->GetSubsystem<UFOLDCommunity>() : nullptr)
+		Area->PassageChanged();
 }
 
 void AFOLDGate::PostLoadInit_Implementation()
