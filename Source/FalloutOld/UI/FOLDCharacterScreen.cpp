@@ -2,6 +2,7 @@
 
 #include "UI/FOLDRetroCharacter.h"
 #include "Core/FOLDGameplayTags.h"
+#include "GameplayActors/FOLDCharacterDefinition.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Combat/FOLDCombatSubsystem.h"
@@ -12,6 +13,19 @@
 #include "Widgets/SNullWidget.h"
 
 using namespace FOLDRetro;
+
+void UFOLDCharacterScreen::OpenDraft(APlayerController* Controller, UFOLDCharacterDefinition& Type)
+{
+	if (auto* Root = UPrimaryGameLayout::GetPrimaryGameLayout(Controller))
+		Root->PushWidgetToLayerStack<UFOLDCharacterScreen>(FOLDTags::LayerMenu, StaticClass(),
+			[&Type](UFOLDCharacterScreen& Screen)
+			{
+				Screen.Page = EPage::Creation;
+				Screen.DraftType = &Type;
+				Screen.Draft = Type.Attributes;
+				Screen.DraftSkills = Type.TaggedSkills;
+			});
+}
 
 void UFOLDCharacterScreen::Open(APlayerController* Controller,EPage Initial,EFOLDCombatAction Mode)
 {
@@ -96,6 +110,7 @@ void UFOLDCharacterScreen::NativeOnDeactivated()
 	AttributeIndex = Detail = 0;
 	Message.Reset();
 	Pending.Invalidate();
+	DraftType = nullptr;
 	DraftSkills.Reset();
 	Super::NativeOnDeactivated();
 }
@@ -151,7 +166,7 @@ void UFOLDCharacterScreen::ScheduleObservation()
 
 void UFOLDCharacterScreen::Observe()
 {
-	if (!IsActivated()) return;
+	if (!IsActivated() || DraftType) return;
 	auto* Actor = Selected(*this);
 	if (Page==EPage::Barter || Page==EPage::Loot)
 	{
@@ -231,11 +246,12 @@ void UFOLDCharacterScreen::Refresh()
 	case EPage::Loot: case EPage::Barter: return Exchange();
 	default: break;
 	}
+	if (DraftType && Page == EPage::Creation) return Sheet(nullptr);
 	if (!Actor || !Actor->CharacterExtension->GetCharacterInstance()) return DeactivateWidget();
 	switch (Page)
 	{
 	case EPage::Inventory: case EPage::UseOn: return Inventory(*Actor);
-	case EPage::Sheet: case EPage::Creation: return Sheet(*Actor);
+	case EPage::Sheet: case EPage::Creation: return Sheet(Actor);
 	case EPage::Target: return Targeting(*Actor);
 	case EPage::Skilldex: return Skilldex(*Actor);
 	case EPage::Perks: return Perks(*Actor);

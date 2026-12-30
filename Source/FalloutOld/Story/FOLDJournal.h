@@ -28,6 +28,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Story")
 	bool Choose(UFOLDStoryDefinition* Story, FName ExpectedNode, FName Choice, UFOLDCharacterInstance* Speaker);
 
+	void RefreshObjectives(const UFOLDWorldStateSubsystem& State);
+
 	UPROPERTY(BlueprintReadOnly, Category="Story")
 	TMap<FPrimaryAssetId, FFOLDStoryInstance> Entries;
 };

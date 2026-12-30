@@ -1,4 +1,5 @@
 #include "FOLDRangeAssets.h"
+#include "FOLDNightShift.h"
 
 #include "Actions/FOLDActionPresentation.h"
 #include "Animation/AnimInstance.h"
@@ -24,77 +25,6 @@ namespace
 		auto* Part = NewObject<T>(&Asset, NAME_None, RF_Transactional);
 		Asset.Fragments.Add(Part);
 		return *Part;
-	}
-
-	bool SupplyDialogue(UFOLDDialogueDefinition& Program, UFOLDStoryDefinition& Quest, UFOLDItemDefinition& Pack)
-	{
-		const auto End = FGuid::NewGuid();
-		Program.Nodes.Add(End).Kind = EFOLDDialogueKind::End;
-		Program.Entry = FGuid::NewGuid();
-		auto& Intro = Program.Nodes.Add(Program.Entry);
-		Intro.Speaker = NSLOCTEXT("FOLDSettlement", "Doctor", "Врач");
-		Intro.Text = NSLOCTEXT("FOLDSettlement", "Supply", "У нас заканчивается сыворотка. У торговца есть запас. Ещё одна партия осталась на складе за воротами.");
-		auto AddReply = [&](const TCHAR* Caption) -> FFOLDReply&
-		{
-			auto& Answer = Intro.Replies.AddDefaulted_GetRef();
-			Answer.ID = FGuid::NewGuid();
-			Answer.Text = FText::FromString(Caption);
-			Answer.Next = End;
-			return Answer;
-		};
-		auto& Accept = AddReply(TEXT("Я достану сыворотку."));
-		auto& NotStarted = Accept.Visible.Groups.AddDefaulted_GetRef();
-		NotStarted.bNegate = true;
-		auto& Started = NotStarted.Checks.AddDefaulted_GetRef();
-		Started.Source = EFOLDValue::QuestStarted;
-		Started.Quest = &Quest;
-		auto& Start = Accept.Effects.Actions.AddDefaulted_GetRef();
-		Start.Kind = EFOLDChange::StartQuest;
-		Start.Quest = &Quest;
-
-		auto& Deliver = AddReply(TEXT("Вот сыворотка."));
-		auto& Stage = Deliver.Visible.Groups.AddDefaulted_GetRef().Checks.AddDefaulted_GetRef();
-		Stage.Source = EFOLDValue::QuestStage;
-		Stage.Quest = &Quest;
-		Stage.Stage = Quest.Entry;
-		auto& Stock = Deliver.Available.Groups.AddDefaulted_GetRef().Checks.AddDefaulted_GetRef();
-		Stock.Source = EFOLDValue::Item;
-		Stock.Item = &Pack;
-		Deliver.LockedReason = NSLOCTEXT("FOLDSettlement", "Missing", "Нужна ампула сыворотки.");
-		Deliver.Effects.OncePerCampaign = FOLDTags::SupplyDelivery;
-		auto& Take = Deliver.Effects.Actions.AddDefaulted_GetRef();
-		Take.Kind = EFOLDChange::TakeItem;
-		Take.Item = &Pack;
-		auto& Complete = Deliver.Effects.Actions.AddDefaulted_GetRef();
-		Complete.Kind = EFOLDChange::CompleteQuest;
-		Complete.Quest = &Quest;
-		auto& XP = Deliver.Effects.Actions.AddDefaulted_GetRef();
-		XP.Kind = EFOLDChange::Experience;
-		XP.Amount = 150;
-		auto& Reputation = Deliver.Effects.Actions.AddDefaulted_GetRef();
-		Reputation.Kind = EFOLDChange::Reputation;
-		Reputation.Tag = FOLDTags::Settlers;
-		Reputation.Amount = 10;
-		auto& Recovery = Deliver.Effects.Actions.AddDefaulted_GetRef();
-		Recovery.Kind = EFOLDChange::Schedule;
-		Recovery.Amount = 60;
-		Recovery.Delayed.Add.AddTag(FOLDTags::Cleared);
-		Recovery.Delayed.KarmaDelta = 5;
-		auto& Thanks = AddReply(TEXT("Как себя чувствуют больные?"));
-		auto& Healthy = Thanks.Visible.Groups.AddDefaulted_GetRef().Checks.AddDefaulted_GetRef();
-		Healthy.Source = EFOLDValue::Fact;
-		Healthy.Tag = FOLDTags::Cleared;
-		const auto FollowUp = FGuid::NewGuid();
-		Thanks.Next = FollowUp;
-		AddReply(TEXT("До встречи."));
-		auto& News = Program.Nodes.Add(FollowUp);
-		News.Speaker = NSLOCTEXT("FOLDSettlement", "Doctor", "Врач");
-		News.Text = NSLOCTEXT("FOLDSettlement", "Recovery", "Температура спала. Все трое поправятся.");
-		auto& Leave = News.Replies.AddDefaulted_GetRef();
-		Leave.ID = FGuid::NewGuid();
-		Leave.Next = End;
-		Leave.Text = NSLOCTEXT("FOLDSettlement", "Leave", "Хорошие новости.");
-		return true;
 	}
 
 	bool CheckResident(UFOLDCharacterDefinition* Type, FString& Error)
@@ -158,6 +88,7 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 	Actors.Exit = Depot;
 	Actors.Key = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_GateKey"), [](auto& Type)
 	{
+		FOLDNightShift::ConfigureKey(Type);
 		Type.DisplayName = NSLOCTEXT("FOLDSettlement", "Key", "Ключ от ворот");
 		return true;
 	});
@@ -169,23 +100,21 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 	});
 	auto* Quest = Setup.Resolve<UFOLDStoryDefinition>(TEXT("/Game/Data/Q_Serum"), [](auto& Definition)
 	{
-		Definition.Title = NSLOCTEXT("FOLDSettlement", "Title", "Ночная смена");
-		Definition.Entry = TEXT("FindSerum");
-		auto& Step = Definition.Nodes.Add(Definition.Entry);
-		Step.Text = NSLOCTEXT("FOLDSettlement", "Task", "Доставить врачу ампулу сыворотки.");
-		auto& Choice = Step.Choices.Add(TEXT("Deliver"));
-		Choice.Text = NSLOCTEXT("FOLDSettlement", "Deliver", "Передать через диалог врача");
-		auto& Check = Choice.Condition.Rules.Groups.AddDefaulted_GetRef().Checks.AddDefaulted_GetRef();
-		Check.Source = EFOLDValue::Rewarded;
-		Check.Tag = FOLDTags::SupplyDelivery;
+		FOLDNightShift::ConfigureQuest(Definition);
 		return Definition.IsPlayable();
 	});
 	if (!Sidearm || !Actors.Medicine || !Actors.Key || !Quest || !Quest->IsPlayable()) return false;
 	auto* Talk = Setup.Resolve<UFOLDDialogueDefinition>(TEXT("/Game/Dialogues/DLG_Serum"), [&](auto& Program)
 	{
-		return SupplyDialogue(Program, *Quest, *Actors.Medicine);
+		FOLDNightShift::Doctor(Program, *Quest, *Actors.Medicine);
+		return true;
 	});
-	if (!Talk) return false;
+	auto* WatchTalk = Setup.Resolve<UFOLDDialogueDefinition>(TEXT("/Game/Dialogues/DLG_Warden"), [&](auto& Program)
+	{
+		FOLDNightShift::Warden(Program, *Quest, *Actors.Medicine, *Aid);
+		return true;
+	});
+	if (!Talk || !WatchTalk) return false;
 
 	Actors.Hero = Setup.Resolve<UFOLDCharacterDefinition>(TEXT("/Game/Characters/Definitions/DA_SettlerHero"), [&](auto& Type)
 	{
@@ -210,7 +139,7 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 		Type.Faction = FOLDTags::Settlers;
 		AddPart<UFOLDDialogueFragment>(Type).Offers.AddDefaulted_GetRef().Dialogue = Talk;
 		AddPart<UFOLDCommunityFragment>(Type).bRecruitable = true;
-		return true;
+		return FOLDNightShift::ConfigureResident(Type, FOLDNightShift::EResident::Doctor, Talk);
 	});
 	Actors.Trader = Setup.Resolve<UFOLDCharacterDefinition>(TEXT("/Game/Characters/Definitions/DA_Merchant"), [&](auto& Type)
 	{
@@ -226,7 +155,7 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 		auto& Stock = AddPart<UFOLDLoadoutFragment>(Type).Items;
 		Stock.Add({Actors.Medicine, 1, {}, 0});
 		Stock.Add({Aid, 2, {}, 0});
-		return true;
+		return FOLDNightShift::ConfigureResident(Type, FOLDNightShift::EResident::Merchant, nullptr);
 	});
 	Actors.Guard = Setup.Resolve<UFOLDCharacterDefinition>(TEXT("/Game/Characters/Definitions/DA_Warden"), [&](auto& Type)
 	{
@@ -239,10 +168,9 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 				Type.Fragments.Add(DuplicateObject<UFOLDEntityFragment>(Part.Get(), &Type));
 		auto& Patrol = AddPart<UFOLDCommunityFragment>(Type);
 		Patrol.bGuard = true;
-		Patrol.HostileBelow = -10;
 		Type.StartingRanks = Watch->StartingRanks;
 		AddPart<UFOLDLoadoutFragment>(Type).Items.Add({Sidearm, 1, FOLDTags::MainHand, FMath::Min(6, Ballistics->Capacity)});
-		return true;
+		return FOLDNightShift::ConfigureResident(Type, FOLDNightShift::EResident::Warden, WatchTalk);
 	});
 	for (auto* Type : {Actors.Hero, Actors.Guard, Actors.Medic, Actors.Trader})
 	{

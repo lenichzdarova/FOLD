@@ -1,4 +1,5 @@
 #include "FOLDDialogueGraph.h"
+#include "FOLDDialogueAuthoring.h"
 
 #include "EdGraph/EdGraphPin.h"
 #include "ScopedTransaction.h"
@@ -199,6 +200,12 @@ UFOLDDialogueGraphNode* UFOLDDialogueGraph::Insert(const FFOLDDialogueNode& Data
 	return Node;
 }
 
+void FOLDDialogue::CreateGraph(UFOLDDialogueDefinition& Definition)
+{
+	check(!Definition.EditorGraph);
+	UFOLDDialogueGraph::Open(Definition);
+}
+
 UFOLDDialogueGraph* UFOLDDialogueGraph::Open(UFOLDDialogueDefinition& Asset)
 {
 	if (auto* Graph = Cast<UFOLDDialogueGraph>(Asset.EditorGraph)) return Graph;
@@ -238,8 +245,10 @@ void UFOLDDialogueGraph::Import(const UFOLDDialogueDefinition& Asset)
 		const auto* Data = Asset.Nodes.Find(ID);
 		if (!Data || Placed.Contains(ID)) continue;
 		const int32 Column = Depth.FindRef(ID);
-		const int32 Row = Rows.FindOrAdd(Column)++;
-		Placed.Add(ID, Insert(*Data, FVector2f(Column * 470.f, Row * 320.f), false, ID));
+		// A fixed row height overlaps long lists of response pins.
+		int32& Top = Rows.FindOrAdd(Column);
+		Placed.Add(ID, Insert(*Data, FVector2f(Column * 540.f, float(Top)), false, ID));
+		Top += FMath::Max(320, 160 + 32 * Data->Replies.Num());
 		for (const FGuid Target : Data->Destinations())
 		{
 			if (!Depth.Contains(Target)) Depth.Add(Target, Column + 1);

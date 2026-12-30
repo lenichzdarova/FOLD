@@ -84,7 +84,7 @@ void UFOLDCharacterScreen::Journal()
 			if (!Entry.Definition) continue;
 			++Count;
 			const auto* Stage = Entry.Definition->Nodes.Find(Entry.Current);
-			Append(Rows,Entry.Definition->Title.ToString(),Gold,12);
+			Append(Rows,Entry.Definition->Title.ToString(),Entry.IsFailed() ? Red : Gold,12);
 			Append(Rows,Stage ? Stage->Text.ToString() : TEXT("Завершено"));
 		}
 		if (!Count) Append(Rows,TEXT("Нет заданий"));

@@ -5,6 +5,7 @@
 #include "FOLDGameData.generated.h"
 
 class UFOLDExperienceDefinition;
+class UFOLDCharacterDefinition;
 
 // Project-wide campaign entry point and scenario bindings.
 UCLASS(BlueprintType)
@@ -25,6 +26,9 @@ public:
 	// The menu starts a campaign here. A soft reference avoids loading a world with the menu.
 	UPROPERTY(EditDefaultsOnly, Category="Scenarios")
 	TSoftObjectPtr<UWorld> NewGameMap;
+
+	UPROPERTY(EditDefaultsOnly, Category="Scenarios")
+	TObjectPtr<UFOLDCharacterDefinition> NewGameHero;
 
 	// Keys are full map package names, for example /Game/Maps/Transition.
 	UPROPERTY(EditDefaultsOnly, Category="Scenarios")

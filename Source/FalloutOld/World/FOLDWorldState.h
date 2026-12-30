@@ -32,7 +32,9 @@ public:
 	bool Meets(const FFOLDCondition& Condition, const UFOLDCharacterInstance* Subject) const;
 
 	UFUNCTION(BlueprintCallable, Category="World")
-	bool Apply(const FFOLDConsequence& Effect) { return State.Apply(Effect); }
+	bool Apply(const FFOLDConsequence& Effect);
+
+	bool HasFact(FGameplayTag Fact) const { return State.Facts.HasTagExact(Fact); }
 
 	UFUNCTION(BlueprintCallable, Category="World")
 	FGuid Schedule(int64 Delay, const FFOLDConsequence& Effect) { return State.Schedule(Delay, Effect); }
@@ -41,7 +43,7 @@ public:
 	bool Cancel(FGuid EventID);
 
 	UFUNCTION(BlueprintCallable, Category="World")
-	bool Advance(int64 Duration) { return State.Advance(Duration); }
+	bool Advance(int64 Duration);
 
 	UFUNCTION(BlueprintCallable, Category="World")
 	bool SetRelation(FGameplayTag First, FGameplayTag Second, int32 Attitude);

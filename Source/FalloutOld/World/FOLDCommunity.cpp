@@ -73,6 +73,17 @@ void UFOLDCommunity::Deinitialize()
 	Super::Deinitialize();
 }
 
+void UFOLDCommunity::RecordDeath(const AFOLDCharacter& Actor)
+{
+	const auto* Profile = UFOLDCommunityFragment::Find(Actor);
+	if (!Profile || !Profile->DeathFact.IsValid()) return;
+	auto* State = UGameInstance::GetSubsystem<UFOLDWorldStateSubsystem>(GetWorld()->GetGameInstance());
+	if (!State || State->HasFact(Profile->DeathFact)) return;
+	FFOLDConsequence Death;
+	Death.Add.AddTag(Profile->DeathFact);
+	State->Apply(Death);
+}
+
 void UFOLDCommunity::Register(AFOLDCharacter& Actor)
 {
 	if (UFOLDCommunityFragment::Find(Actor))
@@ -86,6 +97,7 @@ void UFOLDCommunity::Register(AFOLDCharacter& Actor)
 			Snapshot.bHasHome = true;
 		}
 		// Slots store the actor origin. Move requests use the floor under the capsule.
+		if (Actor.Health->bDead) RecordDeath(Actor);
 		Homes.Add(&Actor, Snapshot.Home + (Actor.GetNavAgentLocation() - Actor.GetActorLocation()));
 	}
 }
@@ -135,7 +147,7 @@ void UFOLDCommunity::ReportTheft(AFOLDCharacter& Offender, FGameplayTag OwnerFac
 		{
 			Crime.Faction = OwnerFaction;
 			Crime.ReputationDelta = Crime.KarmaDelta;
-			break;
+			if (Profile->ReportedTheftFact.IsValid()) Crime.Add.AddTag(Profile->ReportedTheftFact);
 		}
 	}
 	State->Apply(Crime);
@@ -179,8 +191,9 @@ void UFOLDCommunity::Pulse()
 		if (!bFollower && Profile->bGuard && Attitude <= Profile->HostileBelow
 			&& CanSee(*Actor, *Player, Profile->SightRadius))
 		{
-			if (auto* Combat = World->GetSubsystem<UFOLDCombatSubsystem>())
-				Combat->StartHostilities(Player, Actor, Actor);
+			auto* Combat = World->GetSubsystem<UFOLDCombatSubsystem>();
+			if (Combat && Combat->StartHostilities(Player, Actor, Actor) && IsValid(Player) && !Profile->HostileNotice.IsEmpty())
+				Player->Hero->OnNotice.Broadcast(Profile->HostileNotice);
 			return;
 		}
 		if (Actor->Actions->GetActiveID().IsValid()) continue;

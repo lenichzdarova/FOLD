@@ -1,6 +1,7 @@
 #include "FOLDFoundationCommandlet.h"
 
 #include "FOLDFoundation.h"
+#include "FOLDNightShift.h"
 #include "Misc/App.h"
 #include "Misc/CoreDelegates.h"
 #include "Modules/ModuleManager.h"
@@ -50,5 +51,7 @@ IMPLEMENT_MODULE(FFOLDEditorModule, FOLDEditor)
 int32 UFOLDFoundationCommandlet::Main(const FString& Params)
 {
 	const bool bCheck = FParse::Param(*Params, TEXT("ValidateOnly"));
+	if (!bCheck && FParse::Param(*Params, TEXT("StageNightShift")))
+		return FOLDNightShift::StagePackages() ? 0 : 1;
 	return RunFoundation(bCheck ? FOLDFoundation::EMode::ValidateOnly : FOLDFoundation::EMode::CreateMissing) ? 0 : 1;
 }

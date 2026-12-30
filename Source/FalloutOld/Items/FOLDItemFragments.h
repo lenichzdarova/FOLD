@@ -21,6 +21,17 @@ struct FALLOUTOLD_API FFOLDProtection
 	int32 Resistance = 0;
 };
 
+UCLASS(meta=(DisplayName="Key"))
+class FALLOUTOLD_API UFOLDKeyFragment : public UFOLDEntityFragment
+{
+	GENERATED_BODY()
+
+public:
+	// This permission substitutes for the physical key on locks using this definition.
+	UPROPERTY(EditDefaultsOnly, Category="Access")
+	FGameplayTag Permission;
+};
+
 UCLASS(meta=(DisplayName="Equipment"))
 class FALLOUTOLD_API UFOLDEquipmentFragment : public UFOLDEntityFragment
 {

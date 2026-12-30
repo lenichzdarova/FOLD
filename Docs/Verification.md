@@ -1,5 +1,30 @@
 # Проверка FOLD на Unreal Engine 5.8
 
+## M1 · авторинг 30 декабря 2026
+
+Ветка codex/night-shift, родитель 919b1f9, Windows x64, UE 5.8.4 CL 58902052. [Результат разработки и маршруты](M1.md). По указанию владельца тестирование отложено. Приёмки M0 и M1 нет.
+
+| Операция | Фактический результат |
+|---|---|
+| Сборка модулей для авторинга | Первый вызов Build.bat завершился с кодом 6. Первая ошибка C2664 в FOLDSerumStudy.cpp при передаче списка инициализации в FGuid. Во время сборки добавлен новый заголовок, FOLDSettlementTests.cpp также сообщил C1083. Явные именованные GUID вынесены в FOLDSerumHistory.h. Журнал Saved/NightShift/AuthorFirst.txt |
+| Повторная сборка FalloutOldEditor Win64 Development | Успех, код 0. Saved/NightShift/AuthorModules.txt |
+| Запись данных редактором | FOLDFoundation с параметром StageNightShift записал восемь пакетов через SavePackage в Saved/NightShift/Staged. Код 0, 0 ошибок и предупреждений авторинга. Saved/NightShift/AuthorPackages.log |
+| Финальная сборка после изменений ворот и журнала | FalloutOldEditor Win64 Development, код 0, 167,01 с. Saved/NightShift/AuthorBuild.txt и AuthorUBT.log |
+| Исходники и тесты инструментов | Не запускались. Команды для последующего прогона в [M0](M0.md) |
+| Проверка пакетов и сборка без Unity | Не запускались. Отдельно нужны повторное открытие, сравнение с чистой генерацией, Blueprint и карты |
+| Automation | Не запускались. Числа успешных, упавших и пропущенных неизвестны |
+| PIE, ручное управление, Standalone и Development | Прохождений нет. Упаковка и проверка состава cook отложены |
+
+Команды авторинга в PowerShell из корня проекта приведены для воспроизведения на исходных пакетах M0. На готовых пакетах M1 режим StageNightShift не нужен.
+
+```powershell
+$ue = 'F:\Unreal Engine 5\UE_5.8'
+& "$ue\Engine\Build\BatchFiles\Build.bat" FalloutOldEditor Win64 Development "-Project=$pwd\FalloutOld.uproject" -WaitMutex -NoHotReloadFromIDE "-Log=$pwd\Saved\NightShift\AuthorUBT.log"
+& "$ue\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$pwd\FalloutOld.uproject" -run=FOLDFoundation -StageNightShift -unattended -NoSound -NullRHI -NoSplash -nop4 -NoShaderWorker -stdout -FullStdOutLogOutput "-abslog=$pwd\Saved\NightShift\AuthorPackages.log"
+```
+
+Добавлены FOLD.Settlement.Topics, Access и Recipient. Расширены FOLD.Settlement.Delivery и FOLD.Travel.Arrival. В коде предусмотрены четыре возврата, повторный вход, разные значения интеллекта, старый токен, потеря предмета, два получателя, видимая и скрытая кража на уровне фактов, реальные привязки карты, пороги ключа и Речи, восстановление разрешения, T+59/60/61 и переход через срок. Тестовые снимки в памяти не заменяют слоты A/B/C, наблюдение за линией видимости или прохождение с мышью.
+
 ## M0 · подготовка 30 декабря 2026
 
 [Протокол M0](M0.md) содержит исходную ревизию, состояния, ожидаемые результаты и незаполненные поля для фактов. Сборку и проверки M0 отложил владелец. Дальше приведены исторические результаты.

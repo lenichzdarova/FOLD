@@ -5,6 +5,9 @@
 #include "Core/Experience/FOLDExperienceDefinition.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDActorsDataStorage.h"
+#include "Core/FOLDGameData.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "Character/FOLDCharacterInstance.h"
 #include "Dialogue/FOLDDialogueMemory.h"
 #include "Dialogue/FOLDDialogueSubsystem.h"
 #include "Core/FOLDCampaignSubsystem.h"
@@ -228,12 +231,38 @@ EFOLDSlotResult UPersistentDataSubsystem::LoadGame(const FString& Name)
 		return EFOLDSlotResult::MissingContent;
 	}
 
-	Pending = Save.Get();
+	if (!RequestTravel(*Save.Get())) return EFOLDSlotResult::ReadFailed;
+	return bRecovered ? EFOLDSlotResult::BackupTravelRequested : EFOLDSlotResult::TravelRequested;
+}
+
+bool UPersistentDataSubsystem::StartCampaign(const FFOLDAttributes& Attributes, const FGameplayTagContainer& Skills)
+{
+	const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
+	const auto* Data = Manager ? Manager->GetGameData() : nullptr;
+	auto* Travel = GetGameInstance()->GetSubsystem<ULevelTransitionSubsystem>();
+	if (!GEngine || IsBusy() || !Data || !Manager->IsReady() || !Data->NewGameHero
+		|| (Travel && Travel->HasPendingTravel()) || UFOLDDialogueSubsystem::IsTalking(GetWorld())) return false;
+	const FString Map = Data->NewGameMap.ToSoftObjectPath().GetLongPackageName();
+	FFOLDProgression Preview;
+	if (!FPackageName::DoesPackageExist(Map) || !Data->NewGameHero->BuildPlayerProgression(Attributes, Skills, Preview)) return false;
+
+	// Use a clean in-memory campaign. No slot is opened or written during creation.
+	auto* Fresh = NewObject<UFOLDSaveGame>(this);
+	Fresh->CampaignID = FGuid::NewGuid();
+	Fresh->CurrentLevel = FName(*Map);
+	NewHero = Data->NewGameHero;
+	Allocation = Attributes;
+	TaggedSkills = Skills;
+	return RequestTravel(*Fresh);
+}
+
+bool UPersistentDataSubsystem::RequestTravel(UFOLDSaveGame& Save)
+{
+	Pending = &Save;
 	Ticket = FGuid::NewGuid();
 	GEngine->OnTravelFailure().AddUObject(this, &UPersistentDataSubsystem::TravelFailed);
-	UGameplayStatics::OpenLevel(GetWorld(), Save->CurrentLevel, true, TEXT("FOLDLoad=") + Ticket.ToString());
-	if (!Pending) return EFOLDSlotResult::ReadFailed;
-	return bRecovered ? EFOLDSlotResult::BackupTravelRequested : EFOLDSlotResult::TravelRequested;
+	UGameplayStatics::OpenLevel(GetWorld(), Save.CurrentLevel, true, TEXT("FOLDLoad=") + Ticket.ToString());
+	return Pending != nullptr;
 }
 
 bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options, FString& OutError)
@@ -244,7 +273,7 @@ bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options,
 	auto* Storage = GI->GetSubsystem<UFOLDActorsDataStorage>();
 	auto* Registry = GI->GetSubsystem<UFOLDEntitySubsystem>();
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(&World);
-	if (!Pending || Pending->Party.IsEmpty() || !Campaign || !Maps || !Storage || !Registry || !Manager || !Manager->GetExperience()
+	if (!Pending || (!NewHero && Pending->Party.IsEmpty()) || !Campaign || !Maps || !Storage || !Registry || !Manager || !Manager->GetExperience()
 		|| !Manager->GetExperience()->bUseCampaign || Pending->CurrentLevel != UFOLDStatics::GetMapPackage(World)
 		|| UGameplayStatics::ParseOption(Options, TEXT("FOLDLoad")) != Ticket.ToString())
 	{
@@ -272,7 +301,7 @@ bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options,
 	}
 
 	auto* Party = NewObject<UFOLDParty>(Campaign);
-	Party->BindPlayer(Pending->Party[0]);
+	if (!NewHero) Party->BindPlayer(Pending->Party[0]);
 	TSet<FGuid> Travellers;
 	for (FGuid ID : Pending->Party)
 	{
@@ -290,8 +319,18 @@ bool UPersistentDataSubsystem::CommitLoad(UWorld& World, const FString& Options,
 	Campaign->PlayerParty = Party;
 	SwapCampaign();
 	for (auto* System : Systems) System->RestoreSave(*Pending);
+	GI->GetSubsystem<UFOLDJournal>()->RefreshObjectives(*GI->GetSubsystem<UFOLDWorldStateSubsystem>());
 
-	const bool bRestored = Maps->InitializeWorld(World, OutError);
+	bool bRestored = Maps->InitializeWorld(World, OutError);
+	if (bRestored && NewHero)
+	{
+		// The map owns the role and persistent ID. Bind the finalized instance before BeginPlay.
+		const auto* Actor = Cast<AFOLDCharacter>(UFOLDStatics::GetPlayerCharacter(&World));
+		auto* Hero = Actor && (Actor->Template.IsNull() || Actor->Template.ToSoftObjectPath() == FSoftObjectPath(NewHero.Get()))
+			? Registry->ResolveCharacter(Party->GetLeaderID(), NewHero) : nullptr;
+		bRestored = Hero && Hero->FinalizeCreation(Allocation, TaggedSkills);
+		if (!bRestored) OutError = TEXT("Starting map and hero draft are incompatible");
+	}
 	if (!bRestored)
 	{
 		SwapCampaign();
@@ -307,6 +346,8 @@ void UPersistentDataSubsystem::ClearPending()
 	if (GEngine) GEngine->OnTravelFailure().RemoveAll(this);
 	Ticket.Invalidate();
 	Pending = nullptr;
+	NewHero = nullptr;
+	TaggedSkills.Reset();
 	Staged.Reset();
 }
 

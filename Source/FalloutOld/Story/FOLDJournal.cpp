@@ -23,6 +23,7 @@ bool UFOLDJournal::Start(UFOLDStoryDefinition* Story, UFOLDCharacterInstance* Sp
 	auto& Entry = Entries.Add(Story->GetPrimaryAssetId());
 	Entry.Definition = Story;
 	Entry.Current = Story->Entry;
+	if (const auto* State = GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>()) Entry.Refresh(*State);
 	return true;
 }
 
@@ -43,6 +44,11 @@ bool UFOLDJournal::Choose(UFOLDStoryDefinition* Story, FName ExpectedNode, FName
 	const auto* Registry = GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>();
 	return Entry && Entry->Definition == Story && State && Registry && Registry->Owns(Speaker)
 		&& Entry->Choose(ExpectedNode, Choice, Speaker, *State);
+}
+
+void UFOLDJournal::RefreshObjectives(const UFOLDWorldStateSubsystem& State)
+{
+	for (auto& Pair : Entries) Pair.Value.Refresh(State);
 }
 
 void UFOLDJournal::CaptureSave(UFOLDSaveGame& Destination) const

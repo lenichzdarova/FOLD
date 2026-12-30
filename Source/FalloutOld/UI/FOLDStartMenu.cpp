@@ -6,12 +6,12 @@
 #include "Components/Button.h"
 #include "Core/Experience/FOLDExperienceManagerComponent.h"
 #include "Core/FOLDGameData.h"
+#include "GameplayActors/FOLDCharacterDefinition.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Core/FOLDCampaignSettings.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "UI/FOLDCharacterConsole.h"
 #include "UI/FOLDPrimaryGameLayout.h"
@@ -72,13 +72,13 @@ void UFOLDStartMenu::Show(const FString& Error)
 	const bool bExists = FOLDSlotStorage::Exists(Name);
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	const auto* Data = Manager ? Manager->GetGameData() : nullptr;
-	const bool bReady = Data && !Data->NewGameMap.IsNull();
+	const bool bReady = Data && Data->NewGameHero && !Data->NewGameMap.IsNull();
 	C.RedKey(73,203,148,TEXT("ПРОДОЛЖИТЬ"),[this,Name]
 	{
 		Show(SlotMessage(GetGameInstance()->GetSubsystem<UPersistentDataSubsystem>()->LoadGame(Name)));
 	},bExists,bExists ? Name : TEXT("Нет сохранения"));
 	C.RedKey(73,241,148,TEXT("НОВАЯ ИГРА"),[this]{ StartGame(); },bReady,
-		bReady ? TEXT("Начать кампанию. Запись сохранится до явной перезаписи.") : TEXT("Не задана стартовая карта"));
+		bReady ? TEXT("Создать героя. Сохранения останутся на месте.") : TEXT("Не заданы карта или герой"));
 	C.RedKey(73,279,148,TEXT("ЗАГРУЗКА"),[this]{ UFOLDCharacterScreen::Open(GetOwningPlayer(),EFOLDConsolePage::Quick); });
 	C.RedKey(73,317,148,TEXT("НАСТРОЙКИ"),[this]{ UFOLDCharacterScreen::Open(GetOwningPlayer(),EFOLDConsolePage::Preferences); });
 	C.RedKey(73,355,148,TEXT("ТИТРЫ"),{},false,TEXT("Титры пока не добавлены"));
@@ -86,7 +86,7 @@ void UFOLDStartMenu::Show(const FString& Error)
 	{
 		UKismetSystemLibrary::QuitGame(this,GetOwningPlayer(),EQuitPreference::Quit,false);
 	});
-	const FString Status = !Error.IsEmpty() ? Error : !bReady ? TEXT("Не задана стартовая карта")
+	const FString Status = !Error.IsEmpty() ? Error : !bReady ? TEXT("Не заданы карта или герой")
 		: !bExists ? TEXT("Нет сохранения") : FString();
 	C.Text(18,458,350,28,Status,12,Ivory,true);
 	Host->SetContent(C.Finish(this));
@@ -98,7 +98,8 @@ void UFOLDStartMenu::StartGame()
 	const auto* Manager = UFOLDExperienceManagerComponent::Find(GetWorld());
 	const auto* Data = Manager ? Manager->GetGameData() : nullptr;
 	if (!Data || Data->NewGameMap.IsNull()) return Show(TEXT("Не задана стартовая карта"));
-	UGameplayStatics::OpenLevelBySoftObjectPtr(this,Data->NewGameMap,true);
+	if (!Data->NewGameHero) return Show(TEXT("Не задан персонаж для новой игры"));
+	UFOLDCharacterScreen::OpenDraft(GetOwningPlayer(), *Data->NewGameHero);
 }
 
 void UFOLDRetroConfirm::Ask(UCommonActivatableWidget& Source, const FString& Title,

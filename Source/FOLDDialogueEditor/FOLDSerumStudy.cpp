@@ -1,4 +1,5 @@
 #include "FOLDDialogueGraph.h"
+#include "FOLDSerumHistory.h"
 
 #include "Dialogue/FOLDDialogueSession.h"
 #include "FOLDDialogueToolkit.h"
@@ -18,22 +19,33 @@ namespace FOLDSerumStudy
 	// Keep its GUIDs and copy only runtime data. Never modify the saved graph.
 	bool Build(UFOLDDialogueDefinition& D, const UFOLDDialogueDefinition& Source)
 	{
-		D.Entry = Source.Entry;
-		D.Nodes = Source.Nodes;
-		D.Portrait = Source.Portrait;
-		if (!D.Nodes.Contains(D.Entry)) return false;
-		auto& Original = D.Nodes.FindChecked(D.Entry);
-		const auto* StartReply = Original.Replies.FindByPredicate([](const FFOLDReply& R)
+		// Isolate the exercise from the shipping entry branches. Follow stable reply
+		// identities so moving a topic never copies the rest of the production graph.
+		auto Find = [&](FGuid ID) -> const FFOLDReply*
 		{
-			return R.Effects.Actions.ContainsByPredicate([](const FFOLDRuleChange& E)
-			{
-				return E.Kind == EFOLDChange::StartQuest;
-			});
-		});
-		if (!StartReply) return false;
+			for (const auto& Pair : Source.Nodes)
+				if (const auto* Answer = Pair.Value.Replies.FindByPredicate([ID](const auto& R) { return R.ID == ID; }))
+					return Answer;
+			return nullptr;
+		};
+		const auto* StartReply = Find(FOLDNightShift::AcceptID);
+		const auto* Deliver = Find(FOLDNightShift::DeliveryID);
+		const auto* Thanks = Find(FOLDNightShift::NewsID);
+		const auto* Exit = Find(FOLDNightShift::GoodbyeID);
+		if (!StartReply || !Deliver || !Thanks || !Exit) return false;
 		const FFOLDReply Accept = *StartReply;
 		const auto Leave = Accept.Next;
-		if (!D.Nodes.Contains(Leave) || D.Nodes.FindChecked(Leave).Kind != EFOLDDialogueKind::End) return false;
+		const auto* End = Source.Nodes.Find(Leave);
+		const auto* Recovery = Source.Nodes.Find(Thanks->Next);
+		if (!End || End->Kind != EFOLDDialogueKind::End || !Recovery) return false;
+		D.Entry = Source.Entry;
+		D.Portrait = Source.Portrait;
+		D.Nodes.Add(Leave, *End);
+		D.Nodes.Add(Thanks->Next, *Recovery);
+		auto& Original = D.Nodes.Add(D.Entry);
+		Original.Speaker = Recovery->Speaker;
+		Original.Replies = {*Deliver, *Thanks, *Exit};
+		Original.Replies[0].Next = Leave;
 		Original.Text = FText::FromString(TEXT("Тише, они только уснули. Вы к кому?"));
 		const auto Speaker = Original.Speaker;
 		auto Node = [&](EFOLDDialogueKind Kind)
@@ -82,7 +94,6 @@ namespace FOLDSerumStudy
 
 		// Reacquire references after inserting nodes into the map.
 		auto& Entry = D.Nodes.FindChecked(D.Entry);
-		Entry.Replies.RemoveAll([&](const FFOLDReply& R) { return R.ID == Accept.ID; });
 		Reply(D.Entry, TEXT("А что у вас случилось?"), Ward);
 		Entry.Replies.Last().Visible = Accept.Visible;
 		Reply(D.Entry, TEXT("Вам нужна помощь с лекарством?"), Offer);

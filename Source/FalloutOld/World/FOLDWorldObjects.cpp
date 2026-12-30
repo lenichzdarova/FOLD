@@ -12,6 +12,7 @@
 #include "GameplayAbilities/Abilities/FOLDInteractionAbilities.h"
 #include "Mechanics/Interaction/InteractableActorComponent.h"
 #include "Items/FOLDItem.h"
+#include "Items/FOLDItemFragments.h"
 #include "Travel/LevelTransitionSubsystem.h"
 #include "Contracts/FOLDInteractionView.h"
 #include "World/FOLDCommunity.h"
@@ -67,8 +68,15 @@ bool AFOLDGate::CanOpen(const AActor* User) const
 	if (!Key && !BypassSkill.IsValid()) return true;
 	const auto* Actor = Cast<AFOLDCharacter>(User);
 	const auto* Instance = Actor ? Actor->CharacterExtension->GetCharacterInstance() : nullptr;
-	return Instance && ((Key && Instance->CountItems(Key) > 0) || (BypassSkill.IsValid()
-		&& Instance->ReadStats().Skills.FindRef(BypassSkill) >= Difficulty));
+	return Instance && CanUnlock(*Instance, UGameInstance::GetSubsystem<UFOLDWorldStateSubsystem>(Actor->GetGameInstance()));
+}
+
+bool AFOLDGate::CanUnlock(const UFOLDCharacterInstance& User, const UFOLDWorldStateSubsystem* State) const
+{
+	if (Key && User.CountItems(Key) > 0) return true;
+	const auto* Access = Key ? Cast<UFOLDKeyFragment>(Key->FindFragment(UFOLDKeyFragment::StaticClass())) : nullptr;
+	if (State && Access && Access->Permission.IsValid() && State->HasFact(Access->Permission)) return true;
+	return BypassSkill.IsValid() && User.ReadStats().Skills.FindRef(BypassSkill) >= Difficulty;
 }
 
 void AFOLDGate::SetDoorState(bool bOpened)

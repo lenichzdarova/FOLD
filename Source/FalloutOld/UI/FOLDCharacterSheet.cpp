@@ -8,6 +8,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "World/FOLDWorldState.h"
+#include "SaveGame/PersistentDataSubsystem.h"
 #include "Widgets/SBoxPanel.h"
 
 using namespace FOLDRetro;
@@ -43,16 +44,17 @@ namespace
 	}
 }
 
-void UFOLDCharacterScreen::Sheet(AFOLDCharacter& Actor)
+void UFOLDCharacterScreen::Sheet(AFOLDCharacter* Actor)
 {
 	const bool bCreate = Page==EPage::Creation;
-	if (bCreate && !CanCreate(Actor)) return Back();
+	if (bCreate && !DraftType && (!Actor || !CanCreate(*Actor))) return Back();
 	FCanvasView C(bCreate ? TEXT("Creation") : TEXT("Sheet"));
-	auto* Instance = Actor.CharacterExtension->GetCharacterInstance();
-	const auto* Type = Cast<UFOLDCharacterDefinition>(Instance->GetDefinition());
-	const auto& P = Instance->Progression;
+	auto* Instance = Actor ? Actor->CharacterExtension->GetCharacterInstance() : nullptr;
+	const auto* Type = DraftType ? DraftType.Get() : Cast<UFOLDCharacterDefinition>(Instance->GetDefinition());
+	const FFOLDProgression Empty;
+	const auto& P = Instance ? Instance->Progression : Empty;
 	const auto* Rules = GetDefault<UFOLDProgressionSettings>();
-	const int32 Remaining = Instance->CreationBudget()-Draft.Total();
+	const int32 Remaining = (DraftType ? DraftType->CreationBudget : Instance->CreationBudget()) - Draft.Total();
 	const int32 Limit = Rules->Advancement.MaxTaggedSkills;
 	FFOLDProgression Preview;
 	const bool bComplete = bCreate && Type && Type->BuildPlayerProgression(Draft,DraftSkills,Preview);
@@ -64,9 +66,9 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter& Actor)
 	}
 	const auto Stats = bCreate ? Rules->Evaluate(Preview,Draft) : Instance->ReadStats();
 	const auto& Tags = bCreate ? DraftSkills : P.TaggedSkills;
-	C.Key(17,8,138,25,Actor.CharacterName(),[this,bCreate]{ Navigate(bCreate ? EPage::Name : EPage::Select); });
-	C.Key(161,8,121,25,bCreate ? TEXT("ВОЗРАСТ —") : TEXT("СПУТНИКИ"),[this,bCreate]{ Navigate(bCreate ? EPage::Age : EPage::Party); });
-	C.Key(289,8,78,25,bCreate ? TEXT("ПОЛ —") : TEXT("НАВЫКИ"),[this,bCreate]{ Navigate(bCreate ? EPage::Gender : EPage::Skilldex); });
+	C.Key(17,8,138,25,DraftType ? DraftType->Name.ToString() : Actor->CharacterName(),[this,bCreate]{ Navigate(bCreate ? EPage::Name : EPage::Select); }, !DraftType);
+	C.Key(161,8,121,25,bCreate ? TEXT("ВОЗРАСТ —") : TEXT("СПУТНИКИ"),[this,bCreate]{ Navigate(bCreate ? EPage::Age : EPage::Party); }, !DraftType);
+	C.Key(289,8,78,25,bCreate ? TEXT("ПОЛ —") : TEXT("НАВЫКИ"),[this,bCreate]{ Navigate(bCreate ? EPage::Gender : EPage::Skilldex); }, !DraftType);
 	for (int32 I=0; I<UE_ARRAY_COUNT(Attributes); ++I)
 	{
 		const float Y = 49.f+I*32;
@@ -78,8 +80,8 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter& Actor)
 		if (!bCreate) continue;
 		auto Step = [this,Field,I](int32 Delta)
 		{
-			if (!Customer.IsValid() || !CanCreate(*Customer)) return Back();
-			const int32 Budget = Customer->CharacterExtension->GetCharacterInstance()->CreationBudget();
+			if (!DraftType && (!Customer.IsValid() || !CanCreate(*Customer))) return Back();
+			const int32 Budget = DraftType ? DraftType->CreationBudget : Customer->CharacterExtension->GetCharacterInstance()->CreationBudget();
 			if (FMath::IsWithinInclusive(Draft.*Field+Delta,1,10) && (Delta<0 || Draft.Total()+Delta<=Budget))
 				Draft.*Field += Delta;
 			AttributeIndex = I;
@@ -92,7 +94,7 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter& Actor)
 	if (bCreate) Stat(Vitals,TEXT("Стартовые ОЗ"),Stats.StartingHealth);
 	else
 	{
-		Append(Vitals,TEXT("Здоровье  ")+HealthText(Actor),Green,10);
+		Append(Vitals,TEXT("Здоровье  ")+HealthText(*Actor),Green,10);
 		for (const auto& Effect : Instance->Snapshot.Conditions)
 		{
 			const auto Key = FName(*StaticEnum<EFOLDBodyPart>()->GetNameStringByValue(int64(Effect.Part)));
@@ -189,12 +191,19 @@ void UFOLDCharacterScreen::Sheet(AFOLDCharacter& Actor)
 		if (Formula.Evaluate(Changed)!=Formula.Evaluate(Stats.Attributes)) Append(Description,Label(Formula.Skill.GetTagName()),Ivory,10);
 	}
 	C.Put(475,354,135,68,Description);
-	C.RedKey(22,443,107,TEXT("ОПЦИИ"),[this]{ Navigate(EPage::Options); });
+	C.RedKey(22,443,107,TEXT("ОПЦИИ"),[this]{ Navigate(EPage::Options); }, !DraftType);
 	if (bCreate && !Message.IsEmpty()) C.Text(148,439,224,29,Message,10,Red);
-	if (!bCreate && CanCreate(Actor)) C.RedKey(155,443,210,TEXT("СОЗДАТЬ ПЕРСОНАЖА"),[this]{ Navigate(EPage::Creation); });
+	if (!bCreate && CanCreate(*Actor)) C.RedKey(155,443,210,TEXT("СОЗДАТЬ ПЕРСОНАЖА"),[this]{ Navigate(EPage::Creation); });
 	C.RedKey(383,443,114,TEXT("ГОТОВО"),[this,bCreate]
 	{
 		if (!bCreate) return DeactivateWidget();
+		if (DraftType)
+		{
+			if (GetGameInstance()->GetSubsystem<UPersistentDataSubsystem>()->StartCampaign(Draft, DraftSkills))
+				return DeactivateWidget();
+			Message = TEXT("Не удалось начать игру");
+			return Refresh();
+		}
 		auto* Player = Customer.Get();
 		if (Player && Player==Selected(*this) && CanCreate(*Player)
 			&& Player->CharacterExtension->GetCharacterInstance()->FinalizeCreation(Draft,DraftSkills)) DeactivateWidget();

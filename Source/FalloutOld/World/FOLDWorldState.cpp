@@ -3,6 +3,7 @@
 
 #include "Character/FOLDCharacterInstance.h"
 #include "SaveGame/FOLDSaveGame.h"
+#include "Story/FOLDJournal.h"
 #include "Rules/FOLDRuleScope.h"
 #include "Core/Misc/FOLDParty.h"
 #include "Core/Misc/FOLDStatics.h"
@@ -12,6 +13,22 @@
 bool UFOLDWorldStateSubsystem::Meets(const FFOLDCondition& Condition, const UFOLDCharacterInstance* Subject) const
 {
 	return FFOLDRuleScope::ForWorld(State, Subject, GetGameInstance()).Meets(Condition);
+}
+
+bool UFOLDWorldStateSubsystem::Apply(const FFOLDConsequence& Effect)
+{
+	if (!State.Apply(Effect)) return false;
+	if (auto* Journal = UGameInstance::GetSubsystem<UFOLDJournal>(GetGameInstance())) Journal->RefreshObjectives(*this);
+	return true;
+}
+
+bool UFOLDWorldStateSubsystem::Advance(int64 Duration)
+{
+	const int32 Pending = State.Events.Num();
+	if (!State.Advance(Duration)) return false;
+	if (State.Events.Num() != Pending)
+		if (auto* Journal = UGameInstance::GetSubsystem<UFOLDJournal>(GetGameInstance())) Journal->RefreshObjectives(*this);
+	return true;
 }
 
 bool UFOLDWorldStateSubsystem::Cancel(FGuid EventID)

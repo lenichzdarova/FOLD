@@ -94,6 +94,7 @@ bool FFOLDDialogueBridge::Commit(const FFOLDRuleContext& Before, const FFOLDRule
 	}
 	if (After.Memory.IsEmpty()) Memory->Encounters.Remove(TargetID);
 	else Memory->Encounters.Add(TargetID, After.Memory);
+	Journal->RefreshObjectives(*Simulation);
 	if (Earned) Hero->CommitExperience(MoveTemp(Progression));
 	if (Before.bNPCInParty != After.bNPCInParty)
 	{

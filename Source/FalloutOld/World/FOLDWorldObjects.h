@@ -7,6 +7,8 @@
 #include "FOLDWorldObjects.generated.h"
 
 class AFOLDCharacter;
+class UFOLDCharacterInstance;
+class UFOLDWorldStateSubsystem;
 class UFOLDItemDefinition;
 class UInteractableActorComponent;
 class UStaticMeshComponent;
@@ -19,6 +21,7 @@ class FALLOUTOLD_API AFOLDGate : public AFOLDActor, public IFOLDInteractionTarge
 public:
 	AFOLDGate();
 	bool CanOpen(const AActor* User) const;
+	bool CanUnlock(const UFOLDCharacterInstance& User, const UFOLDWorldStateSubsystem* State) const;
 	bool IsOpen() const { return bIsOpened; }
 
 	UFUNCTION(BlueprintCallable, Category="Door")

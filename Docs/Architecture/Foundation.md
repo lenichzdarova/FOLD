@@ -34,11 +34,11 @@ python Tools/Verify.py --ue "F:\Unreal Engine 5\UE_5.8"
 2. Добавьте поверхность с коллизией и NavMeshBoundsVolume. Поставьте FOLDCharacter на доступное место, включите Auto Possess AI для размещённых персонажей и задайте тег Actors.Player в компоненте идентичности ровно одному герою. Управление игрока идёт через камеру и команды, героем владеет AIController.
 3. Для особого персонажа задайте Template. Приоритет имеют существующий экземпляр с его GUID и явно заданный шаблон. Default Player Definition применяется только при первичном создании героя без Template.
 4. Для своих механик скопируйте игровой сценарий, настройте Character Ability Sets, HUD Widgets и Required Assets. Для действий после старта подпишитесь на OnReady или CallOrRegisterOnReady. Готовность отдельного актора обозначает GameplayReady.
-5. Для отдельной стартовой карты меню создайте пустой уровень без акторов кампании и назначьте EXP_MainMenu. New Game Map должна вести на игровой уровень. Кнопка начала игры открывает его без параметров меню. В свежей сессии первая карта кампании создаёт GUID и группу. Существующее прохождение в том же GameInstance автоматически не сбрасывается.
+5. Для отдельной стартовой карты меню создайте пустой уровень без акторов кампании и назначьте EXP_MainMenu. В DA_FOLDGameData укажите игровую карту New Game Map и шаблон с бюджетом создания New Game Hero. По подтверждению черновика новая партия получает свой GUID, пустой журнал, группу и состояние мира через запрос FOLDLoad. Обычный переход между картами сохраняет партию. Подробнее о [смене кампании](Campaign.md).
 
 ## Приёмка в PIE
 
-Редактор открывает L_FOLDSettlement. Игра стартует на Transition. Привязка /Game/Maps/Transition в DA_FOLDGameData выбирает EXP_MainMenu. Кнопка «Новая игра» открывает L_FOLDSettlement через NewGameMap. В консоли поочерёдно проверьте
+Редактор открывает L_FOLDSettlement. Игра стартует на Transition. Привязка /Game/Maps/Transition в DA_FOLDGameData выбирает EXP_MainMenu. Кнопка «Новая игра» открывает создание героя. После подтверждения NewGameMap ведёт в L_FOLDSettlement. В консоли поочерёдно проверьте
 
 ```text
 open /Game/Maps/L_FOLDRange?Experience=EXP_TestGameplay

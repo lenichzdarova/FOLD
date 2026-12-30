@@ -2,10 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Rules/FOLDAttributes.h"
+#include "GameplayTagContainer.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "PersistentDataSubsystem.generated.h"
 
 class UFOLDEntityInstance;
+class UFOLDCharacterDefinition;
 class UFOLDSaveGame;
 class IFOLDSaveParticipant;
 
@@ -28,6 +31,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Save")
 	EFOLDSlotResult LoadGame(const FString& Name);
 
+	bool StartCampaign(const FFOLDAttributes& Attributes, const FGameplayTagContainer& Skills);
 	TOptional<EFOLDSlotResult> SaveBlocker(const FString& Name) const;
 	TOptional<EFOLDSlotResult> LoadBlocker(const FString& Name) const;
 
@@ -50,6 +54,12 @@ private:
 	UPROPERTY(Transient)
 	TMap<FGuid, TObjectPtr<UFOLDEntityInstance>> Staged;
 
+	bool RequestTravel(UFOLDSaveGame& Save);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFOLDCharacterDefinition> NewHero;
+	FFOLDAttributes Allocation;
+	FGameplayTagContainer TaggedSkills;
 	FGuid Ticket;
 	bool bBusy = false;
 };

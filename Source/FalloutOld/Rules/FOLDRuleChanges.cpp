@@ -89,7 +89,8 @@ bool FFOLDRulePlan::ApplyOne(const FFOLDRuleChange& Action)
 		break;
 	case EFOLDChange::SetStage:
 	case EFOLDChange::CompleteQuest:
-		if (State.Quests.FindRef(Action.Quest).IsNone()) return false;
+		if (const auto* Current = Action.Quest->Nodes.Find(State.Quests.FindRef(Action.Quest));
+			!Current || Current->bFailed) return false;
 		State.Quests.Add(Action.Quest, Action.Kind == EFOLDChange::SetStage ? Action.Stage : NAME_None);
 		break;
 	case EFOLDChange::Recruit:

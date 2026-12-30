@@ -1,5 +1,7 @@
 #include "Character/FOLDHealthComponent.h"
 #include "GameFramework/Actor.h"
+#include "Engine/World.h"
+#include "World/FOLDCommunity.h"
 
 #include "Actions/FOLDActionComponent.h"
 #include "GameplayAbilities/Attributes/FOLDHealthSet.h"
@@ -34,6 +36,8 @@ void UFOLDHealthComponent::UpdateDeath(bool bNewDead)
 		{
 			if (auto* Instance = Actor->CharacterExtension->GetCharacterInstance())
 			{
+				if (auto* World = Actor->GetWorld())
+					if (auto* Community = World->GetSubsystem<UFOLDCommunity>()) Community->RecordDeath(*Actor);
 				auto& Inventory = *Instance->Inventory;
 				const auto Items = Inventory.Items();
 				for (const auto& Item : Items)

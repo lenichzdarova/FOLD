@@ -38,6 +38,16 @@ struct FFOLDStoryNode
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Story")
 	TMap<FName, FFOLDStoryChoice> Choices;
+
+	// World changes can redirect a live objective without granting a choice or its rewards.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Story")
+	FName Redirect;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Story")
+	FFOLDCondition RedirectWhen;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Story")
+	bool bFailed = false;
 };
 
 UCLASS(BlueprintType)
@@ -76,6 +86,9 @@ struct FALLOUTOLD_API FFOLDStoryInstance
 
 	UPROPERTY(BlueprintReadOnly, Category="Story")
 	FName Current;
+
+	bool IsFailed() const;
+	void Refresh(const UFOLDWorldStateSubsystem& State);
 
 	const FFOLDStoryChoice* Resolve(FName ExpectedNode, FName Choice, const UFOLDCharacterInstance* Speaker,
 		const UFOLDWorldStateSubsystem& State) const;

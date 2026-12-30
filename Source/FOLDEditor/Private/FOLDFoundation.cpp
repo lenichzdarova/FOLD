@@ -198,15 +198,18 @@ bool FOLDFoundation::Run(EMode Mode, FString& Error)
 	{
 		Asset.DefaultExperience = Default;
 		Asset.MapExperiences.Add(FName(*EntryMap), TSoftObjectPtr<UFOLDExperienceDefinition>(FrontEnd));
+		Asset.NewGameHero = LoadObject<UFOLDCharacterDefinition>(nullptr, TEXT("/Game/Characters/Definitions/DA_SettlerHero.DA_SettlerHero"));
+		if (!Asset.NewGameHero) return false;
 		Asset.NewGameMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(FString(Settlement) + TEXT(".")
 			+ FPackageName::GetLongPackageAssetName(Settlement)));
 		return Asset.ValidateConfiguration(Error);
 	});
 	if (!Data || !Data->ValidateConfiguration(Error)) return false;
-	if (Manager->GetGameDataAsset().ToSoftObjectPath() != FSoftObjectPath(Data)
+	if (!Data->NewGameHero || Data->NewGameHero->CreationBudget <= 0
+		|| Manager->GetGameDataAsset().ToSoftObjectPath() != FSoftObjectPath(Data)
 		|| !FPackageName::DoesPackageExist(Data->NewGameMap.ToSoftObjectPath().GetLongPackageName()))
 	{
-		Error = TEXT("Check the GameData path and NewGameMap");
+		Error = TEXT("Check the GameData path, NewGameHero and NewGameMap");
 		return false;
 	}
 	auto CheckBinding = [&](const TSoftObjectPtr<UFOLDExperienceDefinition>& Ref)

@@ -12,6 +12,7 @@
 struct FFOLDActionRequest;
 class UFOLDSelectionComponent;
 class UFOLDInventory;
+class UFOLDCharacterDefinition;
 class UAbilitySystemComponent;
 
 class SBox;
@@ -82,6 +83,7 @@ class FALLOUTOLD_API UFOLDCharacterScreen : public UFOLDMenuScreen
 public:
 	static void Open(APlayerController* Controller, EFOLDConsolePage Page,
 		EFOLDCombatAction Mode = EFOLDCombatAction::Default);
+	static void OpenDraft(APlayerController* Controller, UFOLDCharacterDefinition& Type);
 	static bool OpenExchange(APlayerController& Controller, AFOLDCharacter& Actor, AActor& Target, bool bTrade);
 
 protected:
@@ -153,7 +155,9 @@ private:
 	FFOLDCombatPreview LastAim;
 	bool bInCombat = false;
 
-	void Sheet(AFOLDCharacter& Actor);
+	void Sheet(AFOLDCharacter* Actor);
+	UPROPERTY(Transient)
+	TObjectPtr<UFOLDCharacterDefinition> DraftType;
 	void Perks(AFOLDCharacter& Actor);
 	void Party(AFOLDCharacter& Actor);
 	void Skilldex(AFOLDCharacter& Actor);

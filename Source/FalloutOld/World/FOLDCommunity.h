@@ -57,6 +57,15 @@ public:
 	int32 HostileBelow = -50;
 
 	UPROPERTY(EditDefaultsOnly, Category="Community")
+	FGameplayTag DeathFact;
+
+	UPROPERTY(EditDefaultsOnly, Category="Community")
+	FGameplayTag ReportedTheftFact;
+
+	UPROPERTY(EditDefaultsOnly, Category="Community")
+	FText HostileNotice;
+
+	UPROPERTY(EditDefaultsOnly, Category="Community")
 	TArray<FFOLDShift> Schedule;
 
 	const FFOLDShift* Shift(int64 Minutes) const;
@@ -74,6 +83,7 @@ public:
 	virtual void Deinitialize() override;
 
 	void Register(AFOLDCharacter& Actor);
+	void RecordDeath(const AFOLDCharacter& Actor);
 	void ReportTheft(AFOLDCharacter& Offender, FGameplayTag OwnerFaction);
 	bool CanTrade(const AFOLDCharacter& Customer, const AFOLDCharacter& Merchant) const;
 	bool IsCompanion(const AFOLDCharacter& Actor) const;

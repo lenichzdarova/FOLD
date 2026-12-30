@@ -425,6 +425,17 @@ bool FFOLDTravelArrivalTest::RunTest(const FString& Parameters)
 		&& Save->Simulation.Facts.HasTagExact(FOLDTags::OpenDoor));
 	TestTrue(TEXT("No repeated spawn or charge"), Request.Commit(Map, State, Spawn)
 		&& !Spawn.IsValid() && State->GetMinutes() == 10);
+	auto* RouteState = NewObject<UFOLDWorldStateSubsystem>(NewObject<UGameInstance>());
+	FFOLDConsequence Recovery;
+	Recovery.Add.AddTag(FOLDTags::Cleared);
+	Recovery.KarmaDelta = 5;
+	TestTrue(TEXT("Recovery starts at handoff"), RouteState->Advance(457) && RouteState->Schedule(60, Recovery).IsValid());
+	TestTrue(TEXT("Outward trip before deadline"), Request.Begin(Map, FOLDTags::Arrival, 30)
+		&& Request.Commit(Map, RouteState, Spawn) && Spawn == FOLDTags::Arrival && RouteState->Karma() == 0);
+	TestTrue(TEXT("Return crosses deadline"), Request.Begin(Other, FOLDTags::Arrival, 30)
+		&& Request.Commit(Other, RouteState, Spawn) && RouteState->GetMinutes() == 517
+		&& RouteState->HasFact(FOLDTags::Cleared) && RouteState->Karma() == 5);
+	TestTrue(TEXT("Delayed effect is consumed"), RouteState->Advance(360) && RouteState->Karma() == 5);
 	TestTrue(TEXT("Prepare overflow"), State->Advance(MAX_int64 - 10) && Request.Begin(Map, FOLDTags::Player, 1));
 	TestFalse(TEXT("Reject overflow"), Request.Commit(Map, State, Spawn));
 	TestTrue(TEXT("Failure clears request"), !Spawn.IsValid() && !Request.IsPending() && State->GetMinutes() == MAX_int64);
