@@ -1,6 +1,7 @@
 #include "UI/FOLDTargetBanner.h"
 
 #include "Actions/FOLDTargetAction.h"
+#include "UI/FOLDRetroCharacter.h"
 #include "GameFramework/PlayerController.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
@@ -57,7 +58,9 @@ void UFOLDTargetBanner::Refresh()
 	FFOLDRetroCanvas C(FVector2D(419,112));
 	C.Box(TEXT("Hull"),0,0,419,112,21,21);
 	C.Put(19,21,34,34,Picture(C.Theme->Texture(Rule->Icon),true,FVector2D::ZeroVector,Gold));
-	C.Text(61,14,330,24,Rule->Title.ToUpper(),11,Gold,true);
+	const auto* Item = Source->CharacterExtension->GetCharacterInstance()->Inventory->FindStack(Order.ItemID);
+	const FString Header = Item ? ItemName(Item) + FString::Printf(TEXT("  × %d"), Order.Quantity) : Rule->Title.ToUpper();
+	C.Text(61,14,330,24,Header,11,Gold,true);
 	C.Text(61,36,330,22,Source->CharacterName()+TEXT("  →  ")+To,10,Ivory);
 	C.Box(TEXT("Well"),18,65,383,30);
 	C.Text(28,66,286,28,Status,10,bReady ? Green : Gold);

@@ -30,6 +30,8 @@ public:
 	bool CanConsume(const UFOLDItemDefinition* ItemType, int64 Amount) const;
 
 	bool Consume(UFOLDItemDefinition* ItemType, int64 Amount);
+	UFOLDItemInstance* FindStack(FGuid ID) const;
+	bool UseOne(UFOLDItemInstance* Stack, TFunctionRef<bool()> Apply);
 
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	UFOLDItemInstance* Split(UFOLDItemInstance* Stack, int32 Amount);

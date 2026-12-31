@@ -13,7 +13,7 @@ struct FFOLDActionRequest;
 UENUM()
 enum class EFOLDTargetOperation : uint8
 {
-	Unlock
+	Unlock, UseOn
 };
 
 USTRUCT()
@@ -55,6 +55,9 @@ class FALLOUTOLD_API UFOLDTargetSettings : public UDeveloperSettings
 public:
 	UPROPERTY(Config, EditAnywhere, Category="Actions")
 	TArray<FFOLDTargetRule> Skills;
+
+	UPROPERTY(Config, EditAnywhere, Category="Actions")
+	FFOLDTargetRule UseOn;
 
 	static const FFOLDTargetRule* Find(FGameplayTag Tag);
 };

@@ -79,6 +79,33 @@ bool UFOLDInventory::Consume(UFOLDItemDefinition* ItemType, int64 Amount)
 	return true;
 }
 
+UFOLDItemInstance* UFOLDInventory::FindStack(FGuid ID) const
+{
+	if (ID.IsValid())
+		for (const auto& Entry : Stacks)
+			if (IsValid(Entry) && Entry->GetInstanceID() == ID) return Entry;
+	return nullptr;
+}
+
+bool UFOLDInventory::UseOne(UFOLDItemInstance* Stack, TFunctionRef<bool()> Apply)
+{
+	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
+	if (!CanUse(Stack) || Stack->Quantity <= 0 || !Registry || !Registry->Owns(Stack)
+		|| !CanConsume(Cast<UFOLDItemDefinition>(Stack->GetDefinition()), 1)) return false;
+
+	TGuardValue<bool> Update(bUpdating, true);
+	TGuardValue<bool> Transfer(Stack->bTransferring, true);
+	if (!Apply()) return false;
+	if (Stack->Quantity > 1) --Stack->Quantity;
+	else
+	{
+		Detach(*Stack);
+		Stack->bTransferring = false;
+		verify(Registry->ReleaseItem(Stack));
+	}
+	return true;
+}
+
 // The caller has validated the full batch. No queries or callbacks between debits.
 void UFOLDInventory::Debit(UFOLDItemDefinition* ItemType, int64 Amount)
 {

@@ -116,6 +116,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Consumable")
 	int32 Healing = 0;
 
+	// Other recipients are opt-in. Antidotes and scripted items keep their original scope.
+	UPROPERTY(EditDefaultsOnly, Category="Consumable")
+	bool bTreatOthers = false;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Consumable")
 	TArray<EFOLDConditionType> Cures;
 

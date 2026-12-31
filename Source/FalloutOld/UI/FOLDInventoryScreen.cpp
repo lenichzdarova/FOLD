@@ -3,6 +3,7 @@
 #include "UI/FOLDInventoryTile.h"
 #include "UI/FOLDRetroCharacter.h"
 #include "Core/FOLDGameplayTags.h"
+#include "PlayerController/FOLDInteractionPresenter.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -82,14 +83,28 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 		Use.Action = EFOLDCombatAction::Use;
 		const auto View = Fight->Preview(&Actor,nullptr,Use);
 		const bool bCan = View.Result==EFOLDActionResult::Success;
-		C.Key(131,246,141,25,FString::Printf(TEXT("ПРИМЕНИТЬ · %d ОД"),View.Cost),[this]
+		C.Key(131,246,141,25,FString::Printf(TEXT("НА СЕБЯ · %d ОД"),View.Cost),[this]
 		{
 			FFOLDCombatChoice Choice;
 			Choice.Item = Inspected.Get();
 			Choice.Action = EFOLDCombatAction::Use;
 			Submit(Choice);
 		},bCan);
-		C.Text(125,277,151,23,!Message.IsEmpty() ? Message : bCan ? TEXT("На себя") : Title(View.Result),10,Gold);
+		const auto* UseData = Item ? Item->Fragment<UFOLDConsumableFragment>() : nullptr;
+		const bool bAimed = Item && Bag.CanUse(Item) && ((UseData && UseData->bTreatOthers) || Item->Fragment<UFOLDKeyFragment>());
+		C.Key(131,276,141,25,TEXT("НА ЦЕЛЬ…"),[this]
+		{
+			auto* Source = Inspected.Get();
+			auto* Presenter = GetOwningPlayer()->FindComponentByClass<UFOLDInteractionPresenter>();
+			if (!Source || !Presenter) return;
+			FFOLDActionRequest Order;
+			Order.ActionTag = FOLDTags::UseOn;
+			Order.OwnerID = Source->GetHolderID();
+			Order.ItemID = Source->GetInstanceID();
+			DeactivateWidget();
+			Presenter->Aim(Order);
+		},bAimed,TEXT("Выбрать персонажа или объект"));
+		if (!Message.IsEmpty()) C.Text(130,168,145,20,Message,9,Red);
 		C.RedKey(150,309,124,TEXT("ОТМЕНА"),[this]{ Back(); });
 		return Display(C);
 	}

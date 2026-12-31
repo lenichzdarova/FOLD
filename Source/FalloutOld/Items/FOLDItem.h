@@ -42,6 +42,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item")
 	bool bAmmunition = false;
 
+	// Dedicated quest and barter operations remain authoritative for story cargo.
+	UPROPERTY(EditDefaultsOnly, Category="Item")
+	bool bProtectedCargo = false;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Equipment")
 	FGameplayTag Slot;
 

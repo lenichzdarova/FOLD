@@ -67,6 +67,29 @@ bool FFOLDProgressionTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDUseStackTest, "FOLD.Inventory.SelectedDose",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDUseStackTest::RunTest(const FString& Parameters)
+{
+	auto* Registry = NewObject<UFOLDEntitySubsystem>(NewObject<UGameInstance>());
+	auto* User = Registry->ResolveCharacter(FGuid::NewGuid(), nullptr);
+	auto& Bag = *User->Inventory;
+	auto* Type = NewObject<UFOLDItemDefinition>();
+	Type->MaxStackSize = 10;
+	auto* First = Registry->CreateItem(Type, 1);
+	auto* Second = Registry->CreateItem(Type, 2);
+	if (!TestTrue(TEXT("Two stacks"), Bag.Add(First) && Bag.Add(Second))) return false;
+	const auto ID = First->GetInstanceID();
+	int32 Effects = 0;
+	auto Apply = [&] { ++Effects; return true; };
+	TestFalse(TEXT("Refusal leaves dose"), Bag.UseOne(First, [] { return false; }));
+	TestTrue(TEXT("Selected last dose"), Bag.UseOne(Bag.FindStack(ID), Apply));
+	TestFalse(TEXT("Retry after loss"), Bag.UseOne(Bag.FindStack(ID), Apply));
+	TestTrue(TEXT("No substitution or duplication"), Effects == 1 && Second->GetQuantity() == 2 && Bag.Count(Type) == 2);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDTradeTest, "FOLD.Inventory.Exchange",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

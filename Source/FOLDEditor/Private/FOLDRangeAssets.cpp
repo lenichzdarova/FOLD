@@ -105,7 +105,9 @@ namespace
 			{
 				Item.DisplayName = NSLOCTEXT("FOLDRange", "Aid", "Перевязочный пакет");
 				Item.MaxStackSize = 10;
-				Fragment<UFOLDConsumableFragment>(Item).Healing = 10;
+				auto& AidUse = Fragment<UFOLDConsumableFragment>(Item);
+				AidUse.Healing = 10;
+				AidUse.bTreatOthers = true;
 				return true;
 			});
 			Antidote = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_Antidote"), [](auto& Item)

@@ -525,6 +525,37 @@ namespace FOLDPlayProbe
 			UE_LOG(LogTemp,Display,TEXT("FOLD probe mode changed=%d combat=%d"), bChanged,Modes->IsInCombat());
 			return;
 		}
+		if (Op == TEXT("Ledger") || (Op == TEXT("Wound") && Args.Num() >= 3))
+		{
+			for (TActorIterator<AFOLDCharacter> It(World); It; ++It)
+			{
+				auto* Actor = *It;
+				auto* Person = Actor->CharacterExtension->GetCharacterInstance();
+				auto* ASC = Cast<UFOLDAbilitySystemComponent>(Actor->GetAbilitySystemComponent());
+				if (!Person || !ASC) continue;
+				if (Op == TEXT("Wound"))
+				{
+					if (Args[1] == TEXT("Self") ? Actor != Hero : Actor->GetActorLabel() != Args[1]) continue;
+					ASC->ApplyHealthDelta(Actor, -FMath::Max(0.f, FCString::Atof(*Args[2])));
+					if (Args.Num() == 4 && Args[3] == TEXT("Arm"))
+					{
+						FFOLDConditionState Injury;
+						Injury.Type = EFOLDConditionType::Crippled;
+						Injury.Part = EFOLDBodyPart::LeftArm;
+						Injury.RemainingTurns = 10;
+						Actor->Combat->ApplyCondition(Injury);
+					}
+				}
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 %s name=%s hp=%.0f/%.0f arm=%d"), *Actor->GetActorLabel(),
+					*Actor->CharacterName(), ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute()),
+					ASC->GetNumericAttribute(UFOLDHealthSet::GetMaxHealthAttribute()),
+					Actor->Combat->Severity(EFOLDConditionType::Crippled, EFOLDBodyPart::LeftArm));
+				for (const auto& Entry : Person->Inventory->Items())
+					if (Entry) UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 %s %s x%d +%d %s"), *Actor->GetActorLabel(),
+						*GetNameSafe(Entry->GetDefinition()), Entry->GetQuantity(), Entry->GetRounds(), *Entry->GetInstanceID().ToString());
+			}
+			return;
+		}
 		if (Op == TEXT("State"))
 		{
 			auto* Instance = Hero->CharacterExtension->GetCharacterInstance();

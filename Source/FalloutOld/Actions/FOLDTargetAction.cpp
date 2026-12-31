@@ -1,17 +1,26 @@
 #include "Actions/FOLDTargetAction.h"
 
 #include "Actions/FOLDActionComponent.h"
+#include "Actions/FOLDUseItem.h"
+#include "Core/FOLDGameplayTags.h"
+#include "Items/FOLDItem.h"
+#include "Items/FOLDItemFragments.h"
+#include "Combat/FOLDCombatSubsystem.h"
+#include "Engine/World.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "World/FOLDWorldObjects.h"
 
 const FFOLDTargetRule* UFOLDTargetSettings::Find(FGameplayTag Tag)
 {
+	if (Tag == FOLDTags::UseOn) return &GetDefault<UFOLDTargetSettings>()->UseOn;
 	return GetDefault<UFOLDTargetSettings>()->Skills.FindByPredicate([Tag](const auto& Rule) { return Rule.Action == Tag; });
 }
 
 bool FFOLDTargetRule::Supports(AActor* Target) const
 {
+	if (Operation == EFOLDTargetOperation::UseOn)
+		return Cast<AFOLDCharacter>(Target) || (Cast<AFOLDGate>(Target) && !CastChecked<AFOLDGate>(Target)->IsOpen());
 	const auto* Door = Cast<AFOLDGate>(Target);
 	return Door && !Door->IsOpen() && Door->BypassSkill == Action;
 }
@@ -21,6 +30,29 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 	auto* Target = Request.Hit.GetActor();
 	const auto* User = Actor.CharacterExtension->GetCharacterInstance();
 	if (!User || !Supports(Target)) return EFOLDActionResult::InvalidTarget;
+	if (Operation == EFOLDTargetOperation::UseOn)
+	{
+		auto* Item = User->Inventory->FindStack(Request.ItemID);
+		if (Request.OwnerID != User->GetInstanceID() || Request.Quantity != 1 || !User->Inventory->CanUse(Item))
+		{
+			View.Reason = TEXT("Предмет больше не доступен");
+			return EFOLDActionResult::RequirementsNotMet;
+		}
+		if (const auto* Gate = Cast<AFOLDGate>(Target))
+		{
+			return Item->Fragment<UFOLDKeyFragment>() && Gate->Key == Item->GetDefinition() && Gate->CanOpen(&Actor)
+				? EFOLDActionResult::Success : EFOLDActionResult::InvalidTarget;
+		}
+		const auto* Use = Item->Fragment<UFOLDConsumableFragment>();
+		if (!Use || !FOLDUseItem::CanTreat(Actor, *CastChecked<AFOLDCharacter>(Target), Item))
+		{
+			View.Reason = TEXT("Этому персонажу предмет не поможет");
+			return EFOLDActionResult::InvalidTarget;
+		}
+		View.UnitsConsumed = 1;
+		if (Actor.GetWorld()->GetSubsystem<UFOLDCombatSubsystem>()->HasEncounter()) View.ActionAP = Use->Cost;
+		return EFOLDActionResult::Success;
+	}
 	const auto* Door = CastChecked<AFOLDGate>(Target);
 	const int32 Rank = User->ReadStats().Skills.FindRef(Action);
 	if (Rank < Door->Difficulty)
@@ -33,6 +65,15 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 
 EFOLDActionResult FFOLDTargetRule::Apply(AFOLDCharacter& Actor, const FFOLDActionRequest& Request, const FFOLDActionPreview& View) const
 {
+	if (Operation == EFOLDTargetOperation::UseOn)
+	{
+		if (auto* Person = Cast<AFOLDCharacter>(Request.Hit.GetActor()))
+		{
+			auto* Bag = Actor.CharacterExtension->GetCharacterInstance()->Inventory.Get();
+			return FOLDUseItem::Treat(Actor, *Person, Bag->FindStack(Request.ItemID))
+				? EFOLDActionResult::Success : EFOLDActionResult::RequirementsNotMet;
+		}
+	}
 	auto* Door = CastChecked<AFOLDGate>(Request.Hit.GetActor());
 	Door->SetDoorState(true);
 	return EFOLDActionResult::Success;

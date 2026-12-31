@@ -1,4 +1,5 @@
 #include "Combat/FOLDCombatPlan.h"
+#include "Actions/FOLDUseItem.h"
 
 #include "Character/FOLDCharacterInstance.h"
 #include "Character/FOLDCharacterFeatures.h"
@@ -58,8 +59,7 @@ EFOLDActionResult FFOLDCombatPlan::Build(const UFOLDCombatSubsystem& Combat, AFO
 	{
 		if (!Inventory.CanUse(Choice.Item)) return EPlanResult::InvalidTarget;
 		const auto* Use = Choice.Item->Fragment<UFOLDConsumableFragment>();
-		const auto* Type = CastChecked<UFOLDItemDefinition>(Choice.Item->GetDefinition());
-		return Ready(Use ? Use->Cost : 0, Use && Inventory.CanConsume(Type, 1));
+		return Ready(Use ? Use->Cost : 0, FOLDUseItem::CanTreat(Source, Source, Choice.Item));
 	}
 	default:
 		break;
@@ -220,13 +220,8 @@ bool FFOLDCombatPlan::Apply(AFOLDCharacter& Source, AFOLDCharacter* Target, UFOL
 		break;
 	case EPlanAction::Use:
 	{
-		const auto* Use = Command.Item->Fragment<UFOLDConsumableFragment>();
-		if (!Use || !Inventory.Consume(CastChecked<UFOLDItemDefinition>(Command.Item->GetDefinition()), 1)) return false;
+		if (!FOLDUseItem::Treat(Source, Source, Command.Item)) return false;
 		Event.Kind = EFOLDCombatEvent::Use;
-		for (auto Type : Use->Cures) Source.Combat->Cure(Type);
-		for (const auto& Effect : Use->Conditions) Source.Combat->ApplyCondition(Effect);
-		if (Use->Healing > 0)
-			CastChecked<UFOLDAbilitySystemComponent>(Source.GetAbilitySystemComponent())->ApplyHealthDelta(&Source, float(Use->Healing));
 		break;
 	}
 	default:

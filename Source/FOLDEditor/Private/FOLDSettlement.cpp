@@ -95,6 +95,7 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 	Actors.Medicine = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_Serum"), [](auto& Type)
 	{
 		Type.DisplayName = NSLOCTEXT("FOLDSettlement", "Medicine", "Сыворотка");
+		Type.bProtectedCargo = true;
 		Type.UnitPrice = 3;
 		return true;
 	});

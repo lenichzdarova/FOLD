@@ -4,6 +4,7 @@
 #include "InputCoreTypes.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Actions/FOLDTargetAction.h"
+#include "UI/FOLDRetroCharacter.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "Character/FOLDCharacterInstance.h"
 
@@ -16,6 +17,18 @@
 #include "UI/FOLDInteractionPopup.h"
 #include "PlayerController/FOLDSelectionComponent.h"
 #include "GameFramework/PlayerController.h"
+
+static TOptional<FVector2D> MenuAnchor(APlayerController* PC)
+{
+	TOptional<FVector2D> ScreenPoint;
+	float X, Y;
+	if (PC->GetMousePosition(X, Y))
+	{
+		const auto& Geometry = UWidgetLayoutLibrary::GetViewportWidgetGeometry(PC);
+		ScreenPoint = Geometry.LocalToAbsolute(FVector2D(X,Y) / FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(PC)));
+	}
+	return ScreenPoint;
+}
 
 void UFOLDInteractionPresenter::BeginPlay()
 {
@@ -116,6 +129,27 @@ void UFOLDInteractionPresenter::OpenMenu()
 		Option.Label = FText::FromString(Skill.Title);
 		Option.Priority = -10;
 	}
+	if (auto* Actor = Cast<AFOLDCharacter>(Focus.Interactor.Get()))
+	{
+		auto* User = Actor->CharacterExtension->GetCharacterInstance();
+		if (User && GetDefault<UFOLDTargetSettings>()->UseOn.Supports(Focus.Hit.GetActor()))
+		{
+			for (const auto& Item : User->Inventory->Items())
+			{
+				FFOLDActionRequest Order;
+				Order.ActionTag = FOLDTags::UseOn;
+				Order.ItemID = Item->GetInstanceID();
+				Order.OwnerID = User->GetInstanceID();
+				Order.Hit = Focus.Hit;
+				if (Actor->Actions->Evaluate(Order) != EFOLDActionResult::Success) continue;
+				auto& Option = Options.AddDefaulted_GetRef();
+				Option.Action = FOLDTags::UseOn;
+				Option.Label = FText::FromString(TEXT("Предмет…"));
+				Option.Priority = -20;
+				break;
+			}
+		}
+	}
 	FOLDInteraction::SortAndDeduplicate(Options);
 	if (Options.IsEmpty()) return;
 
@@ -127,13 +161,7 @@ void UFOLDInteractionPresenter::OpenMenu()
 		Commands.Add(Option.Action);
 	}
 	// Capture the same viewport pointer used for the trace, before CommonUI changes focus.
-	TOptional<FVector2D> ScreenPoint;
-	float X, Y;
-	if (PC->GetMousePosition(X, Y))
-	{
-		const auto& Geometry = UWidgetLayoutLibrary::GetViewportWidgetGeometry(this);
-		ScreenPoint = Geometry.LocalToAbsolute(FVector2D(X,Y) / FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this)));
-	}
+	const auto ScreenPoint = MenuAnchor(PC);
 	Popup = Layout->PushWidgetToLayerStack<UFOLDInteractionPopup>(
 		FOLDTags::LayerGameMenu, UFOLDInteractionPopup::StaticClass(),
 		[this, &Labels, &Commands, ScreenPoint](UFOLDInteractionPopup& Menu)
@@ -146,6 +174,42 @@ void UFOLDInteractionPresenter::Select(int32 Index)
 {
 	if (!Options.IsValidIndex(Index)) return;
 	const auto Choice = Options[Index];
+	if (Choice.Action == FOLDTags::UseOn)
+	{
+		auto* PC = Cast<APlayerController>(GetOwner());
+		auto* Layout = UPrimaryGameLayout::GetPrimaryGameLayout(PC);
+		auto* Actor = Cast<AFOLDCharacter>(Focus.Interactor.Get());
+		if (!Layout || !Actor || !Actor->GetEntityInstance()) return;
+		auto* User = Actor->CharacterExtension->GetCharacterInstance();
+		TArray<FText> Labels;
+		TArray<FFOLDActionRequest> Orders;
+		for (const auto& Item : User->Inventory->Items())
+		{
+			FFOLDActionRequest Order;
+			Order.RequestID = FGuid::NewGuid();
+			Order.ActionTag = FOLDTags::UseOn;
+			Order.ItemID = Item->GetInstanceID();
+			Order.PerformerID = Order.OwnerID = User->GetInstanceID();
+			Order.Hit = Focus.Hit;
+			const auto View = Actor->Actions->Preview(Order);
+			if (View.Result != EFOLDActionResult::Success) continue;
+			Orders.Add(Order);
+			Labels.Add(FText::FromString(FString::Printf(TEXT("%s × %d  ·  %d ОД"),
+				*FOLDRetro::ItemName(Item), Item->GetQuantity(), View.ActionAP + View.MoveAP)));
+		}
+		if (Orders.IsEmpty()) return;
+		Popup = Layout->PushWidgetToLayerStack<UFOLDInteractionPopup>(
+			FOLDTags::LayerGameMenu, UFOLDInteractionPopup::StaticClass(),
+			[&Labels, &Orders, Actor, Anchor=MenuAnchor(PC)](UFOLDInteractionPopup& Menu)
+			{
+				Menu.Configure(MoveTemp(Labels), UFOLDInteractionPopup::FOnChoice::CreateWeakLambda(Actor,
+					[Actor, List = MoveTemp(Orders)](int32 Row)
+					{
+						if (List.IsValidIndex(Row)) Actor->Hero->Submit(List[Row]);
+					}), {}, Anchor);
+			});
+		return;
+	}
 	if (UFOLDTargetSettings::Find(Choice.Action))
 	{
 		FFOLDActionRequest Order;
