@@ -82,22 +82,26 @@ void UFOLDCharacterScreen::Exchange()
 			const bool bChosen = Side.Contains(ID);
 			if (bChosen) Picked.Add(Item);
 			const auto Column = bPay ? (bChosen ? Payment : Left) : (bChosen && bBarter ? Goods : Right);
-			Stack(Column,Type,Quantity,[this,ID,bPay,Quantity]
+			Stack(Column,Type,bChosen ? Side.FindChecked(ID).Count : Quantity,[this,ID,bPay,Quantity,Icon=C.Theme->Art(Type)]
 			{
 				auto& Set = bPay ? ExchangeSelection.Payment : ExchangeSelection.Goods;
-				if (Set.Remove(ID)) OfferedAmounts.Remove(ID);
-				else
+				if (Set.Remove(ID))
 				{
-					Set.Add(ID);
-					OfferedAmounts.Add(ID,Quantity);
+					Message.Reset();
+					return Refresh();
 				}
-				Message.Reset();
-				Refresh();
+				ChooseAmount(Icon,Quantity,[this,ID,bPay,Quantity](int32 Count)
+				{
+					auto& Lines = bPay ? ExchangeSelection.Payment : ExchangeSelection.Goods;
+					Lines.Add(ID, FFOLDStackAmount{Count, Quantity});
+					Message.Reset();
+					Refresh();
+				});
 			},bChosen,!bPay || bBarter);
 		}
 		return Picked;
 	};
-	const auto Offer = Populate(Buyer,true);
+	Populate(Buyer,true);
 	TArray<UFOLDItemInstance*> Wanted;
 	if (Vendor) Wanted = Populate(*Vendor->CharacterExtension->GetCharacterInstance()->Inventory,false);
 	if (Cache)
@@ -108,11 +112,20 @@ void UFOLDCharacterScreen::Exchange()
 			if (!Entry.Item) continue;
 			Stack(Right,Entry.Item,Entry.Amount,[this,I,Type=TWeakObjectPtr<UFOLDItemDefinition>(Entry.Item),N=Entry.Amount]
 			{
-				GoodsIndex = GoodsIndex==I ? INDEX_NONE : I;
-				StoredType = Type;
-				StoredAmount = N;
-				Message.Reset();
-				Refresh();
+				if (GoodsIndex==I)
+				{
+					GoodsIndex = INDEX_NONE;
+					return Refresh();
+				}
+				ChooseAmount(UFOLDRetroTheme::Get()->Art(Type.Get()),N,[this,I,Type,N](int32 Count)
+				{
+					GoodsIndex = I;
+					StoredType = Type;
+					StoredAmount = N;
+					StoredCount = Count;
+					Message = FString::Printf(TEXT("Взять %d из %d"), Count,N);
+					Refresh();
+				});
 			},GoodsIndex==I,true);
 		}
 	}
@@ -128,18 +141,18 @@ void UFOLDCharacterScreen::Exchange()
 			{
 				const auto& GoodsEntry = Station->Goods[GoodsIndex];
 				bCurrent = GoodsEntry.Item && GoodsEntry.Item == StoredType.Get() && GoodsEntry.Amount == StoredAmount;
-				bSuccess = bCurrent && Station->Take(*Customer.Get(),GoodsIndex);
+				bSuccess = bCurrent && Station->Take(*Customer.Get(),GoodsIndex,StoredCount);
 			}
 		}
 		else
 		{
 			auto& From = *CastChecked<AFOLDCharacter>(Partner.Get())->CharacterExtension->GetCharacterInstance()->Inventory;
-			auto Unchanged = [this](const UFOLDInventory& Bag,const TSet<FGuid>& Side)
+			auto Unchanged = [this](const UFOLDInventory& Bag,const FFOLDStackSelection& Side)
 			{
 				int32 Found = 0;
 				for (const auto& Item : Bag.Items())
 					if (Item && Side.Contains(Item->GetInstanceID()) && Bag.CanUse(Item)
-						&& OfferedAmounts.FindRef(Item->GetInstanceID())==Item->GetQuantity()) ++Found;
+						&& Side.FindChecked(Item->GetInstanceID()).Matches(Item->GetQuantity())) ++Found;
 				return Found==Side.Num();
 			};
 			bCurrent = Unchanged(From,ExchangeSelection.Goods) && Unchanged(To,ExchangeSelection.Payment);
@@ -150,7 +163,6 @@ void UFOLDCharacterScreen::Exchange()
 		{
 			Message = bSuccess ? TEXT("Готово") : TEXT("Состав изменился. Выберите вещи заново.");
 			ExchangeSelection = {};
-			OfferedAmounts.Reset();
 			GoodsIndex = INDEX_NONE;
 			StoredType.Reset();
 		}
@@ -171,8 +183,8 @@ void UFOLDCharacterScreen::Exchange()
 		C.Put(199,302,64,144,Payment);
 		C.Put(376,302,64,144,Goods);
 		C.Put(492,302,64,144,Right);
-		C.Text(198,450,67,22,LexToString(UFOLDEconomy::Price(Offer)),11,Gold,true,HAlign_Center);
-		C.Text(375,450,67,22,LexToString(UFOLDEconomy::Price(Wanted)),11,Gold,true,HAlign_Center);
+		C.Text(198,450,67,22,LexToString(UFOLDEconomy::PriceOf(Buyer,ExchangeSelection.Payment)),11,Gold,true,HAlign_Center);
+		C.Text(375,450,67,22,LexToString(UFOLDEconomy::PriceOf(*Vendor->CharacterExtension->GetCharacterInstance()->Inventory,ExchangeSelection.Goods)),11,Gold,true,HAlign_Center);
 		C.Arrows(158,307,Left);
 		C.Arrows(463,307,Right);
 		C.Key(281,336,80,26,TEXT("ОБМЕН"),Commit,!Wanted.IsEmpty());
@@ -199,8 +211,7 @@ void UFOLDCharacterScreen::Exchange()
 			for (const auto& Item : Bag.Items())
 				if (Item && Bag.CanUse(Item))
 				{
-					ExchangeSelection.Goods.Add(Item->GetInstanceID());
-					OfferedAmounts.Add(Item->GetInstanceID(),Item->GetQuantity());
+					ExchangeSelection.Goods.Add(Item->GetInstanceID(),FFOLDStackAmount{Item->GetQuantity(),Item->GetQuantity()});
 				}
 			Refresh();
 		});

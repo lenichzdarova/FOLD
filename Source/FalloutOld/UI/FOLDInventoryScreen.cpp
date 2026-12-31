@@ -126,10 +126,23 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 	Append(Info,Actor.CharacterName(),Gold);
 	Append(Info,TEXT("Здоровье     ")+HealthText(Actor));
 	Append(Info,FString::Printf(TEXT("Броня %d     Грузоподъёмность %d"),FFOLDCombatPlan::ArmorClass(*Instance),Stats.CarryWeight));
-	if (!Message.IsEmpty()) Append(Info,Message,Red);
+	if (!Message.IsEmpty()) Append(Info,Message,Gold);
 	if (Item)
 	{
 		Append(Info,FString::Printf(TEXT("%s × %d"),*ItemName(Item),Item->GetQuantity()),Ivory);
+		for (const auto& Other : Bag.Items())
+		{
+			if (!Bag.CanMerge(Item, Other)) continue;
+			Info->AddSlot()[Action(Line(FString::Printf(TEXT("Объединить  +%d"),Other->GetQuantity()),10,Gold),
+				[this, Into=Item->GetInstanceID(), From=Other->GetInstanceID()]
+				{
+					if (!Customer.IsValid() || Customer.Get()!=Selected(*this)) return;
+					auto& Pack = *Customer->CharacterExtension->GetCharacterInstance()->Inventory;
+					Message = Pack.Merge(Pack.FindStack(Into), Pack.FindStack(From)) ? TEXT("Объединено") : TEXT("Стопки изменились");
+					Refresh();
+				})];
+			break;
+		}
 		const auto Current = Bag.Gear().SlotOf(Item);
 		auto Offer = [&](FGameplayTag Where,const FString& Caption)
 		{
@@ -164,7 +177,20 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 	}
 	C.Put(247,42,209,182,Info);
 	C.Key(124,339,96,23,TEXT("ПРИМЕНИТЬ"),[this]{ Navigate(EPage::UseOn); });
-	C.Key(222,339,82,23,TEXT("КОЛ-ВО"),[this]{ Navigate(EPage::Amount); },Item!=nullptr);
+	C.Key(222,339,82,23,TEXT("РАЗДЕЛИТЬ"),[this]
+	{
+		auto* Stack = Inspected.Get();
+		if (!Stack) return;
+		ChooseAmount(UFOLDRetroTheme::Get()->Art(Stack->GetDefinition()),Stack->GetQuantity(),[this,ID=Stack->GetInstanceID(),N=Stack->GetQuantity()](int32 Count)
+		{
+			if (!Customer.IsValid() || Customer.Get()!=Selected(*this)) return;
+			auto& Pack = *Customer->CharacterExtension->GetCharacterInstance()->Inventory;
+			auto* Source = Pack.FindStack(ID);
+			Message = Source && Source->GetQuantity()==N && Pack.Split(Source,Count)
+				? TEXT("Стопка разделена") : TEXT("Состав изменился");
+			Refresh();
+		},true);
+	},Bag.CanSplit(Item),TEXT("Отделить часть стопки"),9);
 	C.Key(306,339,75,23,TEXT("ТАЙМЕР"),[this]{ Navigate(EPage::Timer); },Item!=nullptr);
 	C.RedKey(358,315,120,TEXT("ГОТОВО"),[this]{ Back(); });
 	Display(C);

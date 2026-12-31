@@ -11,6 +11,17 @@ class UFOLDCharacterInstance;
 class UFOLDItemDefinition;
 class UFOLDItemInstance;
 
+// Exact source stack and observed balance. Never materialize pending UI selections.
+struct FALLOUTOLD_API FFOLDStackAmount
+{
+	int32 Count = 0;
+	int32 Observed = 0;
+
+	bool Matches(int32 Available) const { return Available == Observed && Count > 0 && Count <= Available; }
+};
+
+using FFOLDStackSelection = TMap<FGuid, FFOLDStackAmount>;
+
 DECLARE_MULTICAST_DELEGATE(FFOLDActiveHandChanged);
 DECLARE_MULTICAST_DELEGATE(FFOLDEquipmentChanged);
 
@@ -36,6 +47,14 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	UFOLDItemInstance* Split(UFOLDItemInstance* Stack, int32 Amount);
+	bool CanSplit(const UFOLDItemInstance* Stack) const;
+	bool CanMerge(const UFOLDItemInstance* Into, const UFOLDItemInstance* From) const;
+	bool Merge(UFOLDItemInstance* Into, UFOLDItemInstance* From);
+
+	bool Whole(const TArray<UFOLDItemInstance*>& Batch, FFOLDStackSelection& Lines) const;
+	bool CanTransfer(const UFOLDInventory* Other, const FFOLDStackSelection& Offer,
+		const FFOLDStackSelection& Request) const;
+	bool Transfer(UFOLDInventory* Other, const FFOLDStackSelection& Offer, const FFOLDStackSelection& Request);
 
 	UFUNCTION(BlueprintPure, Category="Inventory")
 	bool CanExchange(const UFOLDInventory* Other, const TArray<UFOLDItemInstance*>& Offer,

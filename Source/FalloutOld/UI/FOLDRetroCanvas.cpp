@@ -130,6 +130,7 @@ namespace FOLDRetro
 		{
 			const auto& R = Layer.Rect;
 			if (Page == TEXT("Menu") && Layer.Image == TEXT("Depot")) continue;
+			if (Page == TEXT("Amount") && Layer.Image == TEXT("Ammo")) continue;
 			// Leave an actual window through both opaque upper panels to the scene.
 			if (Name == TEXT("SceneTalk") && R.Y < 9 && (Layer.Image == TEXT("Hull") || Layer.Image == TEXT("Well")))
 			{

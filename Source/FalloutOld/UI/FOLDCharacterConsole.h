@@ -142,7 +142,13 @@ private:
 	bool ExchangeAllowed() const;
 	bool bBarter = false;
 	FFOLDExchangeSelection ExchangeSelection;
-	TMap<FGuid,int32> OfferedAmounts;
+	FName AmountIcon;
+	void ChooseAmount(FName Icon, int32 Available, TFunction<void(int32)> Confirm, bool bSplit = false);
+	TFunction<void(int32)> AcceptAmount;
+	int32 AmountMax = 0;
+	int32 AmountStock = 0;
+	int32 AmountValue = 1;
+	int32 StoredCount = 0;
 	int32 GoodsIndex = INDEX_NONE;
 	int32 StoredAmount = 0;
 	TWeakObjectPtr<UFOLDItemDefinition> StoredType;

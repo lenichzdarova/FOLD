@@ -1,6 +1,7 @@
 #include "UI/FOLDCharacterConsole.h"
 
 #include "UI/FOLDStartMenu.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "SaveGame/FOLDSlotStorage.h"
 #include "UI/FOLDRetroCharacter.h"
@@ -141,20 +142,67 @@ void UFOLDCharacterScreen::PreviewSlots()
 	Display(C);
 }
 
+void UFOLDCharacterScreen::ChooseAmount(FName Icon, int32 Available, TFunction<void(int32)> Confirm, bool bSplit)
+{
+	const int32 Max = Available - int32(bSplit);
+	if (Max < 1 || !Confirm || Pending.IsValid()) return;
+	if (Available == 1) return Confirm(1);
+	AmountIcon = Icon;
+	AmountStock = Available;
+	AmountMax = Max;
+	AmountValue = 1;
+	AcceptAmount = MoveTemp(Confirm);
+	Navigate(EPage::Amount);
+}
+
 void UFOLDCharacterScreen::Auxiliary()
 {
 	const bool bAmount = Page==EPage::Amount;
 	FCanvasView C(bAmount ? TEXT("Amount") : TEXT("Timer"));
 	C.Text(30,14,206,25,bAmount ? TEXT("КОЛИЧЕСТВО") : TEXT("ТАЙМЕР"),12,Gold,true);
+	if (bAmount && AcceptAmount)
 	{
-		const auto N = bAmount && Inspected.IsValid() ? Inspected->GetQuantity() : 0;
-		C.Number(100,64,N ? FString::Printf(TEXT("%03d"),FMath::Min(N,999)) : FString(TEXT("–––")));
-		C.Key(152,52,22,22,TEXT("+"),{},false);
-		C.Key(152,76,22,22,TEXT("−"),{},false);
-		C.Key(182,64,49,25,bAmount ? TEXT("ВСЕ") : TEXT("СЕК"),{},false);
+		auto Field = SNew(SEditableTextBox).Text(FText::FromString(LexToString(AmountValue))).SelectAllTextWhenFocused(true)
+			.Font(FCoreStyle::GetDefaultFontStyle("Bold",20))
+			.OnTextChanged_Lambda([this](const FText& Text)
+			{
+				const FString Value = Text.ToString();
+				int64 N = 0;
+				AmountValue = !Value.IsEmpty() && Value.Len() <= 10 && Value.IsNumeric()
+					&& LexTryParseString(N,*Value) && FString::Printf(TEXT("%lld"),N) == Value
+					&& N > 0 && N <= AmountMax ? int32(N) : 0;
+			});
+		C.Art(AmountIcon,23,46,49,50);
+		C.Box(TEXT("Well"),75,62,74,28);
+		C.Put(78,64,68,24,Field);
+		auto Set = [this,Field](int32 N)
+		{
+			AmountValue = FMath::Clamp(N,1,AmountMax);
+			Field->SetText(FText::FromString(LexToString(AmountValue)));
+		};
+		C.Key(152,52,22,22,TEXT("+"),[this,Set]{ Set(AmountValue < AmountMax ? AmountValue+1 : AmountMax); });
+		C.Key(152,76,22,22,TEXT("−"),[this,Set]{ Set(AmountValue-1); });
+		C.Key(182,64,49,25,AmountMax == AmountStock ? TEXT("ВСЕ") : TEXT("МАКС"),[this,Set]{ Set(AmountMax); });
+		C.Put(26,99,211,17,SNew(STextBlock).ColorAndOpacity(Gold).Justification(ETextJustify::Center)
+			.Font(FCoreStyle::GetDefaultFontStyle("Regular",15))
+			.Text_Lambda([this]{ return FText::FromString(AmountValue ?
+				FString::Printf(TEXT("Останется %d из %d"),AmountStock-AmountValue,AmountStock) :
+				FString::Printf(TEXT("Введите от 1 до %d"),AmountMax)); }));
+		C.RedKey(25,117,112,TEXT("ГОТОВО"),[this]
+		{
+			if (!AcceptAmount || AmountValue <= 0 || AmountValue > AmountMax) return;
+			auto Accept = MoveTemp(AcceptAmount);
+			const int32 Count = AmountValue;
+			Back();
+			if (IsActivated()) Accept(Count);
+		});
 	}
-	C.Text(26,101,207,14,bAmount ? TEXT("Только целая стопка") : TEXT("Изменение недоступно"),9,Gold,true,HAlign_Center);
-	C.RedKey(25,117,112,TEXT("ГОТОВО"),{},false);
+	else
+	{
+		C.Number(100,64,TEXT("–––"));
+		C.Text(26,101,207,14,TEXT("Изменение недоступно"),9,Gold,true,HAlign_Center);
+		C.RedKey(25,117,112,TEXT("ГОТОВО"),{},false);
+	}
 	C.RedKey(143,117,107,TEXT("ОТМЕНА"),[this]{ Back(); });
 	Display(C);
 }

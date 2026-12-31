@@ -70,15 +70,15 @@ void UFOLDTreatmentScreen::Render()
 	C.Box(TEXT("Hull"),0,0,478,322,21,21);
 	C.Box(TEXT("Well"),15,42,448,75);
 	C.Box(TEXT("CRT"),15,121,448,143,14,14);
-	auto Card = [&](AFOLDCharacter& Person, int32 X, FString Role)
+	auto DrawPatientCard = [&](AFOLDCharacter& Person, int32 X, FString Role)
 	{
 		C.Box(TEXT("Pocket"),X,52,54,54);
 		C.Art(C.Theme->Portrait(Person.CharacterExtension->GetCharacterInstance(),true),X+4,56,46,46);
 		C.Text(X+60,53,113,20,Role,9,Gold,true);
 		C.Text(X+60,76,113,21,Person.CharacterName(),11);
 	};
-	Card(Provider ? *Provider : *Actor,24,TEXT("ИСПОЛНИТЕЛЬ"));
-	Card(*Patient,270,TEXT("ПАЦИЕНТ"));
+	DrawPatientCard(Provider ? *Provider : *Actor,24,TEXT("ИСПОЛНИТЕЛЬ"));
+	DrawPatientCard(*Patient,270,TEXT("ПАЦИЕНТ"));
 	if (Clinic)
 	{
 		C.Key(409,78,40,22,TEXT("→"),[this]

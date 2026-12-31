@@ -115,7 +115,7 @@ TArray<FFOLDInteractionOption> AFOLDStation::GatherInteractionOptions_Implementa
 	return Options;
 }
 
-bool AFOLDStation::Take(AFOLDCharacter& Actor, int32 Index)
+bool AFOLDStation::Take(AFOLDCharacter& Actor, int32 Index, int32 Count)
 {
 	auto* Instance = Actor.CharacterExtension->GetCharacterInstance();
 	auto* Registry = GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>();
@@ -128,14 +128,16 @@ bool AFOLDStation::Take(AFOLDCharacter& Actor, int32 Index)
 	// Input providers may have changed the container while evaluating the rule.
 	if (!IsValid(this) || !IsValid(&Actor) || !Goods.IsValidIndex(Index)
 		|| Goods[Index].Item != Entry.Item || Goods[Index].Amount != Entry.Amount) return false;
-	auto* Item = Registry->CreateItem(Entry.Item, Entry.Amount);
+	if (Count <= 0 || Count > Entry.Amount) return false;
+	auto* Item = Registry->CreateItem(Entry.Item, Count);
 	if (!Item) return false;
 	if (!Instance->Inventory->Add(Item))
 	{
 		Registry->ReleaseItem(Item);
 		return false;
 	}
-	Goods.RemoveAt(Index);
+	Goods[Index].Amount -= Count;
+	if (!Goods[Index].Amount) Goods.RemoveAt(Index);
 	GetWorld()->GetSubsystem<UFOLDCommunity>()->ReportTheft(Actor, OwnerFaction);
 	return true;
 }

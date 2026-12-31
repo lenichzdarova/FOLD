@@ -92,6 +92,40 @@ bool FFOLDUseStackTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDPartialTest, "FOLD.Inventory.Partial",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDPartialTest::RunTest(const FString& Parameters)
+{
+	auto* Registry = NewObject<UFOLDEntitySubsystem>(NewObject<UGameInstance>());
+	auto& A = *Registry->ResolveCharacter(FGuid::NewGuid(), nullptr)->Inventory;
+	auto& B = *Registry->ResolveCharacter(FGuid::NewGuid(), nullptr)->Inventory;
+	auto* Type = NewObject<UFOLDItemDefinition>();
+	Type->MaxStackSize = 3;
+	auto* Stack = Registry->CreateItem(Type, 3);
+	if (!A.Add(Stack)) return false;
+	const auto ID = Stack->GetInstanceID();
+	TestFalse(TEXT("Duplicate item within a batch"), A.Exchange(&B, {Stack, Stack}, {}));
+	FFOLDStackSelection Lines;
+	for (int32 N : {-1,0,4})
+	{
+		Lines.Add(ID, FFOLDStackAmount{N,3});
+		TestFalse(TEXT("Invalid quantity"), A.Transfer(&B, Lines, {}));
+	}
+	Lines.Add(ID, FFOLDStackAmount{1,3});
+	TestTrue(TEXT("One out of three"), A.Transfer(&B, Lines, {}));
+	TestFalse(TEXT("Reject stale remainder"), A.Transfer(&B, Lines, {}));
+	if (!TestTrue(TEXT("Source identity"), A.FindStack(ID) == Stack && A.Count(Type) == 2 && B.Count(Type) == 1)) return false;
+	auto* Part = B.Items()[0].Get();
+	TestTrue(TEXT("Fresh guid"), Part->GetInstanceID() != ID);
+	TestTrue(TEXT("Return intact"), B.Exchange(&A, {Part}, {}) && A.Items().Num() == 2);
+	TestTrue(TEXT("Explicit merge keeps target guid"), A.Merge(Stack, Part) && !Registry->Owns(Part)
+		&& A.FindStack(ID) == Stack && A.Items().Num() == 1 && Stack->GetQuantity() == 3);
+	Lines.Add(ID, FFOLDStackAmount{3,3});
+	TestTrue(TEXT("All three retain identity"), A.Transfer(&B, Lines, {}) && B.FindStack(ID) == Stack && A.Items().IsEmpty());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDTradeTest, "FOLD.Inventory.Exchange",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -120,16 +154,16 @@ bool FFOLDTradeTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Reject underpayment"), UFOLDEconomy::Trade(Buyer->Inventory, Seller->Inventory, { Part }, { Goods }));
 	TestTrue(TEXT("No partial transfer"), Buyer->CountItems(Type) == 5 && Seller->CountItems(Type) == 2);
 	FFOLDExchangeSelection Selection;
-	Selection.Goods.Add(Goods->GetInstanceID());
-	Selection.Payment.Add(Part->GetInstanceID());
+	Selection.Goods.Add(Goods->GetInstanceID(), FFOLDStackAmount{Goods->GetQuantity(), Goods->GetQuantity()});
+	Selection.Payment.Add(Part->GetInstanceID(), FFOLDStackAmount{Part->GetQuantity(), Part->GetQuantity()});
 	TestFalse(TEXT("Refuse an insufficient offer"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));
 	TestTrue(TEXT("A refused offer keeps both selections"),
 		Selection.Goods.Contains(Goods->GetInstanceID()) && Selection.Payment.Contains(Part->GetInstanceID()));
 	Selection.Payment.Remove(Part->GetInstanceID());
-	Selection.Payment.Add(Coins->GetInstanceID());
+	Selection.Payment.Add(Coins->GetInstanceID(), FFOLDStackAmount{Coins->GetQuantity(), Coins->GetQuantity()});
 	TestFalse(TEXT("Cannot collect a paid selection as loot"), Selection.CollectLoot(*Buyer->Inventory, *Seller->Inventory));
 	const auto Missing = FGuid::NewGuid();
-	Selection.Goods.Add(Missing);
+	Selection.Goods.Add(Missing, FFOLDStackAmount{1,1});
 	TestFalse(TEXT("Stale selection rejected in full"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));
 	Selection.Goods.Remove(Missing);
 	TestTrue(TEXT("Barter"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Items/FOLDInventory.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "FOLDEconomy.generated.h"
 
@@ -37,11 +38,11 @@ public:
 	UFOLDItemInstance* Roll(UFOLDInventory* Recipient, int32 Seed) const;
 };
 
-// A whole-stack offer records which side owns each item. Re-resolve when the player confirms.
+// Re-resolve both quantities and owners when the player confirms.
 struct FALLOUTOLD_API FFOLDExchangeSelection
 {
-	TSet<FGuid> Payment;
-	TSet<FGuid> Goods;
+	FFOLDStackSelection Payment;
+	FFOLDStackSelection Goods;
 
 	bool CommitTrade(UFOLDInventory& Buyer, UFOLDInventory& Seller) const;
 	bool CollectLoot(UFOLDInventory& Recipient, UFOLDInventory& Source) const;
@@ -55,6 +56,7 @@ class FALLOUTOLD_API UFOLDEconomy : public UBlueprintFunctionLibrary
 public:
 	UFUNCTION(BlueprintPure, Category="Trade")
 	static int64 Price(const TArray<UFOLDItemInstance*>& Items);
+	static int64 PriceOf(const UFOLDInventory& Bag, const FFOLDStackSelection& Lines);
 
 	UFUNCTION(BlueprintCallable, Category="Trade")
 	static bool Trade(UFOLDInventory* Customer, UFOLDInventory* Vendor,

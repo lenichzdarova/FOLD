@@ -77,7 +77,7 @@ public:
 	AFOLDStation();
 	virtual TArray<FFOLDInteractionOption> GatherInteractionOptions_Implementation(
 		const FFOLDInteractionQuery& Query) const override;
-	bool Take(AFOLDCharacter& Actor, int32 Index);
+	bool Take(AFOLDCharacter& Actor, int32 Index, int32 Count);
 
 	UPROPERTY(EditAnywhere, SaveGame, Category="Storage")
 	TArray<FFOLDStoredGoods> Goods;

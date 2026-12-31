@@ -85,7 +85,7 @@ void UFOLDCharacterScreen::NativeOnDeactivated()
 	Previous.Reset();
 	Positions.Reset();
 	Tiles.Reset();
-	OfferedAmounts.Reset();
+	AcceptAmount = {};
 	ExchangeSelection = {};
 	StoredType.Reset();
 	GoodsIndex = INDEX_NONE;
@@ -130,6 +130,7 @@ void UFOLDCharacterScreen::Navigate(EPage Next)
 
 void UFOLDCharacterScreen::Back()
 {
+	if (Page == EPage::Amount) AcceptAmount = {};
 	if (Genesis.IsValid() && Genesis->Back()) return;
 	Genesis.Reset();
 	if (Previous.IsEmpty()) return DeactivateWidget();

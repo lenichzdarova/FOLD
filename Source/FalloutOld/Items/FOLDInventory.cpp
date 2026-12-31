@@ -136,9 +136,17 @@ void UFOLDInventory::Debit(UFOLDItemDefinition* ItemType, int64 Amount)
 	check(Amount == 0);
 }
 
+bool UFOLDInventory::CanSplit(const UFOLDItemInstance* Stack) const
+{
+	if (!CanUse(Stack) || Stack->Quantity <= 1 || Stack->Rounds != 0 || Stack->Fragment<UFOLDWeaponFragment>()) return false;
+	const auto* Type = CastChecked<UFOLDItemDefinition>(Stack->GetDefinition());
+	FFOLDRuleScope Scope(GetTypedOuter<UFOLDCharacterInstance>());
+	return !Type->bProtectedCargo && Stack->Quantity <= Type->MaxStackSize && Type->Allows(EFOLDItemOperation::Exchange, Scope);
+}
+
 UFOLDItemInstance* UFOLDInventory::Split(UFOLDItemInstance* Stack, int32 Amount)
 {
-	if (!CanUse(Stack) || Amount < 1 || Amount >= Stack->Quantity) return nullptr;
+	if (!CanSplit(Stack) || Amount < 1 || Amount >= Stack->Quantity) return nullptr;
 	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
 	if (!Registry || !Registry->Owns(Stack)) return nullptr;
 	auto* Part = Registry->CreateItem(Cast<UFOLDItemDefinition>(Stack->GetDefinition()), Amount);
@@ -148,46 +156,121 @@ UFOLDItemInstance* UFOLDInventory::Split(UFOLDItemInstance* Stack, int32 Amount)
 	return Part;
 }
 
+bool UFOLDInventory::CanMerge(const UFOLDItemInstance* Into, const UFOLDItemInstance* From) const
+{
+	if (Into == From || !CanUse(Into) || !CanUse(From) || Into->GetDefinition() != From->GetDefinition()
+		|| Into->Rounds || From->Rounds || Into->Fragment<UFOLDWeaponFragment>()) return false;
+	const auto* Type = CastChecked<UFOLDItemDefinition>(Into->GetDefinition());
+	FFOLDRuleScope Scope(GetTypedOuter<UFOLDCharacterInstance>());
+	return !Type->bProtectedCargo && Into->Quantity > 0 && Into->Quantity <= Type->MaxStackSize && From->Quantity > 0 && From->Quantity <= Type->MaxStackSize - Into->Quantity
+		&& Type->Allows(EFOLDItemOperation::Exchange, Scope);
+}
+
+bool UFOLDInventory::Merge(UFOLDItemInstance* Into, UFOLDItemInstance* From)
+{
+	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
+	if (!Registry || !Registry->Owns(Into) || !Registry->Owns(From) || !CanMerge(Into, From)) return false;
+	const int32 N = From->Quantity;
+	const int32 Index = Detach(*From);
+	if (!Registry->ReleaseItem(From))
+	{
+		Attach(*From, Index);
+		return false;
+	}
+	Into->Quantity += N;
+	return true;
+}
+
+bool UFOLDInventory::Whole(const TArray<UFOLDItemInstance*>& Batch, FFOLDStackSelection& Lines) const
+{
+	for (auto* Item : Batch)
+	{
+		if (!IsValid(Item) || FindStack(Item->GetInstanceID()) != Item || Lines.Contains(Item->GetInstanceID())) return false;
+		Lines.Add(Item->GetInstanceID(), FFOLDStackAmount{Item->Quantity, Item->Quantity});
+	}
+	return true;
+}
+
 bool UFOLDInventory::CanExchange(const UFOLDInventory* Other, const TArray<UFOLDItemInstance*>& Offer,
 	const TArray<UFOLDItemInstance*>& Request) const
+{
+	FFOLDStackSelection Give, Receive;
+	return IsValid(Other) && Whole(Offer, Give) && Other->Whole(Request, Receive) && CanTransfer(Other, Give, Receive);
+}
+
+bool UFOLDInventory::Exchange(UFOLDInventory* Other, const TArray<UFOLDItemInstance*>& Offer,
+	const TArray<UFOLDItemInstance*>& Request)
+{
+	FFOLDStackSelection Give, Receive;
+	return IsValid(Other) && Whole(Offer, Give) && Other->Whole(Request, Receive) && Transfer(Other, Give, Receive);
+}
+
+bool UFOLDInventory::CanTransfer(const UFOLDInventory* Other, const FFOLDStackSelection& Offer,
+	const FFOLDStackSelection& Request) const
 {
 	const auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
 	if (!Registry || !IsValid(Other) || bUpdating || Other->bUpdating || this == Other || (Offer.IsEmpty() && Request.IsEmpty())
 		|| !Registry->Owns(GetTypedOuter<UFOLDCharacterInstance>())
 		|| !Registry->Owns(Other->GetTypedOuter<UFOLDCharacterInstance>())) return false;
-
-	TSet<UFOLDItemInstance*> Seen;
-	auto Validate = [&](const UFOLDInventory& Source, const UFOLDInventory& Recipient,
-		const TArray<UFOLDItemInstance*>& List)
+	auto Validate = [&](const UFOLDInventory& From, const UFOLDInventory& To, const FFOLDStackSelection& Lines)
 	{
-		FFOLDRuleScope Scope(Source.GetTypedOuter<UFOLDCharacterInstance>(), Recipient.GetTypedOuter<UFOLDCharacterInstance>());
-		for (auto* Item : List)
+		FFOLDRuleScope Scope(From.GetTypedOuter<UFOLDCharacterInstance>(), To.GetTypedOuter<UFOLDCharacterInstance>());
+		for (const auto& Pair : Lines)
 		{
-			if (!Registry->Owns(Item) || !Source.CanRemove(Item) || Seen.Contains(Item)) return false;
+			auto* Item = From.FindStack(Pair.Key);
+			if (!Item || !Registry->Owns(Item) || !From.CanRemove(Item) || To.FindStack(Pair.Key)
+				|| !Pair.Value.Matches(Item->Quantity)) return false;
 			const auto* Type = CastChecked<UFOLDItemDefinition>(Item->GetDefinition());
-			if (!Type->Allows(EFOLDItemOperation::Exchange, Scope)) return false;
-			Seen.Add(Item);
+			if (Item->Quantity > Type->MaxStackSize || !Type->Allows(EFOLDItemOperation::Exchange, Scope)
+				|| (Pair.Value.Count < Item->Quantity && !From.CanSplit(Item))) return false;
 		}
 		return true;
 	};
 	return Validate(*this, *Other, Offer) && Validate(*Other, *this, Request);
 }
 
-bool UFOLDInventory::Exchange(UFOLDInventory* Other, const TArray<UFOLDItemInstance*>& Offer,
-	const TArray<UFOLDItemInstance*>& Request)
+bool UFOLDInventory::Transfer(UFOLDInventory* Other, const FFOLDStackSelection& Offer, const FFOLDStackSelection& Request)
 {
-	if (!CanExchange(Other, Offer, Request)) return false;
-
-	// No callbacks or fallible operations between the two transfers.
-	for (auto* Item : Offer)
+	if (!CanTransfer(Other, Offer, Request)) return false;
+	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
+	TGuardValue<bool> SourceLock(bUpdating, true);
+	TGuardValue<bool> RecipientLock(Other->bUpdating, true);
+	struct FLine
 	{
-		Detach(*Item);
-		Other->Attach(*Item);
+		UFOLDInventory& From;
+		UFOLDInventory& To;
+		UFOLDItemInstance* Stack;
+		UFOLDItemInstance* Part;
+	};
+	TArray<FLine> Moves;
+	auto Prepare = [&](UFOLDInventory& From, UFOLDInventory& To, const FFOLDStackSelection& Lines)
+	{
+		for (const auto& Pair : Lines)
+		{
+			auto* Stack = From.FindStack(Pair.Key);
+			if (!Stack || !Pair.Value.Matches(Stack->Quantity)) return false;
+			UFOLDItemInstance* Part = nullptr;
+			if (Pair.Value.Count < Stack->Quantity)
+			{
+				Part = Registry->CreateItem(CastChecked<UFOLDItemDefinition>(Stack->GetDefinition()), Pair.Value.Count);
+				if (!Part) return false;
+			}
+			Moves.Add(FLine{From, To, Stack, Part});
+		}
+		return true;
+	};
+	if (!Prepare(*this, *Other, Offer) || !Prepare(*Other, *this, Request))
+	{
+		for (const auto& Line : Moves)
+			if (Line.Part) verify(Registry->ReleaseItem(Line.Part));
+		return false;
 	}
-	for (auto* Item : Request)
+	// Both sides validated. No allocations in the registry or callbacks between debits.
+	for (const auto& Line : Moves)
 	{
-		Other->Detach(*Item);
-		Attach(*Item);
+		if (Line.Part) Line.Stack->Quantity -= Line.Part->Quantity;
+		else Line.From.Detach(*Line.Stack);
+		Line.To.Attach(Line.Part ? *Line.Part : *Line.Stack);
 	}
 	return true;
 }
