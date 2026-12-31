@@ -11,7 +11,7 @@
 bool UFOLDInventory::CanAccept(const UFOLDItemInstance* Item) const
 {
 	const auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
-	return Registry && Registry->Owns(GetTypedOuter<UFOLDCharacterInstance>()) && Registry->Owns(Item)
+	return !bUpdating && Registry && Registry->Owns(GetTypedOuter<UFOLDCharacterInstance>()) && Registry->Owns(Item)
 		&& !Item->Holder.IsValid() && Item->Quantity > 0 && !Item->bTransferring;
 }
 

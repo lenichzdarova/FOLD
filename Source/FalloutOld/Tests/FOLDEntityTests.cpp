@@ -103,7 +103,10 @@ bool FFOLDEntityRepresentationTest::RunTest(const FString& Parameters)
 			TestFalse(TEXT("Reset cannot orphan a live actor"), Registry->ResetForNewGame());
 			TestFalse(TEXT("Direct add cannot duplicate a ground item"), Character->AddItem(Item));
 			TestNull(TEXT("No second actor"), Spawn->SpawnItem(Item, At));
+			TestFalse(TEXT("Reject stale amount"), Spawn->TakeUnits(First,Character,1,5));
+			TestFalse(TEXT("No target inventory"), Spawn->TakeUnits(First,nullptr,1,4));
 			TestTrue(TEXT("Pick up"), Spawn->PickUpItem(First, Character));
+			TestFalse(TEXT("Repeated pickup"), Spawn->PickUpItem(First, Character));
 			TestNull(TEXT("Inventory needs no actor"), Item->GetRepresentation());
 			TestTrue(TEXT("Owner updated"), Item->GetHolderID() == Character->GetInstanceID());
 			TestNull(TEXT("Wrong owner cannot drop"), Spawn->SpawnItem(Item, At, Other));
@@ -114,6 +117,11 @@ bool FFOLDEntityRepresentationTest::RunTest(const FString& Parameters)
 				TestTrue(TEXT("Same GUID, count and instance"), Second != First && Second->GetItem() == Item &&
 					Registry->FindItem(ID) == Item && Item->GetQuantity() == 4 && !Item->GetHolderID().IsValid());
 				TestEqual(TEXT("No copy left in inventory"), Character->CountItems(Type), int64(0));
+				TestTrue(TEXT("Ownership of drop"), Item->GetDropOwner() == Character->GetInstanceID());
+				TestTrue(TEXT("Pick one"), Spawn->TakeUnits(Second, Other, 1, 4));
+				TestTrue(TEXT("Remainder on map"), Second->GetItem()==Item && Item->GetQuantity()==3
+					&& Other->CountItems(Type)==1 && ID == Item->GetInstanceID());
+				TestFalse(TEXT("Stale selection"), Spawn->TakeUnits(Second, Other, 1, 4));
 				Second->Destroy();
 				TestNull(TEXT("Destroy removes only the representation"), Item->GetRepresentation());
 				TestTrue(TEXT("Instance still registered"), Registry->FindItem(ID) == Item);
@@ -163,6 +171,8 @@ bool FFOLDEntityCompositionTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Both definitions spawn without a subclass"), First && Second)) return false;
 	auto* Combat = World->GetSubsystem<UFOLDCombatSubsystem>();
 	if (!TestNotNull(TEXT("Combat rules"), Combat)) return false;
+	FVector Point;
+	TestFalse(TEXT("No reachable floor"), Spawn->FindDropPoint(*First, Point));
 	TestTrue(TEXT("Before combat"), Combat->CanAct(First));
 	Combat->Encounter = NewObject<UFOLDEncounter>(Combat);
 	Combat->Encounter->Order.Add(UFOLDEncounter::FParticipant{First,false});

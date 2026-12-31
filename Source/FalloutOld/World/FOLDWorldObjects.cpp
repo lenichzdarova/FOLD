@@ -1,4 +1,5 @@
 #include "World/FOLDWorldObjects.h"
+#include "Actions/FOLDTargetAction.h"
 #include "World/FOLDCommunity.h"
 #include "Rules/FOLDRuleScope.h"
 
@@ -155,14 +156,16 @@ void UFOLDWorldInteraction::Gather(const FFOLDInteractionQuery& Query, TArray<FF
 	auto* Source = Cast<AFOLDCharacter>(Query.Interactor.Get());
 	auto* World = Source ? Source->GetWorld() : nullptr;
 	const auto* Modes = World ? World->GetSubsystem<UFOLDPlayModeSubsystem>() : nullptr;
-	if (!Modes || Modes->IsInCombat()) return;
+	if (!Modes) return;
 	if (auto* Pickup = Cast<AFOLDItemActor>(Query.Hit.GetActor()))
 	{
 		auto* Spawns = World->GetSubsystem<UFOLDEntitySpawnSubsystem>();
-		if (Spawns && Spawns->CanPickUpItem(Pickup, Source->CharacterExtension->GetCharacterInstance()))
+		if ((!Modes->IsInCombat() || GetDefault<UFOLDTargetSettings>()->Pickup.bInCombat)
+			&& Spawns && Spawns->CanPickUpItem(Pickup, Source->CharacterExtension->GetCharacterInstance()))
 			Offer(Options, FOLDTags::PickUp, LOCTEXT("PickUp", "Подобрать"));
 		return;
 	}
+	if (Modes->IsInCombat()) return;
 	auto* Other = Cast<AFOLDCharacter>(Query.Hit.GetActor());
 	if (!Other || !Other->CharacterExtension->GetCharacterInstance()) return;
 	if (Other->Health->bDead)

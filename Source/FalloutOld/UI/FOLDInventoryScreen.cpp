@@ -3,6 +3,7 @@
 #include "UI/FOLDInventoryTile.h"
 #include "UI/FOLDRetroCharacter.h"
 #include "Core/FOLDGameplayTags.h"
+#include "UI/FOLDPrimaryGameLayout.h"
 #include "PlayerController/FOLDInteractionPresenter.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Engine/World.h"
@@ -132,6 +133,25 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 		Append(Info,FString::Printf(TEXT("%s × %d"),*ItemName(Item),Item->GetQuantity()),Ivory);
 		if (Bag.CanUse(Item))
 		{
+			Info->AddSlot()[Action(Line(TEXT("Выбросить…"),10,Gold),[this]
+			{
+				auto* Stack = Inspected.Get();
+				if (!Stack) return;
+				ChooseAmount(UFOLDRetroTheme::Get()->Art(Stack->GetDefinition()),Stack->GetQuantity(),[this,ID=Stack->GetInstanceID(),Balance=Stack->GetQuantity()](int32 Count)
+				{
+					auto* OwnerActor = Customer.Get();
+					if (!OwnerActor || OwnerActor!=Selected(*this) || !OwnerActor->GetEntityInstance()) return;
+					FFOLDActionRequest Order;
+					Order.Hit = FHitResult(OwnerActor,nullptr,OwnerActor->GetActorLocation(),FVector::UpVector);
+					Order.Hit.bBlockingHit = true;
+					Order.ActionTag = FOLDTags::Drop;
+					Order.Quantity = Count;
+					Order.ExpectedQuantity = Balance;
+					Order.OwnerID = OwnerActor->GetEntityInstance()->GetInstanceID();
+					Order.ItemID = ID;
+					Dispatch(Order,false);
+				});
+			})];
 			Info->AddSlot()[Action(Line(TEXT("Передать спутнику…"),10,Gold),[this]
 			{
 				auto* Stack = Inspected.Get();
@@ -210,4 +230,34 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 	C.Key(306,339,75,23,TEXT("ТАЙМЕР"),[this]{ Navigate(EPage::Timer); },Item!=nullptr);
 	C.RedKey(358,315,120,TEXT("ГОТОВО"),[this]{ Back(); });
 	Display(C);
+}
+
+void UFOLDCharacterScreen::PickUp(APlayerController* Controller, AFOLDCharacter* Actor, FFOLDActionRequest Order)
+{
+	auto* Root = UPrimaryGameLayout::GetPrimaryGameLayout(Controller);
+	auto* Ground = Cast<AFOLDItemActor>(Order.Hit.GetActor());
+	auto* Item = Ground ? Ground->GetItem() : nullptr;
+	if (!Actor || !Item || !Root || !Actor->GetEntityInstance()) return;
+	Order.ItemID = Order.TargetID = Item->GetInstanceID();
+	Order.PerformerID = Actor->GetEntityInstance()->GetInstanceID();
+	Order.ExpectedQuantity = Item->GetQuantity();
+	Order.RequestID = FGuid::NewGuid();
+	Root->PushWidgetToLayerStack<UFOLDCharacterScreen>(FOLDTags::LayerMenu, StaticClass(),
+		[Actor,Order,Icon=UFOLDRetroTheme::Get()->Art(Item->GetDefinition())](UFOLDCharacterScreen& Screen)
+		{
+			Screen.Page = EPage::Amount;
+			Screen.Customer = Actor;
+			Screen.AmountIcon = Icon;
+			Screen.AmountStock = Screen.AmountMax = Order.ExpectedQuantity;
+			Screen.AmountValue = 1;
+			Screen.AcceptAmount = [Weak=TWeakObjectPtr<UFOLDCharacterScreen>(&Screen),Order](int32 Count) mutable
+			{
+				if (!Weak.IsValid() || !Weak->IsActivated()) return;
+				Order.Quantity = Count;
+				auto* User = Weak->Customer.Get();
+				if (!User || User != Selected(*Weak.Get())) return;
+				Weak->DeactivateWidget();
+				User->Hero->Submit(Order);
+			};
+		});
 }

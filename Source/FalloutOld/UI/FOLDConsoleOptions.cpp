@@ -193,8 +193,17 @@ void UFOLDCharacterScreen::Auxiliary()
 			if (!AcceptAmount || AmountValue <= 0 || AmountValue > AmountMax) return;
 			auto Accept = MoveTemp(AcceptAmount);
 			const int32 Count = AmountValue;
-			Back();
-			if (IsActivated()) Accept(Count);
+			if (!Previous.IsEmpty())
+			{
+				Back();
+				if (IsActivated()) Accept(Count);
+			}
+			else
+			{
+				// A world pickup must return control before its approach can be cancelled.
+				AcceptAmount = Accept;
+				Accept(Count);
+			}
 		});
 	}
 	else

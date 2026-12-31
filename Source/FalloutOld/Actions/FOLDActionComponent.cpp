@@ -160,6 +160,14 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request, FFO
 			if (!Actor || !MeetsRule(Request.ActionTag, Scope) || (Modes->IsInCombat() && !Rule->bInCombat))
 				return EFOLDActionResult::RequirementsNotMet;
 			View.ActionAP = Modes->IsInCombat() ? Rule->AP : 0;
+			if (Rule->Operation == EFOLDTargetOperation::Pickup && !Request.ItemID.IsValid())
+			{
+				auto* Ground = Cast<AFOLDItemActor>(Target);
+				const auto* Item = Ground ? Ground->GetItem() : nullptr;
+				if (!Item) return EFOLDActionResult::InvalidTarget;
+				Request.ItemID = Item->GetInstanceID();
+				Request.ExpectedQuantity = Request.Quantity = Item->GetQuantity();
+			}
 			const auto Check = Rule->Check(*Actor, Request, View);
 			if (Check != EFOLDActionResult::Success) return Check;
 			Request.Choice.Action = Request.ActionTag;

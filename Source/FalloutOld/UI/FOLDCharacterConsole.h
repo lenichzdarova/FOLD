@@ -84,6 +84,7 @@ class FALLOUTOLD_API UFOLDCharacterScreen : public UFOLDMenuScreen
 public:
 	static void Open(APlayerController* Controller, EFOLDConsolePage Page,
 		EFOLDCombatAction Mode = EFOLDCombatAction::Default);
+	static void PickUp(APlayerController* Controller, AFOLDCharacter* Actor, FFOLDActionRequest Order);
 	static void OpenTransfer(APlayerController* Controller, const FFOLDActionRequest& Order);
 	static void OpenDraft(APlayerController* Controller, UFOLDCharacterDefinition& Type);
 	static bool OpenExchange(APlayerController& Controller, AFOLDCharacter& Actor, AActor& Target, bool bTrade);

@@ -27,6 +27,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Entity")
 	bool PickUpItem(AFOLDItemActor* Source, UFOLDCharacterInstance* Recipient);
+	bool TakeUnits(AFOLDItemActor* Source, UFOLDCharacterInstance* Recipient, int32 Count, int32 Observed);
+	bool FindDropPoint(AFOLDCharacter& Actor, FVector& Out) const;
+	bool CanDrop(AFOLDCharacter& Actor, UFOLDItemInstance* Stack, int32 Count, int32 Observed, FVector& Out) const;
+	bool Drop(AFOLDCharacter& Actor, UFOLDItemInstance* Stack, int32 Count, int32 Observed);
 
 	UFUNCTION(BlueprintPure, Category="Entity")
 	bool CanPickUpItem(AFOLDItemActor* Source, UFOLDCharacterInstance* Recipient) const;

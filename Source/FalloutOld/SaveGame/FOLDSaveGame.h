@@ -66,6 +66,9 @@ struct FFOLDSavedItem
 
 	UPROPERTY()
 	FName GroundMap;
+
+	UPROPERTY()
+	FGuid DroppedBy;
 };
 
 UCLASS()
@@ -74,7 +77,7 @@ class FALLOUTOLD_API UFOLDSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 9;
+	static constexpr int32 CurrentVersion = 10;
 
 	UPROPERTY()
 	int32 Version = 0;

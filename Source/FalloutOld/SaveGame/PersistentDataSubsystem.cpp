@@ -104,6 +104,7 @@ bool UPersistentDataSubsystem::Capture(UFOLDSaveGame& Save)
 			Record.Quantity = Item->Quantity;
 			Record.Rounds = Item->Rounds;
 			Record.GroundMap = Item->GroundMap;
+			Record.DroppedBy = Item->DroppedBy;
 		}
 		else return false;
 	}
@@ -162,6 +163,7 @@ bool UPersistentDataSubsystem::StageEntities(const UFOLDSaveGame& Save)
 			Item->Rounds = Record.Rounds;
 		}
 		Item->GroundMap = Record.GroundMap;
+		Item->DroppedBy = Record.DroppedBy;
 	}
 	for (const auto& Pair : Save.Characters)
 	{

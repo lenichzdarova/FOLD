@@ -79,6 +79,7 @@ public:
 	int32 GetRounds() const { return Rounds; }
 	int32 GetQuantity() const { return Quantity; }
 	FGuid GetHolderID() const { return Holder; }
+	FGuid GetDropOwner() const { return DroppedBy; }
 	virtual bool CanRepresentInWorld() const override { return !Holder.IsValid() && Quantity > 0; }
 
 private:
@@ -102,6 +103,10 @@ private:
 	UPROPERTY(SaveGame)
 	FName GroundMap;
 
+	// Only dynamic drops carry an owner. Placed objects retain their authored identity.
+	UPROPERTY(SaveGame)
+	FGuid DroppedBy;
+
 	bool bTransferring = false;
 };
 
@@ -115,6 +120,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, Category="Item")
 	TObjectPtr<UStaticMeshComponent> DisplayMesh;
+
+	UPROPERTY(EditDefaultsOnly, Category="Item")
+	TObjectPtr<UStaticMesh> DropMesh;
 
 	virtual UFOLDEntityInstance* GetEntityInstance() const override;
 

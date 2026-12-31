@@ -38,6 +38,7 @@ namespace FOLDTags
 	UE_DEFINE_GAMEPLAY_TAG(MoveToLocation, "GameplayAbilities.Ability.MoveToLocation");
 	UE_DEFINE_GAMEPLAY_TAG(Interact, "GameplayAbilities.Ability.Interact");
 	UE_DEFINE_GAMEPLAY_TAG(Player, "Actors.Player");
+	UE_DEFINE_GAMEPLAY_TAG(Drop, "Interaction.Type.Drop");
 	UE_DEFINE_GAMEPLAY_TAG(Give, "Interaction.Type.Give");
 	UE_DEFINE_GAMEPLAY_TAG(UseOn, "Interaction.Type.UseOn");
 	UE_DEFINE_GAMEPLAY_TAG(Use, "Interaction.Type.Use");

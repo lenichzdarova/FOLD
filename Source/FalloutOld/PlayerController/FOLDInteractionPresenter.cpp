@@ -245,7 +245,7 @@ void UFOLDInteractionPresenter::Select(int32 Index)
 			});
 		return;
 	}
-	if (UFOLDTargetSettings::Find(Choice.Action))
+	if (Choice.Action != FOLDTags::PickUp && UFOLDTargetSettings::Find(Choice.Action))
 	{
 		FFOLDActionRequest Order;
 		Order.ActionTag = Choice.Action;
@@ -288,6 +288,12 @@ void UFOLDInteractionPresenter::SendCommand(const FFOLDInteractionOption* Choice
 	if (!Choice && Encounter && Encounter->IsHostile(Hero->GetOwner(), Focus.Hit.GetActor()))
 		Request.ActionTag = FOLDTags::Attack;
 	if (Choice) Request.Choice = *Choice;
+	if (Request.ActionTag == FOLDTags::PickUp)
+	{
+		auto* Ground = Cast<AFOLDItemActor>(Request.Hit.GetActor());
+		if (Ground && Ground->GetItem() && Ground->GetItem()->GetQuantity()>1)
+			return UFOLDCharacterScreen::PickUp(Cast<APlayerController>(GetOwner()),Cast<AFOLDCharacter>(Hero->GetOwner()),Request);
+	}
 	const auto* PC = Cast<APlayerController>(GetOwner());
 	const bool bQueue = PC && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
 	if (!Hero->Submit(Request, bQueue).IsValid())

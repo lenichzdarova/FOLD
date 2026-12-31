@@ -308,10 +308,10 @@ void UFOLDCharacterScreen::Dispatch(FFOLDActionRequest Request, bool bClose)
 	auto* Actor = Customer.Get();
 	if (!Actor || Actor != Selected(*this) || Pending.IsValid()) return;
 	Request.RequestID = FGuid::NewGuid();
-	const auto Check = Actor->Actions->Evaluate(Request);
-	if (Check!=EFOLDActionResult::Success)
+	const auto Estimate = Actor->Actions->Preview(Request);
+	if (Estimate.Result!=EFOLDActionResult::Success)
 	{
-		Message = Title(Check);
+		Message = Estimate.Reason;
 		return Refresh();
 	}
 	Pending = Request.RequestID;

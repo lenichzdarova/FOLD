@@ -143,6 +143,11 @@ bool UFOLDSaveGame::Migrate()
 		for (auto& Pair : Characters) Pair.Value.Resources.Treatment.Reset();
 		Version = 9;
 	}
+	if (Version == 9)
+	{
+		for (auto& Pair : Items) Pair.Value.DroppedBy.Invalidate();
+		Version = 10;
+	}
 	return Version == CurrentVersion;
 }
 
@@ -203,6 +208,7 @@ bool UFOLDSaveGame::ValidateReferences() const
 	for (const auto& Pair : Items)
 	{
 		if (!Pair.Key.IsValid() || !Pair.Value.Definition.ID.IsValid() || Pair.Value.Quantity <= 0 || Pair.Value.Rounds < 0
+			|| (Pair.Value.DroppedBy.IsValid() && (!Characters.Contains(Pair.Value.DroppedBy) || Pair.Value.GroundMap.IsNone()))
 			|| Placed.Contains(Pair.Key) != !Pair.Value.GroundMap.IsNone()) return false;
 	}
 	return true;

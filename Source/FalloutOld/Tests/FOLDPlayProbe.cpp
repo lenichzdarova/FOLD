@@ -525,6 +525,27 @@ namespace FOLDPlayProbe
 			UE_LOG(LogTemp,Display,TEXT("FOLD probe mode changed=%d combat=%d"), bChanged,Modes->IsInCombat());
 			return;
 		}
+		if (Op == TEXT("UnloadTest"))
+		{
+			auto& Bag = *Hero->CharacterExtension->GetCharacterInstance()->Inventory;
+			auto* Weapon = Bag.Gear().Weapon();
+			const bool bReady = Weapon && Bag.Fire(Weapon,1) && Bag.Unequip(Bag.Gear().SlotOf(Weapon));
+			UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 weapon prepared=%d"), bReady);
+			return;
+		}
+		if (Op == TEXT("Ledger"))
+		{
+			for (TActorIterator<AFOLDItemActor> It(World); It; ++It)
+			{
+				auto* Ground = It->GetItem();
+				if (!Ground) continue;
+				FVector2D Screen;
+				PC->ProjectWorldLocationToScreen(It->GetActorLocation(), Screen, true);
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 ground %s x%d +%d %s owner=%s screen=%s"),
+					*GetNameSafe(Ground->GetDefinition()), Ground->GetQuantity(), Ground->GetRounds(),
+					*Ground->GetInstanceID().ToString(), *Ground->GetDropOwner().ToString(), *Screen.ToString());
+			}
+		}
 		if (Op == TEXT("Ledger") || (Op == TEXT("Wound") && Args.Num() >= 3))
 		{
 			for (TActorIterator<AFOLDCharacter> It(World); It; ++It)

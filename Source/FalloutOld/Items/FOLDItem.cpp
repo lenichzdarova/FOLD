@@ -1,6 +1,8 @@
 #include "Items/FOLDItem.h"
 
 #include "Components/SceneComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/FOLDLog.h"
 #include "Core/Misc/FOLDStatics.h"
@@ -30,6 +32,8 @@ AFOLDItemActor::AFOLDItemActor()
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 	DisplayMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DisplayMesh"));
 	DisplayMesh->SetupAttachment(GetRootComponent());
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Parcel(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	DropMesh = Parcel.Object;
 	DisplayMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	DisplayMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
 	DisplayMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
@@ -57,6 +61,11 @@ bool AFOLDItemActor::AssignItem(UFOLDItemInstance* Candidate)
 	if (!EntityExtension->Bind(Candidate)) return false;
 	ItemDefinition = Cast<UFOLDItemDefinition>(Candidate->GetDefinition());
 	Candidate->GroundMap = Map;
+	if (!DisplayMesh->GetStaticMesh() && DropMesh)
+	{
+		DisplayMesh->SetStaticMesh(DropMesh);
+		DisplayMesh->SetRelativeScale3D(FVector(.38,.28,.18));
+	}
 	return true;
 }
 
@@ -84,7 +93,11 @@ void AFOLDItemActor::BeginPlay()
 void AFOLDItemActor::Destroyed()
 {
 	// A deferred spawn can be destroyed before components have entered BeginPlay.
-	if (auto* Bound = GetItem()) Bound->GroundMap = NAME_None;
+	if (auto* Bound = GetItem())
+	{
+		Bound->GroundMap = NAME_None;
+		Bound->DroppedBy.Invalidate();
+	}
 	EntityExtension->Unbind();
 	Super::Destroyed();
 }

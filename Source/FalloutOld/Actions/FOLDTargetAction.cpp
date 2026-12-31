@@ -9,12 +9,15 @@
 #include "Items/FOLDItemFragments.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "Engine/World.h"
+#include "Entities/FOLDEntitySpawnSubsystem.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "World/FOLDWorldObjects.h"
 
 const FFOLDTargetRule* UFOLDTargetSettings::Find(FGameplayTag Tag)
 {
+	if (Tag == FOLDTags::Drop) return &GetDefault<UFOLDTargetSettings>()->Drop;
+	if (Tag == FOLDTags::PickUp) return &GetDefault<UFOLDTargetSettings>()->Pickup;
 	if (Tag == FOLDTags::Give) return &GetDefault<UFOLDTargetSettings>()->Give;
 	if (Tag == FOLDTags::UseOn) return &GetDefault<UFOLDTargetSettings>()->UseOn;
 	return GetDefault<UFOLDTargetSettings>()->Skills.FindByPredicate([Tag](const auto& Rule) { return Rule.Action == Tag; });
@@ -46,6 +49,26 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 {
 	auto* Target = Request.Hit.GetActor();
 	const auto* User = Actor.CharacterExtension->GetCharacterInstance();
+	if (User && Operation == EFOLDTargetOperation::Drop)
+	{
+		FVector Point;
+		auto* Spawns = Actor.GetWorld()->GetSubsystem<UFOLDEntitySpawnSubsystem>();
+		auto* Item = User->Inventory->FindStack(Request.ItemID);
+		if (Spawns && Target == &Actor && User->GetInstanceID() == Request.OwnerID
+			&& Spawns->CanDrop(Actor, Item, Request.Quantity, Request.ExpectedQuantity, Point)) return EFOLDActionResult::Success;
+		View.Reason = TEXT("Предмет защищён, надет или рядом нет места");
+		return EFOLDActionResult::RequirementsNotMet;
+	}
+	if (User && Operation == EFOLDTargetOperation::Pickup)
+	{
+		auto* Ground = Cast<AFOLDItemActor>(Target);
+		const auto* Item = Ground ? Ground->GetItem() : nullptr;
+		auto* Spawns = Actor.GetWorld()->GetSubsystem<UFOLDEntitySpawnSubsystem>();
+		return Item && Item->GetInstanceID()==Request.ItemID
+			&& FFOLDStackAmount{Request.Quantity,Request.ExpectedQuantity}.Matches(Item->GetQuantity())
+			&& Spawns && Spawns->CanPickUpItem(Ground, Actor.CharacterExtension->GetCharacterInstance())
+			? EFOLDActionResult::Success : EFOLDActionResult::InvalidTarget;
+	}
 	if (IsMedical()) return FOLDTreatment::Check(Actor, Request, *this, View);
 	if (!User || !Supports(Target)) return EFOLDActionResult::InvalidTarget;
 	if (Operation == EFOLDTargetOperation::Transfer)
@@ -102,6 +125,15 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 
 EFOLDActionResult FFOLDTargetRule::Apply(AFOLDCharacter& Actor, const FFOLDActionRequest& Request, const FFOLDActionPreview& View) const
 {
+	if (Operation == EFOLDTargetOperation::Drop || Operation == EFOLDTargetOperation::Pickup)
+	{
+		auto* Spawns = Actor.GetWorld()->GetSubsystem<UFOLDEntitySpawnSubsystem>();
+		auto* User = Actor.CharacterExtension->GetCharacterInstance();
+		const bool bDone = Operation == EFOLDTargetOperation::Drop
+			? Spawns->Drop(Actor,User->Inventory->FindStack(Request.ItemID),Request.Quantity,Request.ExpectedQuantity)
+			: Spawns->TakeUnits(Cast<AFOLDItemActor>(Request.Hit.GetActor()),User,Request.Quantity,Request.ExpectedQuantity);
+		return bDone ? EFOLDActionResult::Success : EFOLDActionResult::RequirementsNotMet;
+	}
 	if (Operation == EFOLDTargetOperation::Transfer)
 	{
 		auto* Recipient = CastChecked<AFOLDCharacter>(Request.Hit.GetActor());
