@@ -80,6 +80,7 @@ EXPECTED_TESTS = {
     "FOLD.Character.PartyIdentity",
     "FOLD.Character.PartyCapacity",
     "FOLD.Character.PartyGroups",
+    "FOLD.Character.Handover",
     "FOLD.Character.Registry",
     "FOLD.Character.FeatureAssembly",
     "FOLD.Character.FeatureRules",

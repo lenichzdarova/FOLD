@@ -15,6 +15,7 @@
 #include "GameplayActors/FOLDCharacter.h"
 #include "InputCoreTypes.h"
 #include "PlayerController/FOLDSelectionComponent.h"
+#include "PlayerController/FOLDInteractionPresenter.h"
 #include "Rendering/DrawElements.h"
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "UI/FOLDInteractionPopup.h"
@@ -303,6 +304,15 @@ namespace
 			const FRow* Row = Layout.Hit(Start);
 			const int32 Button = Layout.Button(Start);
 			if (!Row && Button == INDEX_NONE) return FReply::Unhandled();
+			if (auto* Aim = PC.IsValid() ? PC->FindComponentByClass<UFOLDInteractionPresenter>() : nullptr)
+			{
+				if (Aim->Aimed().ActionTag == FOLDTags::Give)
+				{
+					if (E.GetEffectingButton() == EKeys::RightMouseButton) Aim->StopAiming();
+					else if (Row && E.GetEffectingButton() == EKeys::LeftMouseButton) Aim->ChooseRecipient(Row->ID);
+					return FReply::Handled();
+				}
+			}
 			if (!Allowed()) return FReply::Handled();
 			if (E.GetEffectingButton() == EKeys::RightMouseButton && Row) OpenMenu(*Team,Row->ID,E.GetScreenSpacePosition());
 			if (E.GetEffectingButton() != EKeys::LeftMouseButton) return FReply::Handled();

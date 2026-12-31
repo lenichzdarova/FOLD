@@ -87,6 +87,7 @@ public:
 
 private:
 	friend class UFOLDGameplayAbilityCombat;
+	friend class FFOLDEntityCompositionTest;
 	EFOLDActionResult Execute(AFOLDCharacter* Source, AFOLDCharacter* Target, const FFOLDCombatChoice& Choice);
 	using FParticipant = UFOLDEncounter::FParticipant;
 

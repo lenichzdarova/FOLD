@@ -130,6 +130,22 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 	if (Item)
 	{
 		Append(Info,FString::Printf(TEXT("%s × %d"),*ItemName(Item),Item->GetQuantity()),Ivory);
+		if (Bag.CanUse(Item))
+		{
+			Info->AddSlot()[Action(Line(TEXT("Передать спутнику…"),10,Gold),[this]
+			{
+				auto* Stack = Inspected.Get();
+				auto* AimMode = GetOwningPlayer()->FindComponentByClass<UFOLDInteractionPresenter>();
+				if (!Stack || !AimMode) return;
+				FFOLDActionRequest Order;
+				Order.ActionTag = FOLDTags::Give;
+				Order.ItemID = Stack->GetInstanceID();
+				Order.OwnerID = Stack->GetHolderID();
+				Order.ExpectedQuantity = Stack->GetQuantity();
+				DeactivateWidget();
+				AimMode->Aim(Order);
+			})];
+		}
 		for (const auto& Other : Bag.Items())
 		{
 			if (!Bag.CanMerge(Item, Other)) continue;

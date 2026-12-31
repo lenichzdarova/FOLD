@@ -2,6 +2,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Character/FOLDCharacterBody.h"
+#include "Combat/FOLDCombatSubsystem.h"
+#include "Actions/FOLDTargetAction.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -159,6 +161,22 @@ bool FFOLDEntityCompositionTest::RunTest(const FString& Parameters)
 	auto* First = Spawn->SpawnCharacter(Standard, nullptr, FTransform::Identity);
 	auto* Second = Spawn->SpawnCharacter(Small, nullptr, FTransform(FVector(300, 0, 0)));
 	if (!TestTrue(TEXT("Both definitions spawn without a subclass"), First && Second)) return false;
+	auto* Combat = World->GetSubsystem<UFOLDCombatSubsystem>();
+	if (!TestNotNull(TEXT("Combat rules"), Combat)) return false;
+	TestTrue(TEXT("Before combat"), Combat->CanAct(First));
+	Combat->Encounter = NewObject<UFOLDEncounter>(Combat);
+	Combat->Encounter->Order.Add(UFOLDEncounter::FParticipant{First,false});
+	Combat->Encounter->Order.Add(UFOLDEncounter::FParticipant{Second,false});
+	Combat->Encounter->Advance();
+	TestTrue(TEXT("Turn assigned"), Combat->GetActive()==First);
+	TestFalse(TEXT("Another turn blocks commands before approach"), Combat->CanAct(Second));
+	Combat->Encounter->Advance();
+	TestTrue(TEXT("Next participant"), Combat->GetActive()==Second);
+	TestFalse(TEXT("Lost turn blocks completion"), Combat->CanAct(First));
+	Combat->Encounter = nullptr;
+	const auto& Give = GetDefault<UFOLDTargetSettings>()->Give;
+	TestFalse(TEXT("Missing actor"), Give.Supports(nullptr));
+	TestFalse(TEXT("Non-party actor"), Give.Supports(Second));
 	TestTrue(TEXT("Shared representation class"), First->GetClass() == AFOLDCharacter::StaticClass()
 		&& Second->GetClass() == First->GetClass());
 	TestTrue(TEXT("Existing definitions keep original proportions"), First->GetCapsuleComponent()->GetUnscaledCapsuleRadius() == 40.f

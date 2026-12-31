@@ -4,6 +4,7 @@
 #include "Actions/FOLDActionComponent.h"
 #include "Actions/FOLDUseItem.h"
 #include "Core/FOLDGameplayTags.h"
+#include "Core/Misc/FOLDStatics.h"
 #include "Items/FOLDItem.h"
 #include "Items/FOLDItemFragments.h"
 #include "Combat/FOLDCombatSubsystem.h"
@@ -14,12 +15,21 @@
 
 const FFOLDTargetRule* UFOLDTargetSettings::Find(FGameplayTag Tag)
 {
+	if (Tag == FOLDTags::Give) return &GetDefault<UFOLDTargetSettings>()->Give;
 	if (Tag == FOLDTags::UseOn) return &GetDefault<UFOLDTargetSettings>()->UseOn;
 	return GetDefault<UFOLDTargetSettings>()->Skills.FindByPredicate([Tag](const auto& Rule) { return Rule.Action == Tag; });
 }
 
 bool FFOLDTargetRule::Supports(AActor* Target) const
 {
+	if (Operation == EFOLDTargetOperation::Transfer)
+	{
+		auto* Other = Cast<AFOLDCharacter>(Target);
+		const auto* Party = UFOLDStatics::GetPlayerParty(Target);
+		return Party && Other && !Other->Health->bDead && Other->GetEntityInstance()
+			&& Party->ContainsMember(Other->GetEntityInstance()->GetInstanceID())
+			&& UFOLDStatics::PartyActor(Other, Other->GetEntityInstance()->GetInstanceID()) == Other;
+	}
 	if (IsMedical())
 	{
 		auto* Patient = Cast<AFOLDCharacter>(Target);
@@ -38,6 +48,25 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 	const auto* User = Actor.CharacterExtension->GetCharacterInstance();
 	if (IsMedical()) return FOLDTreatment::Check(Actor, Request, *this, View);
 	if (!User || !Supports(Target)) return EFOLDActionResult::InvalidTarget;
+	if (Operation == EFOLDTargetOperation::Transfer)
+	{
+		auto* Recipient = CastChecked<AFOLDCharacter>(Target);
+		const auto* Party = UFOLDStatics::GetPlayerParty(&Actor);
+		if (!Party || !Party->CanHandOver(Request.OwnerID, Recipient->GetEntityInstance()->GetInstanceID())
+			|| User->GetInstanceID() != Request.OwnerID
+			|| UFOLDStatics::PartyActor(&Actor, Request.OwnerID) != &Actor) return EFOLDActionResult::InvalidTarget;
+		const auto* Other = Recipient->CharacterExtension->GetCharacterInstance();
+		FFOLDStackSelection Offer;
+		Offer.Add(Request.ItemID, FFOLDStackAmount{Request.Quantity, Request.ExpectedQuantity});
+		auto* Stack = User->Inventory->FindStack(Request.ItemID);
+		if (!Other || !Stack || CastChecked<UFOLDItemDefinition>(Stack->GetDefinition())->bProtectedCargo
+			|| !User->Inventory->CanTransfer(Other->Inventory, Offer, {}))
+		{
+			View.Reason = TEXT("Предмет изменился, надет или защищён");
+			return EFOLDActionResult::RequirementsNotMet;
+		}
+		return EFOLDActionResult::Success;
+	}
 	if (Operation == EFOLDTargetOperation::UseOn)
 	{
 		auto* Item = User->Inventory->FindStack(Request.ItemID);
@@ -73,6 +102,15 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 
 EFOLDActionResult FFOLDTargetRule::Apply(AFOLDCharacter& Actor, const FFOLDActionRequest& Request, const FFOLDActionPreview& View) const
 {
+	if (Operation == EFOLDTargetOperation::Transfer)
+	{
+		auto* Recipient = CastChecked<AFOLDCharacter>(Request.Hit.GetActor());
+		auto* Other = Recipient->CharacterExtension->GetCharacterInstance();
+		FFOLDStackSelection Offer;
+		Offer.Add(Request.ItemID, FFOLDStackAmount{Request.Quantity, Request.ExpectedQuantity});
+		return Other && Actor.CharacterExtension->GetCharacterInstance()->Inventory->Transfer(Other->Inventory, Offer, {})
+			? EFOLDActionResult::Success : EFOLDActionResult::RequirementsNotMet;
+	}
 	if (IsMedical()) return FOLDTreatment::Apply(Actor, Request, *this, View);
 	if (Operation == EFOLDTargetOperation::UseOn)
 	{

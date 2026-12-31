@@ -6,6 +6,8 @@
 #include "Actions/FOLDTargetAction.h"
 #include "Actions/FOLDTreatment.h"
 #include "UI/FOLDTreatmentScreen.h"
+#include "UI/FOLDCharacterConsole.h"
+#include "Core/Misc/FOLDStatics.h"
 #include "UI/FOLDRetroCharacter.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -107,11 +109,35 @@ bool UFOLDInteractionPresenter::UpdateAim(const FFOLDInteractionQuery& Query, FS
 	return EstimateView.Result == EFOLDActionResult::Success;
 }
 
+bool UFOLDInteractionPresenter::ChooseRecipient(FGuid ID)
+{
+	if (Pending.ActionTag != FOLDTags::Give) return false;
+	auto* Recipient = UFOLDStatics::PartyActor(this, ID);
+	if (!Recipient || Recipient->Health->bDead || ID == Pending.PerformerID)
+	{
+		ShowNotice(FText::FromString(TEXT("Выберите другого живого участника отряда")));
+		return true;
+	}
+	auto Order = Pending;
+	Order.TargetID = ID;
+	Order.Hit = FHitResult(Recipient, nullptr, Recipient->GetActorLocation(), FVector::UpVector);
+	Order.Hit.bBlockingHit = true;
+	StopAiming();
+	UFOLDCharacterScreen::OpenTransfer(Cast<APlayerController>(GetOwner()), Order);
+	return true;
+}
+
 void UFOLDInteractionPresenter::PrimaryAction()
 {
 	if (!SnapshotFocus()) return;
 	if (IsAiming())
 	{
+		if (Pending.ActionTag == FOLDTags::Give)
+		{
+			auto* Recipient = Cast<AFOLDCharacter>(Focus.Hit.GetActor());
+			ChooseRecipient(Recipient && Recipient->GetEntityInstance() ? Recipient->GetEntityInstance()->GetInstanceID() : FGuid());
+			return;
+		}
 		if (EstimateView.Result != EFOLDActionResult::Success)
 			return ShowNotice(FText::FromString(EstimateView.Reason));
 		auto Request = Pending;

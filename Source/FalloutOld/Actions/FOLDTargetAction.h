@@ -13,7 +13,7 @@ struct FFOLDActionRequest;
 UENUM()
 enum class EFOLDTargetOperation : uint8
 {
-	Unlock, UseOn, FirstAid, Surgery
+	Unlock, UseOn, FirstAid, Surgery, Transfer
 };
 
 USTRUCT()
@@ -74,6 +74,9 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category="Actions")
 	FFOLDTargetRule UseOn;
+
+	UPROPERTY(Config, EditAnywhere, Category="Actions")
+	FFOLDTargetRule Give;
 
 	static const FFOLDTargetRule* Find(FGameplayTag Tag);
 };

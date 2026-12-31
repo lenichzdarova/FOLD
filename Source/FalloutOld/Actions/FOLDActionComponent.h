@@ -71,6 +71,9 @@ struct FALLOUTOLD_API FFOLDActionRequest
 	int32 Quantity = 1;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
+	int32 ExpectedQuantity = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
 	EFOLDBodyPart Zone = EFOLDBodyPart::Torso;
 
 	bool bPlayerOrder = false;

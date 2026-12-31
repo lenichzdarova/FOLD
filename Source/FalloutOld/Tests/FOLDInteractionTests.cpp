@@ -162,6 +162,14 @@ bool FFOLDInteractionCompletionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Late callback cannot finish another use of the same handle"), Actions->GetActiveID() == Next);
 	Actions->OnAbilityEnded(End, Next);
 	Actions->OnAbilityEnded(End, Next);
+	Actions->Active.RequestID = FGuid::NewGuid();
+	Actions->Active.ActionTag = FOLDTags::Give;
+	Actions->TrackInteraction(*Target, Inspect.Handle);
+	const auto Pending = Actions->GetActiveID();
+	Actions->OnExecutorEndPlay(nullptr, EEndPlayReason::Destroyed);
+	TestFalse(TEXT("Loss of executor invalidates receipt"), Actions->GetActiveID().IsValid());
+	Actions->OnAbilityEnded(End, Pending);
+	TestFalse(TEXT("Callback after destruction ignored"), Actions->GetActiveID().IsValid());
 	TestTrue(TEXT("First client token"), Actions->Remember(ID));
 	TestFalse(TEXT("Duplicate token rejected"), Actions->Remember(ID));
 	FFOLDActionPreview View;

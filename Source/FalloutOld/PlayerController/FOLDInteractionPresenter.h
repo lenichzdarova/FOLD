@@ -21,6 +21,7 @@ public:
 	FChanged OnTargetChanged;
 	void Aim(FFOLDActionRequest Order);
 	void StopAiming();
+	bool ChooseRecipient(FGuid ID);
 	bool IsAiming() const { return Pending.ActionTag.IsValid(); }
 	bool UpdateAim(const FFOLDInteractionQuery& Query, FString& Hint);
 	const FFOLDActionRequest& Aimed() const { return Pending; }

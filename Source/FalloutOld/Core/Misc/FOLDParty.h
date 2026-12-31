@@ -24,6 +24,11 @@ public:
 	UFUNCTION(BlueprintPure, Category="Party")
 	bool ContainsMember(FGuid ID) const { return Members.Contains(ID); }
 
+	bool CanHandOver(FGuid From, FGuid To) const
+	{
+		return From != To && ContainsMember(From) && ContainsMember(To) && Available(From) && Available(To);
+	}
+
 	UFUNCTION(BlueprintPure, Category="Party")
 	TArray<FGuid> GetMembers() const { return Members; }
 

@@ -4,6 +4,31 @@
 #include "Core/Misc/FOLDParty.h"
 #include "Misc/AutomationTest.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDPartyHandoverTest, "FOLD.Character.Handover",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDPartyHandoverTest::RunTest(const FString& Parameters)
+{
+	auto* Party = NewObject<UFOLDParty>();
+	const FGuid Player = FGuid::NewGuid(), First = FGuid::NewGuid(), Second = FGuid::NewGuid();
+	Party->BindPlayer(Player);
+	TestFalse(TEXT("Not in the party"), Party->CanHandOver(Player, First));
+	Party->AddMember(First);
+	Party->AddMember(Second);
+	Party->Detach(Second);
+	const auto Revision = Party->GetRevision();
+	TestFalse(TEXT("Self"), Party->CanHandOver(Player, Player));
+	TestTrue(TEXT("Across groups"), Party->CanHandOver(First, Second));
+	TestTrue(TEXT("No selection or group change"), Party->GetRevision() == Revision && Party->GetOrder().Active == Player);
+	Party->UpdateUnavailable({Second});
+	TestFalse(TEXT("Unavailable"), Party->CanHandOver(First, Second));
+	Party->UpdateUnavailable({});
+	TestTrue(TEXT("Back"), Party->CanHandOver(First, Second));
+	Party->RemoveMember(Second);
+	TestFalse(TEXT("Recipient left"), Party->CanHandOver(First, Second));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDPartyGroupsTest, "FOLD.Character.PartyGroups",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

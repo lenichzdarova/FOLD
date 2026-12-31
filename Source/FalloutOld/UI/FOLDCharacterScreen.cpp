@@ -156,7 +156,16 @@ void UFOLDCharacterScreen::Observe()
 {
 	if (!IsActivated() || DraftType) return;
 	auto* Actor = Selected(*this);
-	if (Page==EPage::Barter || Page==EPage::Loot)
+	if (Page==EPage::Transfer || (Page==EPage::Amount && Previous.Contains(EPage::Transfer)))
+	{
+		auto* To = Cast<AFOLDCharacter>(Partner.Get());
+		const auto* Party = UFOLDStatics::GetPlayerParty(this);
+		if (!Party || !Actor || Actor!=Customer.Get() || !Actor->GetEntityInstance() || !To || !To->GetEntityInstance()
+			|| !Party->CanHandOver(Actor->GetEntityInstance()->GetInstanceID(),To->GetEntityInstance()->GetInstanceID()))
+			return DeactivateWidget();
+	}
+	if (Page==EPage::Barter || Page==EPage::Loot
+		|| (Page==EPage::Amount && (Previous.Contains(EPage::Loot) || Previous.Contains(EPage::Barter))))
 	{
 		if (!ExchangeAllowed()) DeactivateWidget();
 		return;
@@ -219,7 +228,8 @@ void UFOLDCharacterScreen::Refresh()
 	RememberScroll();
 	// These pages also depend on moving targets, reach, or an inspected item disappearing.
 	auto& Timers = GetWorld()->GetTimerManager();
-	const bool bObserveTarget = Page==EPage::Target || Page==EPage::Loot || Page==EPage::Barter
+	const bool bObserveTarget = Page==EPage::Transfer || (Page==EPage::Amount && Partner.IsValid())
+		|| Page==EPage::Target || Page==EPage::Loot || Page==EPage::Barter
 		|| (Page==EPage::Inventory && Inspected.IsValid());
 	if (bObserveTarget && !Timers.TimerExists(Watch)) Timers.SetTimer(Watch,this,&ThisClass::Observe,.25f,true);
 	if (!bObserveTarget && Timers.TimerExists(Watch)) Timers.ClearTimer(Watch);
@@ -232,6 +242,7 @@ void UFOLDCharacterScreen::Refresh()
 	case EPage::Quick: return Quick();
 	case EPage::Save: case EPage::Load: return PreviewSlots();
 	case EPage::Loot: case EPage::Barter: return Exchange();
+	case EPage::Transfer: return Transfer();
 	default: break;
 	}
 	if (Page == EPage::Creation)

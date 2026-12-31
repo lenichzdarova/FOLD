@@ -29,7 +29,7 @@ enum class EFOLDConsolePage : uint8
 {
 	Inventory, UseOn, Loot, Barter, Sheet, Creation, Perks, Select, Target, Skilldex,
 	Status, Journal, CombatLog, Rest, Archive, World, Town, Automap, Options, Preferences,
-	Amount, Timer, Party, Quick, Name, Age, Gender, Tactics, Save, Load
+	Amount, Timer, Party, Quick, Name, Age, Gender, Tactics, Save, Load, Transfer
 };
 
 UCLASS()
@@ -84,6 +84,7 @@ class FALLOUTOLD_API UFOLDCharacterScreen : public UFOLDMenuScreen
 public:
 	static void Open(APlayerController* Controller, EFOLDConsolePage Page,
 		EFOLDCombatAction Mode = EFOLDCombatAction::Default);
+	static void OpenTransfer(APlayerController* Controller, const FFOLDActionRequest& Order);
 	static void OpenDraft(APlayerController* Controller, UFOLDCharacterDefinition& Type);
 	static bool OpenExchange(APlayerController& Controller, AFOLDCharacter& Actor, AActor& Target, bool bTrade);
 
@@ -138,6 +139,10 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UFOLDInventoryTile>> Tiles;
 
+	void Transfer();
+	FGuid TransferID;
+	int32 TransferBalance = 0;
+	int32 TransferCount = 1;
 	void Exchange();
 	bool ExchangeAllowed() const;
 	bool bBarter = false;
