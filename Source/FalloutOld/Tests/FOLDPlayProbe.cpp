@@ -430,6 +430,29 @@ namespace FOLDPlayProbe
 				*Local.ToString(),*Path.GetLastWidget()->GetTypeAsString(),bDown,bUp);
 			return;
 		}
+		// Invalidate an offer while its UI is active, without direct writes to the selected rows.
+		if (Op == TEXT("MarketTest") && Args.Num()==2)
+		{
+			if (Args[1]==TEXT("Reputation"))
+			{
+				FFOLDConsequence Change;
+				Change.Faction = FOLDTags::Settlers;
+				Change.ReputationDelta = 10;
+				const bool bChanged = World->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>()->Apply(Change);
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 reputation=%d"), bChanged);
+				return;
+			}
+			for (TActorIterator<AFOLDCharacter> It(World); It; ++It)
+			{
+				if (It->GetActorLabel()!=Args[1]) continue;
+				auto* Seller = It->CharacterExtension->GetCharacterInstance();
+				auto* Stock = LoadObject<UFOLDItemDefinition>(nullptr,TEXT("/Game/Items/DA_Serum.DA_Serum"));
+				const bool bSold = Seller && Stock && Seller->Inventory->Consume(Stock,1);
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 stock changed=%d"), bSold);
+				break;
+			}
+			return;
+		}
 		for (FGameplayTag Layer : {FOLDTags::LayerModal.GetTag(),FOLDTags::LayerMenu.GetTag(),
 			FOLDTags::LayerDialogue.GetTag(),FOLDTags::LayerGameMenu.GetTag()})
 		{
@@ -523,6 +546,15 @@ namespace FOLDPlayProbe
 			auto* Modes = World->GetSubsystem<UFOLDPlayModeSubsystem>();
 			const bool bChanged = Modes->ToggleCombatMode();
 			UE_LOG(LogTemp,Display,TEXT("FOLD probe mode changed=%d combat=%d"), bChanged,Modes->IsInCombat());
+			return;
+		}
+		if (Op == TEXT("SetAP") && Args.Num()==2)
+		{
+			if (auto* ASC = Hero->GetAbilitySystemComponent())
+			{
+				ASC->SetNumericAttributeBase(UFOLDActionPointSet::GetCurrentPointsAttribute(), FMath::Max(0.f, FCString::Atof(*Args[1])));
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 AP fixture=%.0f"), ASC->GetNumericAttribute(UFOLDActionPointSet::GetCurrentPointsAttribute()));
+			}
 			return;
 		}
 		if (Op == TEXT("Ballast") && Args.Num()==3)

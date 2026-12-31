@@ -34,6 +34,7 @@ EXPECTED_TESTS = {
     "FOLD.Progression.TemporaryEffect",
     "FOLD.Progression.Experience",
     "FOLD.Inventory.Exchange",
+    "FOLD.Inventory.Quote",
     "FOLD.Inventory.Mass",
     "FOLD.Inventory.Partial",
     "FOLD.Inventory.SelectedDose",

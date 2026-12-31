@@ -155,6 +155,42 @@ bool FFOLDMassTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDQuoteTest, "FOLD.Inventory.Quote",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDQuoteTest::RunTest(const FString& Parameters)
+{
+	const auto& Rules = *GetDefault<UFOLDTradeSettings>();
+	const auto Quote = [&](int32 Skill, int32 Rep)
+	{
+		FFOLDTradeQuote Q;
+		Q.Skill = Skill;
+		Q.Reputation = Rep;
+		Q.Rates(Rules);
+		return Q;
+	};
+	for (int32 Skill : {0,20,50,100,300})
+	{
+		for (int32 Rep : {-100,0,10,100})
+		{
+			const auto Low = Quote(Skill,Rep);
+			const auto Skilled = Quote(Skill+20,Rep);
+			const auto Known = Quote(Skill,Rep+20);
+			TestTrue(TEXT("No arbitrage"), Low.SellRate <= 100 && Low.BuyRate >= 100 && Low.SellRate > 0);
+			TestTrue(TEXT("Skill monotone"), Skilled.BuyRate <= Low.BuyRate && Skilled.SellRate >= Low.SellRate);
+			TestTrue(TEXT("Reputation monotone"), Known.BuyRate <= Low.BuyRate && Known.SellRate >= Low.SellRate);
+			TestFalse(TEXT("Renew consent"), Low.SameTerms(Known));
+		}
+	}
+	const auto Base = Quote(20,0);
+	TestEqual(TEXT("Three packages cover the ampoule"), 30*Base.SellRate, 24*Base.BuyRate);
+	TestTrue(TEXT("Two insufficient"), 20*Base.SellRate < 24*Base.BuyRate);
+	TestTrue(TEXT("Four overpay"), 40*Base.SellRate > 24*Base.BuyRate);
+	TestEqual(TEXT("No split profit"), 10*Base.SellRate + 20*Base.SellRate, 30*Base.SellRate);
+	TestTrue(TEXT("Different prices"), Quote(0,-50).BuyRate > Quote(100,50).BuyRate);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDTradeTest, "FOLD.Inventory.Exchange",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -195,6 +231,10 @@ bool FFOLDTradeTest::RunTest(const FString& Parameters)
 	Selection.Goods.Add(Missing, FFOLDStackAmount{1,1});
 	TestFalse(TEXT("Stale selection rejected in full"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));
 	Selection.Goods.Remove(Missing);
+	const auto Signed = Selection.Quote(*Buyer->Inventory, *Seller->Inventory);
+	++Type->UnitPrice;
+	TestFalse(TEXT("New price needs new consent"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory, &Signed));
+	TestTrue(TEXT("No debit on stale consent"), Buyer->CountItems(Type)==5 && Seller->CountItems(Type)==2);
 	TestTrue(TEXT("Barter"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));
 	TestFalse(TEXT("Replaying a trade cannot reverse it"), Selection.CommitTrade(*Buyer->Inventory, *Seller->Inventory));
 	TestTrue(TEXT("New holders"), Buyer->CountItems(Type) == 3 && Seller->CountItems(Type) == 4);

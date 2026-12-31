@@ -135,7 +135,12 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 		Append(Info,FString::Printf(TEXT("%s × %d"),*ItemName(Item),Item->GetQuantity()),Ivory);
 		if (Bag.CanUse(Item))
 		{
-			Info->AddSlot()[Action(Line(TEXT("Выбросить…"),10,Gold),[this]
+			auto DropRow = SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[SNew(SBox).WidthOverride(13).HeightOverride(13)
+					[Picture(C.Theme->Texture(TEXT("Actions.Drop")),true,FVector2D::ZeroVector,Gold)]]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(4,0)[Line(TEXT("Выбросить…"),10,Gold)];
+			Info->AddSlot()[Action(DropRow,[this]
 			{
 				auto* Stack = Inspected.Get();
 				if (!Stack) return;

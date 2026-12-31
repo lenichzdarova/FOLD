@@ -61,6 +61,7 @@ namespace
 		{
 			Ammo = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_RangeRounds"), [](auto& Item)
 			{
+				Item.Mass = 2;
 				Item.DisplayName = NSLOCTEXT("FOLDRange", "Ammo", "Пистолетные патроны");
 				Item.MaxStackSize = 100;
 				Item.bAmmunition = true;
@@ -70,6 +71,7 @@ namespace
 			if (!Ammo || !Ammo->bAmmunition) return false;
 			Pistol = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_ServicePistol"), [this](auto& Item)
 			{
+				Item.Mass = 400;
 				Item.DisplayName = NSLOCTEXT("FOLDRange", "Pistol", "Служебный пистолет");
 				HandSlots(Item);
 				auto& Gun = Fragment<UFOLDWeaponFragment>(Item);
@@ -83,6 +85,7 @@ namespace
 			});
 			Knife = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_FieldKnife"), [](auto& Item)
 			{
+				Item.Mass = 100;
 				Item.DisplayName = NSLOCTEXT("FOLDRange", "Knife", "Полевой нож");
 				HandSlots(Item);
 				auto& Blade = Fragment<UFOLDWeaponFragment>(Item);
@@ -92,6 +95,7 @@ namespace
 			});
 			Vest = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_PaddedVest"), [](auto& Item)
 			{
+				Item.Mass = 900;
 				Item.DisplayName = NSLOCTEXT("FOLDRange", "Vest", "Стёганый жилет");
 				Fragment<UFOLDEquipmentFragment>(Item).Slots.AddTag(FOLDTags::BodyArmor);
 				auto& Armor = Fragment<UFOLDArmorFragment>(Item);
@@ -103,15 +107,18 @@ namespace
 			});
 			Aid = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_FirstAid"), [](auto& Item)
 			{
+				Item.Mass = 100;
 				Item.DisplayName = NSLOCTEXT("FOLDRange", "Aid", "Перевязочный пакет");
 				Item.MaxStackSize = 10;
 				auto& AidUse = Fragment<UFOLDConsumableFragment>(Item);
+				Item.UnitPrice = 10;
 				AidUse.Healing = 10;
 				AidUse.bTreatOthers = true;
 				return true;
 			});
 			Antidote = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_Antidote"), [](auto& Item)
 			{
+				Item.Mass = 15;
 				Item.DisplayName = NSLOCTEXT("FOLDRange", "Antidote", "Противоядие");
 				Item.MaxStackSize = 10;
 				Fragment<UFOLDConsumableFragment>(Item).Cures.Add(EFOLDConditionType::Poison);

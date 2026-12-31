@@ -4,6 +4,13 @@
 #include "Character/FOLDCharacterInstance.h"
 #include "Items/FOLDInventory.h"
 #include "Items/FOLDItem.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "World/FOLDCommunity.h"
+#include "World/FOLDWorldState.h"
+#include "GameplayActors/FOLDCharacterDefinition.h"
+#include "Mechanics/Interaction/FOLDInteraction.h"
 
 UFOLDItemInstance* UFOLDLootTable::Roll(UFOLDInventory* Recipient, int32 Seed) const
 {
@@ -75,16 +82,76 @@ bool UFOLDEconomy::Trade(UFOLDInventory* Customer, UFOLDInventory* Vendor,
 		&& Vendor->Whole(Goods, Selection.Goods) && Selection.CommitTrade(*Customer, *Vendor);
 }
 
-bool FFOLDExchangeSelection::CommitTrade(UFOLDInventory& Buyer, UFOLDInventory& Seller) const
+void FFOLDTradeQuote::Rates(const UFOLDTradeSettings& Rules)
+{
+	// Round only the rate, never individual stacks.
+	auto Steps = [&](int64 Value, int32 Width)
+	{
+		const int64 Step = FMath::Max(1,Width);
+		const int64 Bias = Rules.bRoundSteps ? Step/2 : 0;
+		return (Value + (Value < 0 ? -Bias : Bias)) / Step;
+	};
+	const int64 Adjustment = Steps(int64(Skill)-Rules.Reference,Rules.SkillStep) + Steps(Reputation,Rules.ReputationStep);
+	const int32 Limit = FMath::Clamp(Rules.MaxSpread,0,99);
+	BuyRate = 100 + int32(FMath::Clamp<int64>(int64(Rules.Markup)-Adjustment,0,Limit));
+	SellRate = 100 - int32(FMath::Clamp<int64>(int64(Rules.Markdown)-Adjustment,0,Limit));
+}
+
+bool FFOLDTradeQuote::SameTerms(const FFOLDTradeQuote& Other) const
+{
+	auto SameLoad = [](const FFOLDLoad& A, const FFOLDLoad& B)
+	{
+		return A.Current==B.Current && A.After==B.After && A.Limit==B.Limit && A.bValid==B.bValid;
+	};
+	return bOpen == Other.bOpen && Negotiator == Other.Negotiator && Vendor == Other.Vendor
+		&& Faction == Other.Faction && Skill == Other.Skill && Reputation == Other.Reputation
+		&& BuyRate == Other.BuyRate && SellRate == Other.SellRate && Asking == Other.Asking && Credit == Other.Credit
+		&& SameLoad(CustomerLoad,Other.CustomerLoad) && SameLoad(VendorLoad,Other.VendorLoad);
+}
+
+FFOLDTradeQuote FFOLDExchangeSelection::Quote(const UFOLDInventory& Buyer, const UFOLDInventory& Seller) const
+{
+	FFOLDTradeQuote Result;
+	const auto* User = Buyer.GetTypedOuter<UFOLDCharacterInstance>();
+	const auto* Trader = Seller.GetTypedOuter<UFOLDCharacterInstance>();
+	if (!User || !Trader || Trader==User) return Result;
+	for (const auto* Owner : {User, Trader})
+		if (!UFOLDCharacterFeaturesFragment::Supports(*Owner, UFOLDBarterComponent::StaticClass())) return Result;
+	Result.Negotiator = User->GetInstanceID();
+	Result.Vendor = Trader->GetInstanceID();
+	const auto* Rules = GetDefault<UFOLDTradeSettings>();
+	Result.Skill = User->ReadStats().Skills.FindRef(Rules->Skill);
+	auto* Customer = Cast<AFOLDCharacter>(User->GetRepresentation());
+	auto* Merchant = Cast<AFOLDCharacter>(Trader->GetRepresentation());
+	const auto* Type = Cast<UFOLDCharacterDefinition>(Trader->GetDefinition());
+	if (Customer || Merchant)
+	{
+		if (!IsValid(Customer) || !IsValid(Merchant) || !Type || !Customer->GetWorld() || !Customer->GetGameInstance()
+			|| Customer->GetWorld()!=Merchant->GetWorld()) return Result;
+		auto* Market = Customer->GetWorld()->GetSubsystem<UFOLDCommunity>();
+		auto* State = Customer->GetGameInstance()->GetSubsystem<UFOLDWorldStateSubsystem>();
+		if (!Market || !State || !Market->CanTrade(*Customer,*Merchant)
+			|| !FOLDInteraction::InReachFrom(Customer,Merchant,Customer->GetActorLocation(),FFOLDInteractionOption().Range)) return Result;
+		Result.Faction = Type->Faction;
+		Result.Reputation = State->Reputation(Result.Faction);
+		Result.Rates(*Rules);
+	}
+	const int64 List = UFOLDEconomy::PriceOf(Seller, Goods);
+	const int64 Offer = UFOLDEconomy::PriceOf(Buyer, Payment);
+	if (List < 0 || Offer < 0 || List > MAX_int64/Result.BuyRate || Offer > MAX_int64/Result.SellRate) return Result;
+	Result.Asking = List*Result.BuyRate;
+	Result.Credit = Offer*Result.SellRate;
+	Result.CustomerLoad = Buyer.Load(&Seller,Payment,Goods);
+	Result.VendorLoad = Seller.Load(&Buyer,Goods,Payment);
+	Result.bOpen = true;
+	return Result;
+}
+
+bool FFOLDExchangeSelection::CommitTrade(UFOLDInventory& Buyer, UFOLDInventory& Seller, const FFOLDTradeQuote* Consent) const
 {
 	if (Goods.IsEmpty()) return false;
-	for (const auto* Inventory : {&Buyer, &Seller})
-	{
-		const auto* Owner = Inventory->GetTypedOuter<UFOLDCharacterInstance>();
-		if (!Owner || !UFOLDCharacterFeaturesFragment::Supports(*Owner, UFOLDBarterComponent::StaticClass())) return false;
-	}
-	const int64 Asking = UFOLDEconomy::PriceOf(Seller, Goods);
-	return Asking >= 0 && UFOLDEconomy::PriceOf(Buyer, Payment) >= Asking && Buyer.Transfer(&Seller, Payment, Goods);
+	const auto Current = Quote(Buyer,Seller);
+	return (!Consent || Consent->SameTerms(Current)) && Current.CanPay() && Buyer.Transfer(&Seller,Payment,Goods);
 }
 
 bool FFOLDExchangeSelection::CollectLoot(UFOLDInventory& Recipient, UFOLDInventory& Source) const

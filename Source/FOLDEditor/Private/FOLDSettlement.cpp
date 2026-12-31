@@ -70,6 +70,7 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 	}
 	auto* Sidearm = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_TrainingSidearm"), [&](auto& Type)
 	{
+		Type.Mass = 300;
 		Type.DisplayName = NSLOCTEXT("FOLDSettlement", "Sidearm", "Учебный пистолет");
 		auto& Mount = AddPart<UFOLDEquipmentFragment>(Type);
 		Mount.Slots.AddTag(FOLDTags::MainHand);
@@ -90,14 +91,16 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 	Actors.Key = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_GateKey"), [](auto& Type)
 	{
 		FOLDNightShift::ConfigureKey(Type);
+		Type.Mass = 5;
 		Type.DisplayName = NSLOCTEXT("FOLDSettlement", "Key", "Ключ от ворот");
 		return true;
 	});
 	Actors.Medicine = Setup.Resolve<UFOLDItemDefinition>(TEXT("/Game/Items/DA_Serum"), [](auto& Type)
 	{
+		Type.Mass = 25;
 		Type.DisplayName = NSLOCTEXT("FOLDSettlement", "Medicine", "Сыворотка");
 		Type.bProtectedCargo = true;
-		Type.UnitPrice = 3;
+		Type.UnitPrice = 24;
 		return true;
 	});
 	auto* Quest = Setup.Resolve<UFOLDStoryDefinition>(TEXT("/Game/Data/Q_Serum"), [](auto& Definition)

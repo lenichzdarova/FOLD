@@ -133,7 +133,8 @@ void UFOLDCharacterScreen::Exchange()
 	const auto CustomerLoad = Cache && GoodsIndex != INDEX_NONE ? Buyer.Adding(StoredType.Get(),StoredCount)
 		: Buyer.Load(SourceBag,ExchangeSelection.Payment,ExchangeSelection.Goods);
 	const auto VendorLoad = SourceBag ? SourceBag->Load(&Buyer,ExchangeSelection.Goods,ExchangeSelection.Payment) : FFOLDLoad();
-	auto Commit = [this]
+	const auto Quote = bBarter ? ExchangeSelection.Quote(Buyer,*SourceBag) : FFOLDTradeQuote();
+	auto Commit = [this,Quote]
 	{
 		if (!ExchangeAllowed()) return DeactivateWidget();
 		auto& To = *Customer->CharacterExtension->GetCharacterInstance()->Inventory;
@@ -160,8 +161,13 @@ void UFOLDCharacterScreen::Exchange()
 				return Found==Side.Num();
 			};
 			bCurrent = Unchanged(From,ExchangeSelection.Goods) && Unchanged(To,ExchangeSelection.Payment);
+			if (bCurrent && bBarter && !Quote.SameTerms(ExchangeSelection.Quote(To,From)))
+			{
+				Message = TEXT("Цена или вес изменились. Подтвердите новые условия.");
+				return Refresh();
+			}
 			if (bCurrent)
-				bSuccess = bBarter ? ExchangeSelection.CommitTrade(To,From) : ExchangeSelection.CollectLoot(To,From);
+				bSuccess = bBarter ? ExchangeSelection.CommitTrade(To,From,&Quote) : ExchangeSelection.CollectLoot(To,From);
 		}
 		if (!bCurrent || bSuccess)
 		{
@@ -179,19 +185,44 @@ void UFOLDCharacterScreen::Exchange()
 	};
 	if (bBarter)
 	{
-		if (C.Theme) C.Art(C.Theme->Portrait(Vendor->CharacterExtension->GetCharacterInstance()),126,9,388,205);
-		C.Scanlines();
-		C.Box(TEXT("Well"),132,145,376,65);
-		C.Text(143,152,352,22,Customer->CharacterName()+TEXT("  ")+CustomerLoad.Summary(),10,CustomerLoad.Allowed() ? Green : Red);
-		C.Text(143,177,352,22,Name+TEXT("  ")+VendorLoad.Summary(),10,VendorLoad.Allowed() ? Green : Red);
-		C.Text(133,231,369,18,Name,12,Gold,true);
-		C.Text(133,250,369,22,Message.IsEmpty() ? TEXT("Выберите стопки для обмена") : Message,11);
+		C.Box(TEXT("Hull"),126,9,388,205,20,20);
+		C.Put(151,24,20,20,Picture(C.Theme->Texture(TEXT("Actions.Barter")),true,FVector2D::ZeroVector,Gold));
+		C.Text(177,23,307,21,TEXT("УСЛОВИЯ ОБМЕНА"),11,Gold,true);
+		C.Fill(146,48,348,54,FLinearColor(0.01f,0.008f,0.005f,0.86f));
+		C.Art(C.Theme->Portrait(Customer->CharacterExtension->GetCharacterInstance(),true),150,53,43,43);
+		C.Text(199,54,283,18,FString::Printf(TEXT("%s   ·   Торговля %d%%   ·   Репутация %+d"),
+			*Customer->CharacterName(),Quote.Skill,Quote.Reputation),9,Gold,true);
+		C.Put(199,77,14,14,Picture(C.Theme->Texture(TEXT("Actions.Carry")),true,FVector2D::ZeroVector,Ivory));
+		C.Text(218,75,264,18,CustomerLoad.Summary(),9,CustomerLoad.Allowed() ? Green : Red);
+		C.Box(TEXT("CRT"),137,104,366,101,12,12);
+		C.Text(168,123,306,17,FString::Printf(TEXT("%s   ·   Вес %s"),*Name,*VendorLoad.Summary()),9,VendorLoad.Allowed()?Ivory:Red);
+		auto PriceRow = [&](int32 Y, const FString& LabelText, const FFOLDStackSelection& Lines,
+			const UFOLDInventory& Bag, int32 Rate, int64 Value)
+		{
+			FString Description;
+			if (Lines.Num()==1)
+			{
+				const auto& Pair = *Lines.CreateConstIterator();
+				if (const auto* Item = Bag.FindStack(Pair.Key))
+					Description = FString::Printf(TEXT("%s × %d"), *ItemName(Item), Pair.Value.Count);
+			}
+			else if (Lines.Num()>1) Description = FString::Printf(TEXT("Позиций %d"), Lines.Num());
+			C.Text(168,Y,72,17,LabelText,9,Ivory);
+			C.Text(242,Y,130,17,Description,9,Ivory);
+			C.Text(374,Y,41,17,FString::Printf(TEXT("%d%%"),Rate),9,Green,false,HAlign_Right);
+			C.Text(418,Y,56,17,FFOLDLoad::Format(Value),9,Green,true,HAlign_Right);
+		};
+		PriceRow(139,TEXT("Отдаёте"),ExchangeSelection.Payment,Buyer,Quote.SellRate,Quote.Credit);
+		PriceRow(155,TEXT("Получаете"),ExchangeSelection.Goods,*SourceBag,Quote.BuyRate,Quote.Asking);
+		const auto Gap = Quote.Credit-Quote.Asking;
+		C.Text(168,171,210,17,Gap<0 ? TEXT("Не хватает") : Gap>0 ? TEXT("Переплата") : TEXT("Разница"),9,Gold,true);
+		C.Text(381,171,93,17,FFOLDLoad::Format(FMath::Abs(Gap)),9,Gold,true,HAlign_Right);
+		C.Text(146,234,345,17,TEXT("Обмен без сдачи"),10,Gold,true);
+		C.Text(146,252,345,17,Message.IsEmpty() ? TEXT("Выберите вещи и количество") : Message,10);
 		C.Put(85,302,64,144,Left);
 		C.Put(199,302,64,144,Payment);
 		C.Put(376,302,64,144,Goods);
 		C.Put(492,302,64,144,Right);
-		C.Text(198,450,67,22,LexToString(UFOLDEconomy::PriceOf(Buyer,ExchangeSelection.Payment)),11,Gold,true,HAlign_Center);
-		C.Text(375,450,67,22,LexToString(UFOLDEconomy::PriceOf(*Vendor->CharacterExtension->GetCharacterInstance()->Inventory,ExchangeSelection.Goods)),11,Gold,true,HAlign_Center);
 		C.Arrows(158,307,Left);
 		C.Arrows(463,307,Right);
 		C.Key(281,336,80,26,TEXT("ОБМЕН"),Commit,!Wanted.IsEmpty());
