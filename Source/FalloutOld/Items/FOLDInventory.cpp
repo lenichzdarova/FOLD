@@ -87,6 +87,15 @@ UFOLDItemInstance* UFOLDInventory::FindStack(FGuid ID) const
 	return nullptr;
 }
 
+bool UFOLDInventory::PayFor(UFOLDItemDefinition* ItemType, int64 Amount, TFunctionRef<bool()> Apply)
+{
+	if (!CanConsume(ItemType, Amount)) return false;
+	TGuardValue<bool> Update(bUpdating, true);
+	if (!Apply()) return false;
+	Debit(ItemType, Amount);
+	return true;
+}
+
 bool UFOLDInventory::UseOne(UFOLDItemInstance* Stack, TFunctionRef<bool()> Apply)
 {
 	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
@@ -129,7 +138,7 @@ void UFOLDInventory::Debit(UFOLDItemDefinition* ItemType, int64 Amount)
 
 UFOLDItemInstance* UFOLDInventory::Split(UFOLDItemInstance* Stack, int32 Amount)
 {
-	if (!CanRemove(Stack) || Amount < 1 || Amount >= Stack->Quantity) return nullptr;
+	if (!CanUse(Stack) || Amount < 1 || Amount >= Stack->Quantity) return nullptr;
 	auto* Registry = GetTypedOuter<UFOLDEntitySubsystem>();
 	if (!Registry || !Registry->Owns(Stack)) return nullptr;
 	auto* Part = Registry->CreateItem(Cast<UFOLDItemDefinition>(Stack->GetDefinition()), Amount);

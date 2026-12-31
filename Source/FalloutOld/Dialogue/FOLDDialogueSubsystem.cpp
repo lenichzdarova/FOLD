@@ -305,3 +305,13 @@ void UFOLDDialogueSubsystem::Deinitialize()
 	Close();
 	Super::Deinitialize();
 }
+
+AFOLDCharacter* UFOLDDialogueSubsystem::Speaker() const
+{
+	return Screen ? NPC.Get() : nullptr;
+}
+
+bool UFOLDDialogueSubsystem::IsPair(const AFOLDCharacter* Player, const AFOLDCharacter* Provider) const
+{
+	return Screen && Player && Provider && NPC.Get() == Provider && Hero.Get() == Player && !bBusy;
+}

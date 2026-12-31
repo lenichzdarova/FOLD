@@ -112,6 +112,7 @@ EXPECTED_TESTS = {
     "FOLD.Interaction.Availability",
     "FOLD.Interaction.ChoiceOrder",
     "FOLD.Interaction.Completion",
+    "FOLD.Interaction.Treatment",
 }
 
 

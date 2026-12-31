@@ -31,6 +31,7 @@ public:
 
 	bool Consume(UFOLDItemDefinition* ItemType, int64 Amount);
 	UFOLDItemInstance* FindStack(FGuid ID) const;
+	bool PayFor(UFOLDItemDefinition* ItemType, int64 Amount, TFunctionRef<bool()> Apply);
 	bool UseOne(UFOLDItemInstance* Stack, TFunctionRef<bool()> Apply);
 
 	UFUNCTION(BlueprintCallable, Category="Inventory")

@@ -4,7 +4,7 @@
 #include "Widgets/SBoxPanel.h"
 
 TSharedRef<SWidget> FOLDDialoguePanel::Build(const FFOLDConversationView& View,UTexture2D* Portrait,
-	TFunction<void(FFOLDChoiceToken)> Choose,TFunction<void()> Leave,TFunction<void()> Review,const UObject* Owner)
+	TFunction<void(FFOLDChoiceToken)> Choose,TFunction<void()> Leave,TFunction<void()> Review,const UObject* Owner,TFunction<void()> Treat)
 {
 	using namespace FOLDRetro;
 	FFOLDRetroCanvas C(Portrait ? TEXT("Dialogue") : TEXT("SceneTalk"));
@@ -36,6 +36,7 @@ TSharedRef<SWidget> FOLDDialoguePanel::Build(const FFOLDConversationView& View,U
 	{
 		if (Trade && Choose) Choose(Trade.GetValue());
 	},Trade.IsSet(),TEXT("Доступно через ответ о торговле"));
+	if (Treat) C.Key(546,367,80,25,TEXT("ЛЕЧЕНИЕ"),MoveTemp(Treat));
 	C.Button(547,442,83,24,TEXT("ВЫХОД"),Leave,true,TEXT("Завершить разговор · Esc"));
 	return C.Finish(Owner);
 }

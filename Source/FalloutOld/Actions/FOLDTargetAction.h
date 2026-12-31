@@ -13,7 +13,7 @@ struct FFOLDActionRequest;
 UENUM()
 enum class EFOLDTargetOperation : uint8
 {
-	Unlock, UseOn
+	Unlock, UseOn, FirstAid, Surgery
 };
 
 USTRUCT()
@@ -42,6 +42,22 @@ struct FALLOUTOLD_API FFOLDTargetRule
 	UPROPERTY(EditAnywhere, meta=(ClampMin="0"))
 	int32 AP = 0;
 
+	UPROPERTY(EditAnywhere)
+	int32 Minutes = 0;
+
+	UPROPERTY(EditAnywhere)
+	int32 Bonus = 0;
+
+	UPROPERTY(EditAnywhere)
+	int32 RestoreHP = 0;
+
+	UPROPERTY(EditAnywhere)
+	int32 Limit = 0;
+
+	UPROPERTY(EditAnywhere)
+	int32 Interval = 0;
+
+	bool IsMedical() const { return Operation == EFOLDTargetOperation::FirstAid || Operation == EFOLDTargetOperation::Surgery; }
 	bool Supports(AActor* Target) const;
 	EFOLDActionResult Check(AFOLDCharacter& Actor, const FFOLDActionRequest& Request, FFOLDActionPreview& View) const;
 	EFOLDActionResult Apply(AFOLDCharacter& Actor, const FFOLDActionRequest& Request, const FFOLDActionPreview& View) const;

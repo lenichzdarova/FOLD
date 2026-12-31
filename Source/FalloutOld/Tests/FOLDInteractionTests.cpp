@@ -2,6 +2,9 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AbilitySystemComponent.h"
+#include "Actions/FOLDTreatment.h"
+#include "Character/FOLDCharacterInstance.h"
+#include "SaveGame/FOLDSaveGame.h"
 #include "Abilities/GameplayAbilityTypes.h"
 #include "Actions/FOLDActionComponent.h"
 #include "GameplayAbilities/Abilities/FOLDGameplayAbilityInteract.h"
@@ -10,6 +13,39 @@
 #include "Misc/AutomationTest.h"
 #include "GameFramework/Actor.h"
 #include "Rules/FOLDRuleScope.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDTreatmentLimitsTest, "FOLD.Interaction.Treatment",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDTreatmentLimitsTest::RunTest(const FString& Parameters)
+{
+	const auto* Rule = GetDefault<UFOLDTargetSettings>()->Skills.FindByPredicate([](const FFOLDTargetRule& Skill)
+	{
+		return Skill.Operation == EFOLDTargetOperation::Surgery;
+	});
+	if (!TestTrue(TEXT("Treatment data"), Rule && Rule->Limit > 0 && Rule->Interval > Rule->Minutes)) return false;
+	auto* Save = NewObject<UFOLDSaveGame>();
+	Save->Version = UFOLDSaveGame::CurrentVersion;
+	const FGuid Patient = FGuid::NewGuid();
+	auto& Window = Save->Characters.FindOrAdd(Patient).Resources.Treatment.FindOrAdd(Rule->Action);
+	for (int32 I=0; I<Rule->Limit; ++I)
+		TestTrue(TEXT("Within window"), Window.Record(50+I, Rule->Limit, Rule->Interval));
+	TestFalse(TEXT("No new attempt at end - 1"), Window.Record(49+Rule->Interval, Rule->Limit, Rule->Interval));
+	TArray<uint8> Bytes;
+	if (!TestTrue(TEXT("Save patient"), UFOLDSaveGame::Encode(Save, Bytes))) return false;
+	auto* Loaded = UFOLDSaveGame::Decode(Bytes);
+	if (!TestTrue(TEXT("Read patient"), Loaded && Loaded->Characters.Contains(Patient))) return false;
+	auto& Saved = Loaded->Characters.FindChecked(Patient).Resources.Treatment;
+	if (!TestTrue(TEXT("Retains the medical skill key"), Saved.Contains(Rule->Action))) return false;
+	TestEqual(TEXT("No reset on load"), Saved.FindChecked(Rule->Action).Left(55, Rule->Limit), 0);
+	TestTrue(TEXT("At reset minute"), Saved.FindChecked(Rule->Action).Record(50+Rule->Interval, Rule->Limit, Rule->Interval));
+	TestEqual(TEXT("No healing at full HP"), FOLDTreatment::Healing(6,0), 0);
+	TestEqual(TEXT("Clamp to one missing point"), FOLDTreatment::Healing(6,1), 1);
+	TestEqual(TEXT("Respect configured power"), FOLDTreatment::Healing(6,21), 6);
+	TestTrue(TEXT("Last successful roll"), FOLDTreatment::Succeeds(70, 70));
+	TestFalse(TEXT("First failed roll"), FOLDTreatment::Succeeds(71, 70));
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDInteractionOrderTest, "FOLD.Interaction.ChoiceOrder",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -1,4 +1,5 @@
 #include "Actions/FOLDTargetAction.h"
+#include "Actions/FOLDTreatment.h"
 
 #include "Actions/FOLDActionComponent.h"
 #include "Actions/FOLDUseItem.h"
@@ -19,6 +20,12 @@ const FFOLDTargetRule* UFOLDTargetSettings::Find(FGameplayTag Tag)
 
 bool FFOLDTargetRule::Supports(AActor* Target) const
 {
+	if (IsMedical())
+	{
+		auto* Patient = Cast<AFOLDCharacter>(Target);
+		return Patient && !Patient->Health->bDead && (Operation == EFOLDTargetOperation::Surgery
+			? FOLDTreatment::Injuries(*Patient).Num() > 0 : FOLDTreatment::MissingHP(*Patient) > 0);
+	}
 	if (Operation == EFOLDTargetOperation::UseOn)
 		return Cast<AFOLDCharacter>(Target) || (Cast<AFOLDGate>(Target) && !CastChecked<AFOLDGate>(Target)->IsOpen());
 	const auto* Door = Cast<AFOLDGate>(Target);
@@ -29,6 +36,7 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 {
 	auto* Target = Request.Hit.GetActor();
 	const auto* User = Actor.CharacterExtension->GetCharacterInstance();
+	if (IsMedical()) return FOLDTreatment::Check(Actor, Request, *this, View);
 	if (!User || !Supports(Target)) return EFOLDActionResult::InvalidTarget;
 	if (Operation == EFOLDTargetOperation::UseOn)
 	{
@@ -65,6 +73,7 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 
 EFOLDActionResult FFOLDTargetRule::Apply(AFOLDCharacter& Actor, const FFOLDActionRequest& Request, const FFOLDActionPreview& View) const
 {
+	if (IsMedical()) return FOLDTreatment::Apply(Actor, Request, *this, View);
 	if (Operation == EFOLDTargetOperation::UseOn)
 	{
 		if (auto* Person = Cast<AFOLDCharacter>(Request.Hit.GetActor()))

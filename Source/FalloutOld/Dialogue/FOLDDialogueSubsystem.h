@@ -29,6 +29,8 @@ public:
 	bool Start(AFOLDCharacter* Player, AFOLDCharacter* Target);
 	void Choose(FFOLDChoiceToken Token);
 	void Close();
+	AFOLDCharacter* Speaker() const;
+	bool IsPair(const AFOLDCharacter* Player, const AFOLDCharacter* Provider) const;
 	void OnScreenDeactivated(const UFOLDDialogueScreen* Deactivated);
 
 	UPROPERTY(BlueprintAssignable, Category="Dialogue")

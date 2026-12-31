@@ -35,6 +35,8 @@ struct FALLOUTOLD_API FFOLDActionPreview
 	int32 ActionAP = 0;
 	int32 Minutes = 0;
 	int32 UnitsConsumed = 0;
+	int32 Chance = 0;
+	int32 Attempts = 0;
 
 	bool CanAfford(int32 Available) const
 	{
@@ -72,6 +74,10 @@ struct FALLOUTOLD_API FFOLDActionRequest
 	EFOLDBodyPart Zone = EFOLDBodyPart::Torso;
 
 	bool bPlayerOrder = false;
+
+	// Optional paid treatment, tied to an active conversation.
+	UPROPERTY()
+	TWeakObjectPtr<AActor> Provider;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
 	FGameplayTag ActionTag;

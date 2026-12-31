@@ -21,6 +21,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Health")
 	void Cure(EFOLDConditionType Type);
+	bool TreatInjury(EFOLDBodyPart Part);
 
 	int32 Severity(EFOLDConditionType Type, EFOLDBodyPart Part = EFOLDBodyPart::Torso) const;
 	int32 MovementPenalty() const;

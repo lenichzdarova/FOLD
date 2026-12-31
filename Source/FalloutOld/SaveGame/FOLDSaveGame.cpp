@@ -41,6 +41,8 @@ namespace
 	bool ValidResources(const FFOLDCharacterState& State)
 	{
 		if (!State.Individual.IsValid()) return false;
+		for (const auto& Pair : State.Treatment)
+			if (!Pair.Key.IsValid() || Pair.Value.Attempts <= 0 || Pair.Value.ResetAt <= 0) return false;
 		for (const auto& Effect : State.Conditions) if (!Effect.IsValid()) return false;
 		return !State.Home.ContainsNaN() && FMath::IsFinite(State.MaxHealth) && State.MaxHealth >= 1.f
 			&& FMath::IsFinite(State.MaxActionPoints) && State.MaxActionPoints >= 0.f
@@ -135,6 +137,11 @@ bool UFOLDSaveGame::Migrate()
 		// A missing individual inherits the authored values. Do not initialize progression or loadout.
 		// Tagged properties default to inheritance. Preserve any individual already present.
 		Version = 8;
+	}
+	if (Version == 8)
+	{
+		for (auto& Pair : Characters) Pair.Value.Resources.Treatment.Reset();
+		Version = 9;
 	}
 	return Version == CurrentVersion;
 }

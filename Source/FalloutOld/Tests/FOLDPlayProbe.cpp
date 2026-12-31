@@ -537,19 +537,23 @@ namespace FOLDPlayProbe
 				{
 					if (Args[1] == TEXT("Self") ? Actor != Hero : Actor->GetActorLabel() != Args[1]) continue;
 					ASC->ApplyHealthDelta(Actor, -FMath::Max(0.f, FCString::Atof(*Args[2])));
-					if (Args.Num() == 4 && Args[3] == TEXT("Arm"))
+					if (Args.Num() == 4 && (Args[3] == TEXT("Arm") || Args[3] == TEXT("Leg")))
 					{
 						FFOLDConditionState Injury;
 						Injury.Type = EFOLDConditionType::Crippled;
-						Injury.Part = EFOLDBodyPart::LeftArm;
+						Injury.Part = Args[3] == TEXT("Arm") ? EFOLDBodyPart::LeftArm : EFOLDBodyPart::RightLeg;
 						Injury.RemainingTurns = 10;
 						Actor->Combat->ApplyCondition(Injury);
 					}
 				}
-				UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 %s name=%s hp=%.0f/%.0f arm=%d"), *Actor->GetActorLabel(),
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 %s name=%s hp=%.0f/%.0f arm=%d leg=%d accuracyPenalty=%d"), *Actor->GetActorLabel(),
 					*Actor->CharacterName(), ASC->GetNumericAttribute(UFOLDHealthSet::GetCurrentHealthAttribute()),
 					ASC->GetNumericAttribute(UFOLDHealthSet::GetMaxHealthAttribute()),
-					Actor->Combat->Severity(EFOLDConditionType::Crippled, EFOLDBodyPart::LeftArm));
+					Actor->Combat->Severity(EFOLDConditionType::Crippled, EFOLDBodyPart::LeftArm),
+					Actor->Combat->Severity(EFOLDConditionType::Crippled, EFOLDBodyPart::RightLeg), Actor->Combat->AccuracyPenalty());
+				for (const auto& Entry : Person->Snapshot.Treatment)
+					UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 %s %s attempts=%d until=%lld"), *Actor->GetActorLabel(),
+						*Entry.Key.ToString(), Entry.Value.Attempts, Entry.Value.ResetAt);
 				for (const auto& Entry : Person->Inventory->Items())
 					if (Entry) UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 %s %s x%d +%d %s"), *Actor->GetActorLabel(),
 						*GetNameSafe(Entry->GetDefinition()), Entry->GetQuantity(), Entry->GetRounds(), *Entry->GetInstanceID().ToString());

@@ -2,6 +2,7 @@
 #include "FOLDNightShift.h"
 
 #include "Actions/FOLDActionPresentation.h"
+#include "Actions/FOLDTreatment.h"
 #include "Animation/AnimInstance.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Character/FOLDCharacterFeatures.h"
@@ -140,6 +141,10 @@ bool FOLDFoundation::PrepareSettlement(EMode Mode, FAssetSetup& Setup, UFOLDExpe
 		Type.Faction = FOLDTags::Settlers;
 		AddPart<UFOLDDialogueFragment>(Type).Offers.AddDefaulted_GetRef().Dialogue = Talk;
 		AddPart<UFOLDCommunityFragment>(Type).bRecruitable = true;
+		auto& Clinic = AddPart<UFOLDClinicFragment>(Type);
+		Clinic.Payment = Aid;
+		for (const auto& Skill : GetDefault<UFOLDTargetSettings>()->Skills)
+			if (Skill.IsMedical()) Clinic.Fees.Add(Skill.Action, 1);
 		return FOLDNightShift::ConfigureResident(Type, FOLDNightShift::EResident::Doctor, Talk);
 	});
 	Actors.Trader = Setup.Resolve<UFOLDCharacterDefinition>(TEXT("/Game/Characters/Definitions/DA_Merchant"), [&](auto& Type)

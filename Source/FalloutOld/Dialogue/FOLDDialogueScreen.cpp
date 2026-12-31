@@ -1,6 +1,9 @@
 #include "Dialogue/FOLDDialogueScreen.h"
 
 #include "Dialogue/FOLDDialoguePanel.h"
+#include "Actions/FOLDTreatment.h"
+#include "GameplayActors/FOLDCharacter.h"
+#include "UI/FOLDTreatmentScreen.h"
 #include "Dialogue/FOLDDialogueSubsystem.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -35,10 +38,24 @@ void UFOLDDialogueScreen::Render()
 	if (!ContentBox) return;
 	bReview = false;
 	const TWeakObjectPtr<UFOLDDialogueScreen> Weak(this);
+	TFunction<void()> Treat;
+	auto* Talk = GetWorld()->GetSubsystem<UFOLDDialogueSubsystem>();
+	if (Talk && FOLDTreatment::Clinic(Talk->Speaker()))
+	{
+		Treat = [Weak]
+		{
+			if (!Weak.IsValid()) return;
+			auto* Active = Weak->GetWorld()->GetSubsystem<UFOLDDialogueSubsystem>();
+			if (!Active || !FOLDTreatment::Clinic(Active->Speaker())) return;
+			FFOLDActionRequest Order;
+			Order.Provider = Active->Speaker();
+			UFOLDTreatmentScreen::Open(Weak->GetOwningPlayer(), Order);
+		};
+	}
 	ContentBox->SetContent(FOLDDialoguePanel::Build(Current,Portrait,
 		[Weak](FFOLDChoiceToken Token){ if (Weak.IsValid()) Weak->SelectReply(Token); },
 		[Weak]{ if (Weak.IsValid()) Weak->DeactivateWidget(); },
-		[Weak]{ if (Weak.IsValid()) Weak->Review(); },this));
+		[Weak]{ if (Weak.IsValid()) Weak->Review(); },this,MoveTemp(Treat)));
 	if (IsActivated()) RequestRefreshFocus();
 }
 

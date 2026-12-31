@@ -42,6 +42,15 @@ void UFOLDCombatComponent::Cure(EFOLDConditionType Type)
 		Instance->Snapshot.Conditions.RemoveAll([Type](const FFOLDConditionState& State) { return State.Type == Type; });
 }
 
+bool UFOLDCombatComponent::TreatInjury(EFOLDBodyPart Part)
+{
+	auto* Instance = Character();
+	return Instance && Instance->Snapshot.Conditions.RemoveAll([Part](const FFOLDConditionState& State)
+	{
+		return State.Type == EFOLDConditionType::Crippled && State.Part == Part;
+	}) > 0;
+}
+
 int32 UFOLDCombatComponent::MovementPenalty() const
 {
 	const int32 Legs = int32(Severity(EFOLDConditionType::Crippled, EFOLDBodyPart::LeftLeg) > 0)

@@ -4,6 +4,8 @@
 #include "InputCoreTypes.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Actions/FOLDTargetAction.h"
+#include "Actions/FOLDTreatment.h"
+#include "UI/FOLDTreatmentScreen.h"
 #include "UI/FOLDRetroCharacter.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "Character/FOLDCharacterInstance.h"
@@ -90,6 +92,11 @@ bool UFOLDInteractionPresenter::UpdateAim(const FFOLDInteractionQuery& Query, FS
 	if (!Actor || !IsAiming()) return false;
 	const auto* Old = Pending.Hit.GetActor();
 	Pending.Hit = Query.Hit;
+	if (auto* Person = Cast<AFOLDCharacter>(Query.Hit.GetActor()))
+	{
+		const auto Parts = FOLDTreatment::Injuries(*Person);
+		if (!Parts.IsEmpty()) Pending.Zone = Parts[0];
+	}
 	auto View = Actor->Actions->Preview(Pending);
 	Hint = View.Reason;
 	const bool bChanged = Old != Query.Hit.GetActor() || EstimateView.Result != View.Result
@@ -109,6 +116,8 @@ void UFOLDInteractionPresenter::PrimaryAction()
 			return ShowNotice(FText::FromString(EstimateView.Reason));
 		auto Request = Pending;
 		StopAiming();
+		if (UFOLDTargetSettings::Find(Request.ActionTag)->IsMedical())
+			return UFOLDTreatmentScreen::Open(Cast<APlayerController>(GetOwner()), Request);
 		if (auto* Actor = Cast<AFOLDCharacter>(Focus.Interactor.Get())) Actor->Hero->Submit(Request);
 		return;
 	}
@@ -222,6 +231,8 @@ void UFOLDInteractionPresenter::Select(int32 Index)
 			auto Request = Pending;
 			const auto View = EstimateView;
 			StopAiming();
+			if (UFOLDTargetSettings::Find(Request.ActionTag)->IsMedical())
+				return UFOLDTreatmentScreen::Open(Cast<APlayerController>(GetOwner()), Request);
 			if (View.Result != EFOLDActionResult::Success) return ShowNotice(FText::FromString(View.Reason));
 			Actor->Hero->Submit(Request);
 		}

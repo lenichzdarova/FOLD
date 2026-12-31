@@ -13,6 +13,31 @@ class UFOLDItemInstance;
 class UFOLDItemDefinition;
 class UAbilitySystemComponent;
 
+USTRUCT()
+struct FALLOUTOLD_API FFOLDTreatmentWindow
+{
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame)
+	int64 ResetAt = 0;
+
+	UPROPERTY(SaveGame)
+	int32 Attempts = 0;
+
+	int32 Left(int64 Now, int32 Limit) const { return FMath::Max(0, Limit - (Now < ResetAt ? Attempts : 0)); }
+	bool Record(int64 Now, int32 Limit, int32 Interval)
+	{
+		if (Now < 0 || Interval <= 0 || Now > MAX_int64 - Interval || !Left(Now, Limit)) return false;
+		if (Now >= ResetAt)
+		{
+			ResetAt = Now + Interval;
+			Attempts = 0;
+		}
+		++Attempts;
+		return true;
+	}
+};
+
 // Base values only. Active modifiers belong to GAS, not this snapshot.
 USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDCharacterState
@@ -27,6 +52,10 @@ struct FALLOUTOLD_API FFOLDCharacterState
 
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Character")
 	TArray<FFOLDConditionState> Conditions;
+
+	// The enclosing record is the patient. Changing the treating actor cannot refresh this window.
+	UPROPERTY(SaveGame)
+	TMap<FGameplayTag, FFOLDTreatmentWindow> Treatment;
 
 	UPROPERTY(SaveGame)
 	bool bRewardClaimed = false;

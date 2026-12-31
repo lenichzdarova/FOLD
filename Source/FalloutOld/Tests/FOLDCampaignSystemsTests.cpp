@@ -86,6 +86,8 @@ bool FFOLDUseStackTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Refusal leaves dose"), Bag.UseOne(First, [] { return false; }));
 	TestTrue(TEXT("Selected last dose"), Bag.UseOne(Bag.FindStack(ID), Apply));
 	TestFalse(TEXT("Retry after loss"), Bag.UseOne(Bag.FindStack(ID), Apply));
+	TestFalse(TEXT("Refused service is free"), Bag.PayFor(Type, 2, [] { return false; }));
+	TestFalse(TEXT("Insufficient funds"), Bag.PayFor(Type, 3, Apply));
 	TestTrue(TEXT("No substitution or duplication"), Effects == 1 && Second->GetQuantity() == 2 && Bag.Count(Type) == 2);
 	return true;
 }
