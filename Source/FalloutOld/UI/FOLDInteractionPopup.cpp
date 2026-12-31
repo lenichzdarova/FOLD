@@ -69,7 +69,11 @@ TSharedRef<SWidget> UFOLDInteractionPopup::BuildMenu()
 	auto Options = SNew(SVerticalBox);
 	const auto* Theme = UFOLDRetroTheme::Get();
 	const auto* View = Theme ? Theme->Views.Find(TEXT("Context")) : nullptr;
-	const auto Row = View ? View->Size * 2 : FVector2D(292,76);
+	auto Row = View ? View->Size * 2 : FVector2D(292,76);
+	// The second menu also shows the stack balance and AP. Keep them inside the metal rim.
+	const bool bItems = Commands.Num()==Rows.Num() && !Commands.IsEmpty()
+		&& !Commands.ContainsByPredicate([](FGameplayTag Tag){ return Tag != FOLDTags::UseOn; });
+	if (bItems) Row.X = FMath::Max(440., Row.X);
 	for (int32 I=0; I<Rows.Num(); ++I)
 	{
 		const auto Tag = Commands.IsValidIndex(I) ? Commands[I] : FGameplayTag();
@@ -79,12 +83,12 @@ TSharedRef<SWidget> UFOLDInteractionPopup::BuildMenu()
 			Tag==FOLDTags::OpenDoor || Tag==FOLDTags::CloseDoor ? TEXT("DoorKey") :
 			Tag==FOLDTags::Loot || Tag==FOLDTags::PickUp ? TEXT("Pack") : TEXT("Unknown");
 		auto Caption = SNew(STextBlock).Text(Rows[I])
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular",18)).ColorAndOpacity(Ivory)
+			.Font(FCoreStyle::GetDefaultFontStyle("Regular",bItems ? 16 : 18)).ColorAndOpacity(Ivory)
 			.WrapTextAt(Row.X-108).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping);
 		auto Face = SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14,12,22,12)
 				[SNew(SBox).WidthOverride(48).HeightOverride(48)[Image(Icon)]]
-			+ SHorizontalBox::Slot().VAlign(VAlign_Center).Padding(0,12,12,12)[Caption];
+			+ SHorizontalBox::Slot().VAlign(VAlign_Center).Padding(0,bItems ? 18 : 12,20,bItems ? 18 : 12)[Caption];
 		auto Button = Action(Face, [Weak=TWeakObjectPtr<UFOLDInteractionPopup>(this),I]
 		{
 			if (auto* Popup = Weak.Get()) Popup->Select(I);

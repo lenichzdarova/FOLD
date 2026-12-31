@@ -237,11 +237,13 @@ void UFOLDInteractionPresenter::Select(int32 Index)
 			FOLDTags::LayerGameMenu, UFOLDInteractionPopup::StaticClass(),
 			[&Labels, &Orders, Actor, Anchor=MenuAnchor(PC)](UFOLDInteractionPopup& Menu)
 			{
+				TArray<FGameplayTag> Types;
+				Types.Init(FOLDTags::UseOn, Labels.Num());
 				Menu.Configure(MoveTemp(Labels), UFOLDInteractionPopup::FOnChoice::CreateWeakLambda(Actor,
 					[Actor, List = MoveTemp(Orders)](int32 Row)
 					{
 						if (List.IsValidIndex(Row)) Actor->Hero->Submit(List[Row]);
-					}), {}, Anchor);
+					}), MoveTemp(Types), Anchor);
 			});
 		return;
 	}

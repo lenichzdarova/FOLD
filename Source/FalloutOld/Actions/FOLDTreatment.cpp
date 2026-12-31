@@ -1,6 +1,7 @@
 #include "Actions/FOLDTreatment.h"
 
 #include "Actions/FOLDActionComponent.h"
+#include "Core/FOLDLog.h"
 #include "Character/FOLDCharacterInstance.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Dialogue/FOLDDialogueSubsystem.h"
@@ -116,7 +117,10 @@ EFOLDActionResult FOLDTreatment::Apply(AFOLDCharacter& Actor, const FFOLDActionR
 	{
 		auto& Window = Patient->CharacterExtension->GetCharacterInstance()->Snapshot.Treatment.FindOrAdd(Rule.Action);
 		if (!Window.Record(Clock->GetMinutes(), Rule.Limit, Rule.Interval)) return EFOLDActionResult::RequirementsNotMet;
-		bApplied = Succeeds(FMath::RandRange(1,100), View.Chance) && ApplyEffect();
+		const int32 Roll = FMath::RandRange(1,100);
+		bApplied = Succeeds(Roll, View.Chance) && ApplyEffect();
+		UE_LOG(LogFOLDAction, Log, TEXT("Treatment %s %s zone=%d roll=%d chance=%d applied=%d"),
+			*Order.RequestID.ToString(), *Rule.Action.ToString(), int32(Order.Zone), Roll, View.Chance, bApplied);
 	}
 	verify(Clock->Advance(View.Minutes));
 	return bApplied ? EFOLDActionResult::Success : EFOLDActionResult::AttemptFailed;
