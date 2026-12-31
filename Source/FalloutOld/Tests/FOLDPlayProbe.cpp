@@ -525,6 +525,35 @@ namespace FOLDPlayProbe
 			UE_LOG(LogTemp,Display,TEXT("FOLD probe mode changed=%d combat=%d"), bChanged,Modes->IsInCombat());
 			return;
 		}
+		if (Op == TEXT("Ballast") && Args.Num()==3)
+		{
+			// Only the isolated PIE fixture grants cargo. No edits to definitions or saved profiles.
+			for (TActorIterator<AFOLDCharacter> It(World); It; ++It)
+			{
+				if (Args[1]==TEXT("Self") ? *It!=Hero : It->GetActorLabel()!=Args[1]) continue;
+				auto* User = It->CharacterExtension->GetCharacterInstance();
+				auto* Registry = World->GetGameInstance()->GetSubsystem<UFOLDEntitySubsystem>();
+				if (!User || !Registry) return;
+				auto& Bag = *User->Inventory;
+				const auto Load = Bag.Load();
+				int64 Needed = Load.Limit - Load.Current + FMath::Clamp(FCString::Atoi(*Args[2]),0,100);
+				for (const TCHAR* Path : { TEXT("/Game/Items/DA_FirstAid.DA_FirstAid"), TEXT("/Game/Items/DA_RangeRounds.DA_RangeRounds") })
+				{
+					auto* Type = LoadObject<UFOLDItemDefinition>(nullptr,Path);
+					if (!Type || Type->Mass <= 0 || Type->MaxStackSize <= 0) return;
+					for (int32 I=0; I<64 && Needed >= Type->Mass; ++I)
+					{
+						const int32 N = int32(FMath::Min<int64>(Needed/Type->Mass, Type->MaxStackSize));
+						auto* Part = Registry->CreateItem(Type,N);
+						if (!Part || !Bag.Add(Part)) return;
+						Needed -= int64(Type->Mass)*N;
+					}
+				}
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 ballast %s %s missing=%lld"), *It->GetActorLabel(), *Bag.Load().Summary(), Needed);
+				return;
+			}
+			return;
+		}
 		if (Op == TEXT("UnloadTest"))
 		{
 			auto& Bag = *Hero->CharacterExtension->GetCharacterInstance()->Inventory;
@@ -572,6 +601,7 @@ namespace FOLDPlayProbe
 					ASC->GetNumericAttribute(UFOLDHealthSet::GetMaxHealthAttribute()),
 					Actor->Combat->Severity(EFOLDConditionType::Crippled, EFOLDBodyPart::LeftArm),
 					Actor->Combat->Severity(EFOLDConditionType::Crippled, EFOLDBodyPart::RightLeg), Actor->Combat->AccuracyPenalty());
+				UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 %s mass=%s"), *Actor->GetActorLabel(), *Person->Inventory->Load().Summary());
 				for (const auto& Entry : Person->Snapshot.Treatment)
 					UE_LOG(LogTemp, Display, TEXT("FOLD probe M2 %s %s attempts=%d until=%lld"), *Actor->GetActorLabel(),
 						*Entry.Key.ToString(), Entry.Value.Attempts, Entry.Value.ResetAt);

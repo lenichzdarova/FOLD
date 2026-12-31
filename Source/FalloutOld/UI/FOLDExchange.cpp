@@ -129,6 +129,10 @@ void UFOLDCharacterScreen::Exchange()
 			},GoodsIndex==I,true);
 		}
 	}
+	auto* SourceBag = Vendor ? Vendor->CharacterExtension->GetCharacterInstance()->Inventory.Get() : nullptr;
+	const auto CustomerLoad = Cache && GoodsIndex != INDEX_NONE ? Buyer.Adding(StoredType.Get(),StoredCount)
+		: Buyer.Load(SourceBag,ExchangeSelection.Payment,ExchangeSelection.Goods);
+	const auto VendorLoad = SourceBag ? SourceBag->Load(&Buyer,ExchangeSelection.Goods,ExchangeSelection.Payment) : FFOLDLoad();
 	auto Commit = [this]
 	{
 		if (!ExchangeAllowed()) return DeactivateWidget();
@@ -177,6 +181,9 @@ void UFOLDCharacterScreen::Exchange()
 	{
 		if (C.Theme) C.Art(C.Theme->Portrait(Vendor->CharacterExtension->GetCharacterInstance()),126,9,388,205);
 		C.Scanlines();
+		C.Box(TEXT("Well"),132,145,376,65);
+		C.Text(143,152,352,22,Customer->CharacterName()+TEXT("  ")+CustomerLoad.Summary(),10,CustomerLoad.Allowed() ? Green : Red);
+		C.Text(143,177,352,22,Name+TEXT("  ")+VendorLoad.Summary(),10,VendorLoad.Allowed() ? Green : Red);
 		C.Text(133,231,369,18,Name,12,Gold,true);
 		C.Text(133,250,369,22,Message.IsEmpty() ? TEXT("Выберите стопки для обмена") : Message,11);
 		C.Put(85,302,64,144,Left);
@@ -201,6 +208,8 @@ void UFOLDCharacterScreen::Exchange()
 		C.Text(143,194,114,21,Customer->CharacterName(),11,Gold,true,HAlign_Center);
 		C.Text(275,194,114,21,Name,11,Gold,true,HAlign_Center);
 		C.Text(126,275,287,21,Message.IsEmpty() ? (bHasStock ? TEXT("Выберите вещи") : TEXT("Пусто")) : Message);
+		C.Text(125,220,288,21,TEXT("Вес  ")+CustomerLoad.Summary(),10,CustomerLoad.Allowed() ? Green : Red);
+		if (SourceBag) C.Text(125,244,288,21,Name+TEXT("  ")+VendorLoad.Summary(),10,VendorLoad.Allowed() ? Green : Red);
 		const bool bSteal = Cache && Cache->OwnerFaction.IsValid();
 		C.RedKey(164,307,130,bSteal ? TEXT("УКРАСТЬ") : TEXT("ЗАБРАТЬ"),Commit,Cache ? GoodsIndex!=INDEX_NONE : !Wanted.IsEmpty());
 		C.RedKey(306,307,115,TEXT("ГОТОВО"),[this]{ Back(); });

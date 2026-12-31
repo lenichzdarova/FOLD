@@ -22,6 +22,17 @@ struct FALLOUTOLD_API FFOLDStackAmount
 
 using FFOLDStackSelection = TMap<FGuid, FFOLDStackAmount>;
 
+struct FALLOUTOLD_API FFOLDLoad
+{
+	int64 Current = 0;
+	int64 After = 0;
+	int64 Limit = 0;
+	bool bValid = false;
+	bool Allowed() const { return bValid && (After <= Limit || After <= Current); }
+	static FString Format(int64 Units);
+	FString Summary() const;
+};
+
 DECLARE_MULTICAST_DELEGATE(FFOLDActiveHandChanged);
 DECLARE_MULTICAST_DELEGATE(FFOLDEquipmentChanged);
 
@@ -52,6 +63,9 @@ public:
 	bool Merge(UFOLDItemInstance* Into, UFOLDItemInstance* From);
 
 	bool Whole(const TArray<UFOLDItemInstance*>& Batch, FFOLDStackSelection& Lines) const;
+	FFOLDLoad Load(const UFOLDInventory* Other = nullptr, const FFOLDStackSelection& Out = {},
+		const FFOLDStackSelection& In = {}) const;
+	FFOLDLoad Adding(const UFOLDItemDefinition* Type, int32 Count, int32 Rounds = 0) const;
 	bool CanTransfer(const UFOLDInventory* Other, const FFOLDStackSelection& Offer,
 		const FFOLDStackSelection& Request) const;
 	bool Transfer(UFOLDInventory* Other, const FFOLDStackSelection& Offer, const FFOLDStackSelection& Request);

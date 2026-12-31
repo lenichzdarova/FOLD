@@ -22,12 +22,14 @@ bool FFOLDCombatEquipmentTest::RunTest(const FString& Parameters)
 	auto* Ammo = NewObject<UFOLDItemDefinition>();
 	Ammo->bAmmunition = true;
 	Ammo->MaxStackSize = 10;
+	Ammo->Mass = 2;
 	auto* Gun = NewObject<UFOLDItemDefinition>();
 	auto* Policy = NewObject<UFOLDEquipmentFragment>(Gun);
 	Policy->Slots.AddTag(FOLDTags::MainHand);
 	Policy->Slots.AddTag(FOLDTags::OffHand);
 	Gun->Fragments.Add(Policy);
 	auto* Weapon = NewObject<UFOLDWeaponFragment>(Gun);
+	Gun->Mass = 300;
 	Weapon->Capacity = 5;
 	Weapon->Ammunition = Ammo;
 	Gun->Fragments.Add(Weapon);
@@ -37,12 +39,15 @@ bool FFOLDCombatEquipmentTest::RunTest(const FString& Parameters)
 		&& Inventory.Equip(First) && Inventory.Equip(Second))) return false;
 	TestFalse(TEXT("No duplicate equipment"), Inventory.Equip(First));
 	TestTrue(TEXT("Ammo"), Inventory.Add(Registry->CreateItem(Ammo, 7)));
+	TestEqual(TEXT("Two equipped guns and seven loose rounds"), Inventory.Load().Current, int64(614));
 	TestTrue(TEXT("Reload"), Inventory.Reload() && First->GetRounds() == 5 && Inventory.Count(Ammo) == 2);
+	TestEqual(TEXT("Reload preserves total mass"), Inventory.Load().Current, int64(614));
 	TestFalse(TEXT("No partial burst"), Inventory.Fire(First, 6));
 	TestTrue(TEXT("Other hand"), Inventory.SwitchHand() && Inventory.Gear().Weapon() == Second);
 	TestFalse(TEXT("Inactive gun"), Inventory.Fire(First, 1));
 	TestTrue(TEXT("Partial magazine"), Inventory.Reload() && Second->GetRounds() == 2 && !Inventory.Count(Ammo));
 	TestTrue(TEXT("Independent magazines"), Inventory.Fire(Second, 2) && First->GetRounds() == 5);
+	TestEqual(TEXT("Spent rounds leave carried mass"), Inventory.Load().Current, int64(610));
 	TestFalse(TEXT("Empty"), Inventory.Fire(Second, 1));
 	return true;
 }

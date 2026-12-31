@@ -55,6 +55,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Trading", meta=(ClampMin="0"))
 	int32 UnitPrice = 1;
 
+	// Hundredths of the carrying unit used by ReadStats. Loot roll weight is unrelated.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item", meta=(ClampMin="0"))
+	int32 Mass = 0;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Item")
 	TSubclassOf<AFOLDItemActor> WorldActorClass;
 

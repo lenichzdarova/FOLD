@@ -226,7 +226,8 @@ bool UFOLDInventory::CanTransfer(const UFOLDInventory* Other, const FFOLDStackSe
 		}
 		return true;
 	};
-	return Validate(*this, *Other, Offer) && Validate(*Other, *this, Request);
+	return Validate(*this, *Other, Offer) && Validate(*Other, *this, Request)
+		&& Load(Other, Offer, Request).Allowed() && Other->Load(this, Request, Offer).Allowed();
 }
 
 bool UFOLDInventory::Transfer(UFOLDInventory* Other, const FFOLDStackSelection& Offer, const FFOLDStackSelection& Request)

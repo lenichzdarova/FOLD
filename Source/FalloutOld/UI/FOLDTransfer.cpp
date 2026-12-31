@@ -50,15 +50,20 @@ void UFOLDCharacterScreen::Transfer()
 	C.Box(TEXT("Hull"),0,0,476,309,21,21);
 	C.Put(17,11,25,25,Picture(C.Theme->Texture(TEXT("Actions.Transfer")),true,FVector2D::ZeroVector,Gold));
 	C.Text(48,11,394,25,TEXT("ПЕРЕДАЧА СНАРЯЖЕНИЯ"),12,Gold,true);
-	auto Side = [&](int32 X, AFOLDCharacter& Person)
+	FFOLDStackSelection Offer;
+	Offer.Add(TransferID,FFOLDStackAmount{TransferCount,TransferBalance});
+	auto& SenderBag = *Actor->CharacterExtension->GetCharacterInstance()->Inventory;
+	auto& RecipientBag = *To->CharacterExtension->GetCharacterInstance()->Inventory;
+	auto Side = [&](int32 X, AFOLDCharacter& Person, const FFOLDLoad& Load)
 	{
 		C.Box(TEXT("Well"),X,43,207,75);
 		C.Box(TEXT("Pocket"),X+8,53,54,54);
 		C.Art(C.Theme->Portrait(Person.CharacterExtension->GetCharacterInstance(),true),X+12,57,46,46);
 		C.Text(X+70,54,128,20,Person.CharacterName(),10,Gold,true);
+		C.Text(X+68,78,132,22,Load.Summary(),8,Load.Allowed() ? Green : Red);
 	};
-	Side(16,*Actor);
-	Side(253,*To);
+	Side(16,*Actor, SenderBag.Load(&RecipientBag,Offer,{}));
+	Side(253,*To, RecipientBag.Load(&SenderBag,{},Offer));
 	C.Art(TEXT("Actions.Transfer"),225,68,26,26);
 	C.Box(TEXT("CRT"),16,123,444,127,14,14);
 	C.Box(TEXT("Pocket"),33,139,74,58);

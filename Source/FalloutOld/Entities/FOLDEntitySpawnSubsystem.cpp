@@ -110,6 +110,7 @@ bool UFOLDEntitySpawnSubsystem::TakeUnits(AFOLDItemActor* Source, UFOLDCharacter
 	if (!CanPickUpItem(Source, Recipient)) return false;
 	auto* Item = Source->GetItem();
 	if (!Item || !FFOLDStackAmount{Count,Observed}.Matches(Item->Quantity)) return false;
+	if (!Recipient->Inventory->Adding(Cast<UFOLDItemDefinition>(Item->GetDefinition()), Count, Item->Rounds).Allowed()) return false;
 	TGuardValue<bool> Guard(Item->bTransferring, true);
 	if (Count < Observed)
 	{

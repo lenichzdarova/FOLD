@@ -1,6 +1,9 @@
 #include "Items/FOLDItem.h"
 
 #include "Components/SceneComponent.h"
+#if WITH_EDITOR
+#include "Misc/DataValidation.h"
+#endif
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Components/StaticMeshComponent.h"
@@ -101,3 +104,16 @@ void AFOLDItemActor::Destroyed()
 	EntityExtension->Unbind();
 	Super::Destroyed();
 }
+
+#if WITH_EDITOR
+EDataValidationResult UFOLDItemDefinition::IsDataValid(FDataValidationContext& Context) const
+{
+	const auto Result = Super::IsDataValid(Context);
+	if (Mass < 0 || UnitPrice < 0 || MaxStackSize <= 0)
+	{
+		Context.AddError(FText::FromString(TEXT("Проверьте массу, цену и ёмкость стопки.")));
+		return EDataValidationResult::Invalid;
+	}
+	return Result;
+}
+#endif

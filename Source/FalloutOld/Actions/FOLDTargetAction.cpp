@@ -64,6 +64,15 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 		auto* Ground = Cast<AFOLDItemActor>(Target);
 		const auto* Item = Ground ? Ground->GetItem() : nullptr;
 		auto* Spawns = Actor.GetWorld()->GetSubsystem<UFOLDEntitySpawnSubsystem>();
+		if (Item)
+		{
+			const auto Load = User->Inventory->Adding(Cast<UFOLDItemDefinition>(Item->GetDefinition()),Request.Quantity,Item->GetRounds());
+			if (!Load.Allowed())
+			{
+				View.Reason = Actor.CharacterName() + TEXT("  ·  ") + Load.Summary();
+				return EFOLDActionResult::RequirementsNotMet;
+			}
+		}
 		return Item && Item->GetInstanceID()==Request.ItemID
 			&& FFOLDStackAmount{Request.Quantity,Request.ExpectedQuantity}.Matches(Item->GetQuantity())
 			&& Spawns && Spawns->CanPickUpItem(Ground, Actor.CharacterExtension->GetCharacterInstance())
@@ -82,6 +91,15 @@ EFOLDActionResult FFOLDTargetRule::Check(AFOLDCharacter& Actor, const FFOLDActio
 		FFOLDStackSelection Offer;
 		Offer.Add(Request.ItemID, FFOLDStackAmount{Request.Quantity, Request.ExpectedQuantity});
 		auto* Stack = User->Inventory->FindStack(Request.ItemID);
+		if (Other && Stack)
+		{
+			const auto Load = Other->Inventory->Load(User->Inventory, {}, Offer);
+			if (!Load.Allowed())
+			{
+				View.Reason = Recipient->CharacterName() + TEXT("  ·  ") + Load.Summary();
+				return EFOLDActionResult::RequirementsNotMet;
+			}
+		}
 		if (!Other || !Stack || CastChecked<UFOLDItemDefinition>(Stack->GetDefinition())->bProtectedCargo
 			|| !User->Inventory->CanTransfer(Other->Inventory, Offer, {}))
 		{

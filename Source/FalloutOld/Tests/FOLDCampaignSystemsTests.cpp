@@ -126,6 +126,35 @@ bool FFOLDPartialTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDMassTest, "FOLD.Inventory.Mass",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFOLDMassTest::RunTest(const FString& Parameters)
+{
+	auto* Registry = NewObject<UFOLDEntitySubsystem>(NewObject<UGameInstance>());
+	auto* Hero = Registry->ResolveCharacter(FGuid::NewGuid(), nullptr);
+	auto& Bag = *Hero->Inventory;
+	auto& Other = *Registry->ResolveCharacter(FGuid::NewGuid(), nullptr)->Inventory;
+	auto* Heavy = NewObject<UFOLDItemDefinition>();
+	auto* Light = NewObject<UFOLDItemDefinition>();
+	Light->Mass = 1;
+	Heavy->Mass = Hero->ReadStats().CarryWeight * 100;
+	Heavy->Slot = FOLDTags::Use;
+	auto* Full = Registry->CreateItem(Heavy);
+	auto* Unit = Registry->CreateItem(Light);
+	TestTrue(TEXT("At capacity"), Bag.Add(Full) && Other.Add(Unit) && Bag.Load().Current == Bag.Load().Limit);
+	TestTrue(TEXT("Equipped once"), Bag.Equip(Full) && Bag.Load().Current == Heavy->Mass && Bag.Unequip(Heavy->Slot));
+	TestFalse(TEXT("Reject one hundredth over"), Bag.Exchange(&Other, {}, {Unit}));
+	TestTrue(TEXT("Both bags unchanged"), Bag.Items().Contains(Full) && Other.Items().Contains(Unit));
+	TestTrue(TEXT("Reward above limit retained"), Bag.Add(Registry->CreateItem(Light)) && Bag.Load().After > Bag.Load().Limit);
+	Hero->Progression.Attributes.Strength = 1;
+	TestTrue(TEXT("Loss of strength does not delete cargo"), Bag.Load().Current == int64(Heavy->Mass)+1);
+	TestTrue(TEXT("Unloading while over capacity"), Bag.Exchange(&Other, {Bag.Items().Last().Get()}, {}));
+	Heavy->Mass = -1;
+	TestFalse(TEXT("Invalid content"), Bag.Load().bValid);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFOLDTradeTest, "FOLD.Inventory.Exchange",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

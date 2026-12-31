@@ -129,7 +129,7 @@ bool AFOLDStation::Take(AFOLDCharacter& Actor, int32 Index, int32 Count)
 	// Input providers may have changed the container while evaluating the rule.
 	if (!IsValid(this) || !IsValid(&Actor) || !Goods.IsValidIndex(Index)
 		|| Goods[Index].Item != Entry.Item || Goods[Index].Amount != Entry.Amount) return false;
-	if (Count <= 0 || Count > Entry.Amount) return false;
+	if (Count <= 0 || Count > Entry.Amount || !Instance->Inventory->Adding(Entry.Item, Count).Allowed()) return false;
 	auto* Item = Registry->CreateItem(Entry.Item, Count);
 	if (!Item) return false;
 	if (!Instance->Inventory->Add(Item))

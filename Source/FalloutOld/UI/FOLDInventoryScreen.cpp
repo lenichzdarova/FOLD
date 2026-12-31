@@ -126,7 +126,9 @@ void UFOLDCharacterScreen::Inventory(AFOLDCharacter& Actor)
 	const auto Stats = Instance->ReadStats();
 	Append(Info,Actor.CharacterName(),Gold);
 	Append(Info,TEXT("Здоровье     ")+HealthText(Actor));
-	Append(Info,FString::Printf(TEXT("Броня %d     Грузоподъёмность %d"),FFOLDCombatPlan::ArmorClass(*Instance),Stats.CarryWeight));
+	const auto Load = Bag.Load();
+	Append(Info,TEXT("Вес  ")+Load.Summary(),Load.After > Load.Limit ? Red : Green);
+	Append(Info,FString::Printf(TEXT("Броня %d"),FFOLDCombatPlan::ArmorClass(*Instance)));
 	if (!Message.IsEmpty()) Append(Info,Message,Gold);
 	if (Item)
 	{
