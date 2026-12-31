@@ -103,11 +103,11 @@ bool FFOLDInteractionCompletionTest::RunTest(const FString& Parameters)
 	Actions->TrackInteraction(*Target, Inspect.Handle);
 	TestTrue(TEXT("Activation alone is not completion"), Actions->GetActiveID() == ID);
 	FAbilityEndedData End{nullptr, Other.Handle, false, false};
-	Actions->OnAbilityEnded(End);
+	Actions->OnAbilityEnded(End, ID);
 	TestTrue(TEXT("Unrelated completion ignored"), Actions->GetActiveID() == ID);
 	End.AbilitySpecHandle = Inspect.Handle;
 	End.bWasCancelled = true;
-	Actions->OnAbilityEnded(End);
+	Actions->OnAbilityEnded(End, ID);
 	TestFalse(TEXT("Cancellation closes the command"), Actions->GetActiveID().IsValid());
 	TestFalse(TEXT("Removed listener"), Target->OnAbilityEnded.IsBoundToObject(Actions));
 
@@ -115,7 +115,18 @@ bool FFOLDInteractionCompletionTest::RunTest(const FString& Parameters)
 	Actions->Active.ActionTag = FOLDTags::Inspect;
 	Actions->TrackInteraction(*Target, Inspect.Handle);
 	End.bWasCancelled = false;
-	Actions->OnAbilityEnded(End);
+	const auto Next = Actions->GetActiveID();
+	Actions->OnAbilityEnded(End, ID);
+	TestTrue(TEXT("Late callback cannot finish another use of the same handle"), Actions->GetActiveID() == Next);
+	Actions->OnAbilityEnded(End, Next);
+	Actions->OnAbilityEnded(End, Next);
+	TestTrue(TEXT("First client token"), Actions->Remember(ID));
+	TestFalse(TEXT("Duplicate token rejected"), Actions->Remember(ID));
+	FFOLDActionPreview View;
+	View.MoveAP = 2;
+	View.ActionAP = 3;
+	TestFalse(TEXT("Not enough AP after approach"), View.CanAfford(4));
+	TestTrue(TEXT("Exact budget"), View.CanAfford(5));
 	TestFalse(TEXT("Confirmed interaction does not restart approach"), Actions->GetActiveID().IsValid());
 	TestFalse(TEXT("Success also releases listener"), Target->OnAbilityEnded.IsBoundToObject(Actions));
 	return true;

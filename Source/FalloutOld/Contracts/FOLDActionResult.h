@@ -7,5 +7,5 @@ UENUM(BlueprintType)
 enum class EFOLDActionResult : uint8
 {
 	Success, Cancelled, NotReady, InvalidTarget, OutOfRange, NotEnoughActionPoints,
-	RequirementsNotMet, PathNotFound, Failed
+	RequirementsNotMet, PathNotFound, Failed, AttemptFailed
 };

@@ -53,7 +53,15 @@ bool FFOLDApproachTest::RunTest(const FString& Parameters)
 		return false;
 	};
 	TestFalse(TEXT("No usable side"), FOLDNavigation::FindApproach(Station, Feet, 80.f, Blocked, Point));
-	TestTrue(TEXT("Bounded search leaves the output intact"), Probes == 4 && Point == FVector(-30, 170, 2));
+	TestTrue(TEXT("Bounded search leaves the output intact"), Probes == 8 && Point == FVector(-30, 170, 2));
+	auto ClearOfWall = [](const FVector& Desired, FVector& Out)
+	{
+		Out = Desired;
+		return Desired.X < 300 && FMath::Abs(Desired.Y) < 100;
+	};
+	TestTrue(TEXT("Approach from the clinic past the wall jamb"),
+		FOLDNavigation::FindApproach(Gate, FVector(-114,342,0), 80.f, ClearOfWall, Point)
+		&& Point.Equals(FVector(257.5,75,0)));
 	return true;
 }
 

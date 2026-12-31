@@ -26,6 +26,23 @@ struct FFOLDActionRule
 	FFOLDConsequence Effect;
 };
 
+struct FALLOUTOLD_API FFOLDActionPreview
+{
+	EFOLDActionResult Result = EFOLDActionResult::NotReady;
+	FString Reason;
+	bool bApproach = false;
+	int32 MoveAP = 0;
+	int32 ActionAP = 0;
+	int32 Minutes = 0;
+	int32 UnitsConsumed = 0;
+
+	bool CanAfford(int32 Available) const
+	{
+		return MoveAP >= 0 && ActionAP >= 0 && int64(MoveAP) + ActionAP <= Available;
+	}
+	static FString Describe(EFOLDActionResult Result);
+};
+
 // The owning character is the instigator. For movement only Hit.Location is required.
 USTRUCT(BlueprintType)
 struct FALLOUTOLD_API FFOLDActionRequest
@@ -34,6 +51,27 @@ struct FALLOUTOLD_API FFOLDActionRequest
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
 	FGuid RequestID;
+
+	// Actor identity comes from Hit. Pin entity identities too, in case an avatar is rebound.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
+	FGuid PerformerID;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
+	FGuid TargetID;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
+	FGuid OwnerID;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
+	FGuid ItemID;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
+	int32 Quantity = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
+	EFOLDBodyPart Zone = EFOLDBodyPart::Torso;
+
+	bool bPlayerOrder = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Action")
 	FGameplayTag ActionTag;
@@ -77,6 +115,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Action")
 	EFOLDActionResult Evaluate(FFOLDActionRequest Request) const;
+	FFOLDActionPreview Preview(FFOLDActionRequest Request) const;
 
 	UPROPERTY(EditDefaultsOnly, Category="Action")
 	TMap<FGameplayTag, FFOLDActionRule> Rules;
@@ -96,10 +135,11 @@ protected:
 
 private:
 	friend class FFOLDInteractionCompletionTest;
-	EFOLDActionResult Prepare(FFOLDActionRequest& Request) const;
+	EFOLDActionResult Prepare(FFOLDActionRequest& Request, FFOLDActionPreview& View, bool bArrived = false) const;
+	bool Remember(FGuid ID);
 	void ApplyRule(FGameplayTag Action);
 	void HandleModeChanging();
-	void OnAbilityEnded(const FAbilityEndedData& Data);
+	void OnAbilityEnded(const FAbilityEndedData& Data, FGuid ID);
 	void StartInteraction();
 	void TrackInteraction(UAbilitySystemComponent& Executor, FGameplayAbilitySpecHandle Handle);
 	void Complete(EFOLDActionResult Result);
@@ -125,6 +165,7 @@ private:
 	UPROPERTY(Transient)
 	TArray<FFOLDActionRequest> Queue;
 
+	TArray<FGuid> RecentRequests;
 	FTimerHandle ImpactTimer;
 	FTimerHandle QueueTimer;
 	FGuid PreparedWeapon;

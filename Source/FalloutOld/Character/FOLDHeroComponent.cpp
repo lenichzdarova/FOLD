@@ -20,7 +20,9 @@ FGuid UFOLDHeroComponent::Submit(const FFOLDActionRequest& Request, bool bQueue)
 	if (!LocalPlayer.IsValid()) return {};
 	if (auto* Actions = GetOwner()->FindComponentByClass<UFOLDActionComponent>())
 	{
-		return bQueue ? Actions->Enqueue(Request) : Actions->Submit(Request);
+		auto Order = Request;
+		Order.bPlayerOrder = true;
+		return bQueue ? Actions->Enqueue(Order) : Actions->Submit(Order);
 	}
 	return {};
 }

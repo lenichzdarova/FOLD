@@ -17,6 +17,7 @@ public:
 	void Assign(APlayerController* Player, bool bKeepMove = false);
 	FGuid Submit(const FFOLDActionRequest& Request, bool bQueue = false);
 	void Cancel();
+	bool HasControl() const { return LocalPlayer.IsValid(); }
 	DECLARE_MULTICAST_DELEGATE_OneParam(FNotice, const FText&);
 	FNotice OnNotice;
 

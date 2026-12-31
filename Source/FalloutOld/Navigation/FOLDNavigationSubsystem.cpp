@@ -173,23 +173,44 @@ bool FOLDNavigation::FindApproach(const FBox& Bounds, const FVector& Feet, float
 {
 	if (!Bounds.IsValid || Feet.ContainsNaN() || !FMath::IsFinite(Offset) || Offset <= 0.f) return false;
 	const FVector Near = Bounds.GetClosestPointTo(Feet);
-	TArray<FVector, TInlineAllocator<4>> Candidates;
-	Candidates.Emplace(Bounds.Min.X - Offset, Near.Y, Near.Z);
-	Candidates.Emplace(Bounds.Max.X + Offset, Near.Y, Near.Z);
-	Candidates.Emplace(Near.X, Bounds.Min.Y - Offset, Near.Z);
-	Candidates.Emplace(Near.X, Bounds.Max.Y + Offset, Near.Z);
+	TArray<FVector, TInlineAllocator<8>> Candidates;
+	auto AddSides = [&](const FVector& Point)
+	{
+		Candidates.AddUnique(FVector(Bounds.Min.X - Offset, Point.Y, Near.Z));
+		Candidates.AddUnique(FVector(Bounds.Max.X + Offset, Point.Y, Near.Z));
+		Candidates.AddUnique(FVector(Point.X, Bounds.Min.Y - Offset, Near.Z));
+		Candidates.AddUnique(FVector(Point.X, Bounds.Max.Y + Offset, Near.Z));
+	};
+	AddSides(Near);
 	Candidates.Sort([&Feet](const FVector& A, const FVector& B)
 	{
 		return FVector::DistSquared2D(Feet, A) < FVector::DistSquared2D(Feet, B);
 	});
-	for (const FVector& Candidate : Candidates)
+	auto TrySides = [&](int32 First)
 	{
-		FVector Projected;
-		if (!Probe(Candidate, Projected)) continue;
-		Out = Projected;
-		return true;
+		for (int32 I = First; I < Candidates.Num(); ++I)
+		{
+			FVector Projected;
+			if (!Probe(Candidates[I], Projected)) continue;
+			Out = Projected;
+			return true;
+		}
+		return false;
+	};
+	if (TrySides(0)) return true;
+	// At an oblique angle the closest edge may touch the wall containing the door.
+	// Keep the same reach and projection checks on a second sample inside each face.
+	const int32 First = Candidates.Num();
+	AddSides((Near + Bounds.GetCenter()) * 0.5);
+	if (Candidates.Num() > First)
+	{
+		auto Extra = MakeArrayView(Candidates.GetData() + First, Candidates.Num() - First);
+		Extra.Sort([&Feet](const FVector& A, const FVector& B)
+		{
+			return FVector::DistSquared2D(Feet, A) < FVector::DistSquared2D(Feet, B);
+		});
 	}
-	return false;
+	return TrySides(First);
 }
 
 void UFOLDNavigationSubsystem::Initialize(FSubsystemCollectionBase& Collection)

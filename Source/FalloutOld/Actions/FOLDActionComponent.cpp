@@ -1,4 +1,6 @@
 #include "Actions/FOLDActionComponent.h"
+#include "Character/FOLDHeroComponent.h"
+#include "Entities/FOLDEntityProvider.h"
 #include "SaveGame/PersistentDataSubsystem.h"
 #include "Items/FOLDItem.h"
 #include "TimerManager.h"
@@ -48,10 +50,6 @@ void UFOLDActionComponent::HandleChangeInitState(UGameFrameworkComponentManager*
 		Modes->BeforeModeChange().AddUObject(this, &UFOLDActionComponent::HandleModeChanging);
 	}
 	AbilitySystem = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner(), true);
-	if (auto* ASC = AbilitySystem.Get())
-	{
-		EndListener = ASC->OnAbilityEnded.AddUObject(this, &UFOLDActionComponent::OnAbilityEnded);
-	}
 }
 
 bool UFOLDActionComponent::MeetsRule(FGameplayTag Action, FFOLDRuleScope& Scope) const
@@ -72,13 +70,52 @@ void UFOLDActionComponent::ApplyRule(FGameplayTag Action)
 
 EFOLDActionResult UFOLDActionComponent::Evaluate(FFOLDActionRequest Request) const
 {
-	return Prepare(Request);
+	return Preview(MoveTemp(Request)).Result;
 }
 
-EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) const
+FString FFOLDActionPreview::Describe(EFOLDActionResult Result)
+{
+	switch (Result)
+	{
+	case EFOLDActionResult::Success: return TEXT("Готово");
+	case EFOLDActionResult::AttemptFailed: return TEXT("Попытка не удалась");
+	case EFOLDActionResult::Cancelled: return TEXT("Действие отменено");
+	case EFOLDActionResult::NotReady: return TEXT("Сейчас действовать нельзя");
+	case EFOLDActionResult::InvalidTarget: return TEXT("Цель недоступна");
+	case EFOLDActionResult::OutOfRange: return TEXT("Слишком далеко или нет прямой видимости");
+	case EFOLDActionResult::NotEnoughActionPoints: return TEXT("Недостаточно ОД");
+	case EFOLDActionResult::PathNotFound: return TEXT("Нет пути к цели");
+	case EFOLDActionResult::RequirementsNotMet: return TEXT("Условия действия не выполнены");
+	default: return TEXT("Не удалось выполнить действие");
+	}
+}
+
+FFOLDActionPreview UFOLDActionComponent::Preview(FFOLDActionRequest Request) const
+{
+	FFOLDActionPreview View;
+	View.Result = Prepare(Request, View);
+	if (View.Reason.IsEmpty()) View.Reason = FFOLDActionPreview::Describe(View.Result);
+	return View;
+}
+
+static bool PinEntity(AActor* Actor, FGuid& ID)
+{
+	const auto* Entity = IsValid(Actor) ? IFOLDEntityProvider::Find(Actor) : nullptr;
+	if (!ID.IsValid() && Entity) ID = Entity->GetInstanceID();
+	return !ID.IsValid() || (Entity && Entity->GetInstanceID() == ID);
+}
+
+EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request, FFOLDActionPreview& View, bool bArrived) const
 {
 	auto* ASC = AbilitySystem.Get();
 	if (!ASC || bStopping || !HasReachedInitState(FOLDTags::GameplayReady)) return EFOLDActionResult::NotReady;
+	auto* GI = GetWorld()->GetGameInstance();
+	const auto* Travel = GI ? GI->GetSubsystem<ULevelTransitionSubsystem>() : nullptr;
+	const auto* Saves = GI ? GI->GetSubsystem<UPersistentDataSubsystem>() : nullptr;
+	const auto* Hero = GetOwner()->FindComponentByClass<UFOLDHeroComponent>();
+	if ((Travel && Travel->HasPendingTravel()) || (Saves && Saves->HasPendingLoad())
+		|| (Request.bPlayerOrder && (!Hero || !Hero->HasControl())) || !PinEntity(GetOwner(), Request.PerformerID))
+		return EFOLDActionResult::Cancelled;
 	const auto* Modes = GetWorld()->GetSubsystem<UFOLDPlayModeSubsystem>();
 	const auto* Encounter = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 	if (!Modes || Modes->IsApplyingMode() || !Encounter || !Encounter->CanAct(GetOwner())) return EFOLDActionResult::NotReady;
@@ -94,7 +131,13 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 		auto Scope = FFOLDRuleScope::ForActors(GetOwner(), nullptr);
 		if (!MeetsRule(Request.ActionTag, Scope)) return EFOLDActionResult::RequirementsNotMet;
 	}
-	if (bAttack) return Encounter->Preview(Cast<AFOLDCharacter>(GetOwner()), Cast<AFOLDCharacter>(Target), Request.Combat).Result;
+	if (!bMove && !PinEntity(Target, Request.TargetID)) return EFOLDActionResult::InvalidTarget;
+	if (bAttack)
+	{
+		const auto Attack = Encounter->Preview(Cast<AFOLDCharacter>(GetOwner()), Cast<AFOLDCharacter>(Target), Request.Combat);
+		View.ActionAP = Attack.Cost;
+		return Attack.Result;
+	}
 
 	bool bNeedsPath = bMove;
 	if (bMove)
@@ -120,6 +163,10 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 		bNeedsPath = !FOLDInteraction::InReach(Query, Choice->Range);
 	}
 
+	View.bApproach = bNeedsPath;
+	if (bArrived && bNeedsPath) return EFOLDActionResult::OutOfRange;
+	if (bArrived) return View.CanAfford(FFOLDCostPlan::AvailableActionPoints(*ASC))
+		? EFOLDActionResult::Success : EFOLDActionResult::NotEnoughActionPoints;
 	const auto* Spec = ASC->FindAbilitySpecFromClass(bMove ? UFOLDGameplayAbilityMove::StaticClass()
 		: UFOLDGameplayAbilityInteract::StaticClass());
 	if (!Spec || !Spec->Ability) return EFOLDActionResult::NotReady;
@@ -128,7 +175,7 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 		return Failures.HasTagExact(FOLDTags::CostAP)
 			? EFOLDActionResult::NotEnoughActionPoints : EFOLDActionResult::RequirementsNotMet;
 
-	if (bNeedsPath && Modes->IsInCombat() && !ActiveHandle.IsValid())
+	if (bNeedsPath && (!bMove || Modes->IsInCombat()) && !ActiveHandle.IsValid())
 	{
 		const auto* Pawn = Cast<APawn>(GetOwner());
 		auto* Controller = Pawn ? Cast<AAIController>(Pawn->GetController()) : nullptr;
@@ -137,9 +184,10 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request) con
 		FFOLDMovePlan Plan;
 		if (!Controller || !Nav || !Nav->PrepareMove(*Controller, Move, bMove ? 0.f : Request.Choice.Range, Plan))
 			return EFOLDActionResult::PathNotFound;
-		if (!FFOLDCostPlan(Plan.ActionPoints).CanAfford(*ASC)) return EFOLDActionResult::NotEnoughActionPoints;
+		View.MoveAP = Plan.ActionPoints;
 	}
-	return EFOLDActionResult::Success;
+	return View.CanAfford(FFOLDCostPlan::AvailableActionPoints(*ASC))
+		? EFOLDActionResult::Success : EFOLDActionResult::NotEnoughActionPoints;
 }
 
 void UFOLDActionComponent::CommitCombat()
@@ -148,7 +196,8 @@ void UFOLDActionComponent::CommitCombat()
 	if (!ID.IsValid() || Active.ActionTag != FOLDTags::Attack) return;
 	auto* Actor = CastChecked<AFOLDCharacter>(GetOwner());
 	auto Request = Active;
-	const auto Result = Prepare(Request);
+	FFOLDActionPreview View;
+	const auto Result = Prepare(Request, View);
 	if (Active.RequestID != ID) return;
 	Active = {};
 	const auto* Instance = Actor->CharacterExtension->GetCharacterInstance();
@@ -223,11 +272,23 @@ void UFOLDActionComponent::ContinueQueue()
 	Dispatch(MoveTemp(Request));
 }
 
+bool UFOLDActionComponent::Remember(FGuid ID)
+{
+	if (!ID.IsValid()) return true;
+	if (GetActiveID() == ID || RecentRequests.Contains(ID)
+		|| Queue.ContainsByPredicate([ID](const auto& Entry) { return Entry.RequestID == ID; })) return false;
+	// Only caller-supplied retry tokens need history. Movement orders normally have none.
+	if (RecentRequests.Num() >= 128) RecentRequests.RemoveAt(0, 1, EAllowShrinking::No);
+	RecentRequests.Add(ID);
+	return true;
+}
+
 FGuid UFOLDActionComponent::Enqueue(FFOLDActionRequest Request)
 {
 	if (bStopping || Queue.Num() >= QueueLimit) return {};
+	if (!Remember(Request.RequestID)) return {};
 	if (Queue.IsEmpty() && !GetActiveID().IsValid()) return Dispatch(MoveTemp(Request));
-	Request.RequestID = FGuid::NewGuid();
+	if (!Request.RequestID.IsValid()) Request.RequestID = FGuid::NewGuid();
 	const FGuid ID = Request.RequestID;
 	Queue.Add(MoveTemp(Request));
 	return ID;
@@ -235,6 +296,7 @@ FGuid UFOLDActionComponent::Enqueue(FFOLDActionRequest Request)
 
 FGuid UFOLDActionComponent::Submit(FFOLDActionRequest Request)
 {
+	if (!Remember(Request.RequestID)) return {};
 	FlushQueue();
 	return Dispatch(MoveTemp(Request));
 }
@@ -248,7 +310,8 @@ FGuid UFOLDActionComponent::Dispatch(FFOLDActionRequest Request)
 		return ID;
 	};
 	const uint64 BeforeEvaluation = SubmissionSerial;
-	const auto Result = Prepare(Request);
+	FFOLDActionPreview View;
+	const auto Result = Prepare(Request, View);
 	if (BeforeEvaluation != SubmissionSerial) return Finish(EFOLDActionResult::Cancelled);
 	if (Result != EFOLDActionResult::Success) return Finish(Result);
 	const uint64 Serial = ++SubmissionSerial;
@@ -256,7 +319,8 @@ FGuid UFOLDActionComponent::Dispatch(FFOLDActionRequest Request)
 	{
 		CancelActive();
 		if (Serial != SubmissionSerial || ActiveHandle.IsValid()) return Finish(EFOLDActionResult::Cancelled);
-		const auto Rechecked = Prepare(Request);
+		View = {};
+		const auto Rechecked = Prepare(Request, View);
 		if (Rechecked != EFOLDActionResult::Success) return Finish(Rechecked);
 	}
 	if (Serial != SubmissionSerial || !AbilitySystem.IsValid() || bStopping) return Finish(EFOLDActionResult::Cancelled);
@@ -300,6 +364,7 @@ FGuid UFOLDActionComponent::Dispatch(FFOLDActionRequest Request)
 	Request.RequestID = ID;
 	Active = MoveTemp(Request);
 	ActiveHandle = Handle;
+	EndListener = ASC->OnAbilityEnded.AddUObject(this, &ThisClass::OnAbilityEnded, ID);
 	bPathFailed = false;
 	if (!ASC->TriggerAbilityFromGameplayEvent(Handle, ASC->AbilityActorInfo.Get(), Event.EventTag, &Event, *ASC)
 		&& SubmissionSerial == Serial && Active.RequestID == ID)
@@ -314,9 +379,9 @@ void UFOLDActionComponent::MarkPathFailure(FGameplayAbilitySpecHandle Handle)
 	if (ActiveHandle == Handle) bPathFailed = true;
 }
 
-void UFOLDActionComponent::OnAbilityEnded(const FAbilityEndedData& Data)
+void UFOLDActionComponent::OnAbilityEnded(const FAbilityEndedData& Data, FGuid ID)
 {
-	if (!ActiveHandle.IsValid() || Data.AbilitySpecHandle != ActiveHandle) return;
+	if (!ID.IsValid() || Active.RequestID != ID || !ActiveHandle.IsValid() || Data.AbilitySpecHandle != ActiveHandle) return;
 	if (bPathFailed) Complete(EFOLDActionResult::PathNotFound);
 	else if (Data.bWasCancelled) Complete(EFOLDActionResult::Cancelled);
 	else if (Active.ActionTag == FOLDTags::MoveToLocation || !InteractionExecutor.IsExplicitlyNull())
@@ -327,29 +392,15 @@ void UFOLDActionComponent::OnAbilityEnded(const FAbilityEndedData& Data)
 void UFOLDActionComponent::StartInteraction()
 {
 	const uint64 Serial = SubmissionSerial;
-	const auto Selection = Active.Choice;
+	auto Request = Active;
+	FFOLDActionPreview View;
+	const auto Check = Prepare(Request, View, true);
+	if (Serial != SubmissionSerial || Active.RequestID != Request.RequestID) return;
+	if (Check != EFOLDActionResult::Success) return Complete(Check);
 	FFOLDInteractionQuery Query;
 	Query.Interactor = GetOwner();
-	Query.Hit = Active.Hit;
-	if (!IsValid(Query.Hit.GetActor()))
-	{
-		Complete(EFOLDActionResult::InvalidTarget);
-		return;
-	}
-
-	FFOLDInteractionOption Current;
-	const bool bResolved = FOLDInteraction::Resolve(Query, Selection, Current);
-	if (Serial != SubmissionSerial || !ActiveHandle.IsValid()) return;
-	if (!bResolved)
-	{
-		Complete(EFOLDActionResult::RequirementsNotMet);
-		return;
-	}
-	if (!FOLDInteraction::InReach(Query, Current.Range))
-	{
-		Complete(EFOLDActionResult::OutOfRange);
-		return;
-	}
+	Query.Hit = Request.Hit;
+	const auto& Current = Request.Choice;
 
 	// Activation can synchronously complete, cancel, or start a different command.
 	const bool bStarted = FOLDInteraction::ActivateResolved(Query, Current,
@@ -366,7 +417,7 @@ void UFOLDActionComponent::TrackInteraction(UAbilitySystemComponent& Executor, F
 	InteractionExecutor = &Executor;
 	if (&Executor == AbilitySystem.Get()) return;
 
-	ExecutorListener = Executor.OnAbilityEnded.AddUObject(this, &ThisClass::OnAbilityEnded);
+	ExecutorListener = Executor.OnAbilityEnded.AddUObject(this, &ThisClass::OnAbilityEnded, Active.RequestID);
 	ExecutorActor = Executor.GetOwner();
 	if (ExecutorActor.IsValid())
 	{
@@ -384,6 +435,9 @@ void UFOLDActionComponent::OnExecutorEndPlay(AActor* Actor, EEndPlayReason::Type
 
 void UFOLDActionComponent::Complete(EFOLDActionResult Result)
 {
+	if (!Active.RequestID.IsValid()) return;
+	if (auto* ASC = AbilitySystem.Get()) ASC->OnAbilityEnded.Remove(EndListener);
+	EndListener.Reset();
 	FFOLDActionRequest Finished = MoveTemp(Active);
 	Active = {};
 	ActiveHandle = FGameplayAbilitySpecHandle();
@@ -405,6 +459,11 @@ void UFOLDActionComponent::Complete(EFOLDActionResult Result)
 	if (Result == EFOLDActionResult::Success && IsValid(this)) ApplyRule(Finished.ActionTag);
 	UE_LOG(LogFOLDAction, Verbose, TEXT("%s %s result %d"), *Finished.RequestID.ToString(),
 		*Finished.ActionTag.ToString(), static_cast<int32>(Result));
+	if (Finished.bPlayerOrder && Finished.ActionTag != FOLDTags::MoveToLocation && Finished.ActionTag != FOLDTags::Inspect)
+	{
+		if (auto* Hero = GetOwner()->FindComponentByClass<UFOLDHeroComponent>())
+			Hero->OnNotice.Broadcast(FText::FromString(Finished.Choice.Label.ToString() + TEXT(" · ") + FFOLDActionPreview::Describe(Result)));
+	}
 	Notify(Finished.RequestID, Result);
 }
 
