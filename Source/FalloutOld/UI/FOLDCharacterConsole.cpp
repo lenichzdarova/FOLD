@@ -197,6 +197,7 @@ void UFOLDCharacterConsole::ActionFinished(FGuid ID, EFOLDActionResult Result)
 
 void UFOLDCharacterConsole::NativeDestruct()
 {
+	Recent.Reset();
 	UnbindSubject();
 	if (Selection.IsValid()) Selection->OnSelectionChanged.RemoveAll(this);
 	Selection.Reset();

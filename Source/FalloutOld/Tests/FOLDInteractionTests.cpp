@@ -26,7 +26,13 @@ bool FFOLDInteractionOrderTest::RunTest(const FString& Parameters)
 	Open.Priority = 100;
 	auto Duplicate = Open;
 	Duplicate.Priority = 10;
-	TArray<FFOLDInteractionOption> Options{Inspect, Duplicate, Open};
+	TArray<FFOLDInteractionOption> Options;
+	FOLDInteraction::SortAndDeduplicate(Options);
+	TestTrue(TEXT("No empty option"), Options.IsEmpty());
+	Options = {Open, Duplicate};
+	FOLDInteraction::SortAndDeduplicate(Options);
+	TestEqual(TEXT("One action one row"), Options.Num(), 1);
+	Options = {Inspect, Duplicate, Open};
 	FOLDInteraction::SortAndDeduplicate(Options);
 	if (!TestEqual(TEXT("One entry per tag"), Options.Num(), 2)) return false;
 	TestEqual(TEXT("Default uses highest priority"), Options[0].Priority, 100);

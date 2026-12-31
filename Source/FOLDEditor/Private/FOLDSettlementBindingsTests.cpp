@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Character/FOLDCharacterInstance.h"
+#include "Actions/FOLDTargetAction.h"
 #include "Core/FOLDGameplayTags.h"
 #include "Dialogue/FOLDDialogueDefinition.h"
 #include "Engine/Engine.h"
@@ -90,10 +91,19 @@ bool FFOLDSettlementBindings::RunTest(const FString& Parameters)
 			return Option.Action == FOLDTags::OpenDoor && !Option.Label.IsEmpty();
 		}), bCanOpen);
 	};
+	const auto* Rule = UFOLDTargetSettings::Find(Gate->BypassSkill);
+	if (!TestTrue(TEXT("Skilldex offers gate action"), Rule && Rule->Supports(const_cast<AFOLDGate*>(Gate)))) return false;
+	FFOLDActionRequest Order;
+	Order.ActionTag = Rule->Action;
+	Order.Hit = FHitResult(const_cast<AFOLDGate*>(Gate), nullptr, FVector::ZeroVector, FVector::UpVector);
+	FFOLDActionPreview View;
 	Check(34, false);
+	TestTrue(TEXT("34 rejected"), Rule->Check(*Avatar, Order, View) == EFOLDActionResult::RequirementsNotMet);
 	Check(35, true);
+	TestTrue(TEXT("35 admitted"), Rule->Check(*Avatar, Order, View) == EFOLDActionResult::Success);
 	if (!TestTrue(TEXT("Pick up gate key"), Hero->AddItem(Registry->CreateItem(Gate->Key)))) return false;
 	Check(34, true);
+	TestTrue(TEXT("Key does not raise skill"), Rule->Check(*Avatar, Order, View) == EFOLDActionResult::RequirementsNotMet);
 	TestTrue(TEXT("Remove key"), Hero->ConsumeItems(Gate->Key, 1));
 	Check(34, false);
 	return true;

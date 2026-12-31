@@ -3,6 +3,9 @@
 #include "UI/FOLDRetroCharacter.h"
 #include "Character/FOLDPerkCatalog.h"
 #include "GameplayActors/FOLDCharacterDefinition.h"
+#include "Actions/FOLDTargetAction.h"
+#include "PlayerController/FOLDInteractionPresenter.h"
+#include "GameFramework/PlayerController.h"
 #include "Core/FOLDPlayModeSubsystem.h"
 #include "Core/Misc/FOLDStatics.h"
 #include "Engine/GameInstance.h"
@@ -188,16 +191,26 @@ void UFOLDCharacterScreen::Skilldex(AFOLDCharacter& Actor)
 	C.Text(28,11,133,22,TEXT("НАВЫКИ"),14,Gold,true,HAlign_Center);
 	const auto Stats = Actor.CharacterExtension->GetCharacterInstance()->ReadStats();
 	auto Rows = PageList();
-	for (const auto& Pair : Stats.Skills)
+	for (const auto& Rule : GetDefault<UFOLDTargetSettings>()->Skills)
 	{
-		const auto Tag = Pair.Key;
-		Rows->AddSlot().Padding(0,3)[SNew(SBox).HeightOverride(60)[SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot()[Action(Line(Label(Tag.GetTagName()),10,Ivory,true),
-				[this,Tag]{ Skill=Tag; Navigate(EPage::Sheet); },TEXT("Показать в листе персонажа"))]
-			+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(84)
-				[Line(FString::Printf(TEXT("%d%%"),Pair.Value))]]]];
+		const auto Tag = Rule.Action;
+		const FString LabelText = FString::Printf(TEXT("%s   %d%%"), *Rule.Title, Stats.Skills.FindRef(Tag));
+		Rows->AddSlot().Padding(0,3)[SNew(SBox).HeightOverride(64)[Action(
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(52)[Image(Rule.Icon)]]
+			+ SHorizontalBox::Slot().VAlign(VAlign_Center)[Line(LabelText,10,Ivory,true)],
+			[this,Tag]
+			{
+				auto* PC = GetOwningPlayer();
+				if (auto* Presenter = PC ? PC->FindComponentByClass<UFOLDInteractionPresenter>() : nullptr)
+				{
+					FFOLDActionRequest Order;
+					Order.ActionTag = Tag;
+					DeactivateWidget();
+					Presenter->Aim(Order);
+				}
+			},TEXT("Выбрать цель"))]];
 	}
-	if (Stats.Skills.IsEmpty()) Append(Rows,TEXT("Нет навыков"));
 	C.Put(14,44,157,272,Rows);
 	C.RedKey(51,331,111,TEXT("ОТМЕНА"),[this]{ Back(); });
 	Display(C);

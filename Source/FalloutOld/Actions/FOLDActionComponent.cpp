@@ -1,4 +1,5 @@
 #include "Actions/FOLDActionComponent.h"
+#include "Actions/FOLDTargetAction.h"
 #include "Character/FOLDHeroComponent.h"
 #include "Entities/FOLDEntityProvider.h"
 #include "SaveGame/PersistentDataSubsystem.h"
@@ -152,15 +153,31 @@ EFOLDActionResult UFOLDActionComponent::Prepare(FFOLDActionRequest& Request, FFO
 		FFOLDInteractionQuery Query;
 		Query.Interactor = GetOwner();
 		Query.Hit = Request.Hit;
-		const auto Options = FOLDInteraction::Gather(Query);
-		const auto* Choice = Options.FindByPredicate([&Request](const FFOLDInteractionOption& Option)
+		if (const auto* Rule = UFOLDTargetSettings::Find(Request.ActionTag))
 		{
-			return Option.Action == Request.ActionTag &&
-				(!Request.Choice.Action.IsValid() || Request.Choice.Matches(Option));
-		});
-		if (!Choice) return EFOLDActionResult::RequirementsNotMet;
-		Request.Choice = *Choice;
-		bNeedsPath = !FOLDInteraction::InReach(Query, Choice->Range);
+			auto* Actor = Cast<AFOLDCharacter>(GetOwner());
+			auto Scope = FFOLDRuleScope::ForActors(GetOwner(), Target);
+			if (!Actor || !MeetsRule(Request.ActionTag, Scope) || (Modes->IsInCombat() && !Rule->bInCombat))
+				return EFOLDActionResult::RequirementsNotMet;
+			View.ActionAP = Modes->IsInCombat() ? Rule->AP : 0;
+			const auto Check = Rule->Check(*Actor, Request, View);
+			if (Check != EFOLDActionResult::Success) return Check;
+			Request.Choice.Action = Request.ActionTag;
+			Request.Choice.Range = Rule->Range;
+			Request.Choice.Label = FText::FromString(Rule->Title);
+		}
+		else
+		{
+			const auto Options = FOLDInteraction::Gather(Query);
+			const auto* Choice = Options.FindByPredicate([&Request](const FFOLDInteractionOption& Option)
+			{
+				return Option.Action == Request.ActionTag &&
+					(!Request.Choice.Action.IsValid() || Request.Choice.Matches(Option));
+			});
+			if (!Choice) return EFOLDActionResult::RequirementsNotMet;
+			Request.Choice = *Choice;
+		}
+		bNeedsPath = !FOLDInteraction::InReach(Query, Request.Choice.Range);
 	}
 
 	View.bApproach = bNeedsPath;
@@ -358,6 +375,7 @@ FGuid UFOLDActionComponent::Dispatch(FFOLDActionRequest Request)
 	{
 		auto* Selection = NewObject<UFOLDInteractionRequest>(this);
 		Selection->Selection = Request.Choice;
+		Selection->CommandID = ID;
 		Event.OptionalObject = Selection;
 	}
 	Event.TargetData.Add(new FGameplayAbilityTargetData_SingleTargetHit(Request.Hit));
@@ -397,6 +415,24 @@ void UFOLDActionComponent::StartInteraction()
 	const auto Check = Prepare(Request, View, true);
 	if (Serial != SubmissionSerial || Active.RequestID != Request.RequestID) return;
 	if (Check != EFOLDActionResult::Success) return Complete(Check);
+	if (const auto* Rule = UFOLDTargetSettings::Find(Request.ActionTag))
+	{
+		// Detach the approach before effects can broadcast and issue another order.
+		auto* ASC = AbilitySystem.Get();
+		ASC->OnAbilityEnded.Remove(EndListener);
+		EndListener.Reset();
+		ActiveHandle = FGameplayAbilitySpecHandle();
+		EFOLDActionResult Outcome = EFOLDActionResult::NotEnoughActionPoints;
+		auto CommitTarget = [&]()
+		{
+			Outcome = Rule->Apply(*CastChecked<AFOLDCharacter>(GetOwner()), Request, View);
+			return Outcome == EFOLDActionResult::Success || Outcome == EFOLDActionResult::AttemptFailed;
+		};
+		if (View.ActionAP == 0) CommitTarget();
+		else FFOLDCostPlan::TrySpendForAction(*ASC, View.ActionAP, CommitTarget);
+		if (Active.RequestID == Request.RequestID) Complete(Outcome);
+		return;
+	}
 	FFOLDInteractionQuery Query;
 	Query.Interactor = GetOwner();
 	Query.Hit = Request.Hit;

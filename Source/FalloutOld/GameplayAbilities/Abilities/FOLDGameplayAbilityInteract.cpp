@@ -22,6 +22,13 @@ bool UFOLDGameplayAbilityInteract::PrepareExecution(const FGameplayEventData* Ev
 	Query.Hit = *Hit;
 	if (const auto* Request = Cast<UFOLDInteractionRequest>(Event->OptionalObject.Get()))
 	{
+		if (Request->CommandID.IsValid())
+		{
+			const auto* Actions = Query.Interactor->FindComponentByClass<UFOLDActionComponent>();
+			if (!Actions || Actions->GetActiveID() != Request->CommandID) return false;
+			Selected = Request->Selection;
+			return true;
+		}
 		return FOLDInteraction::Resolve(Query, Request->Selection, Selected);
 	}
 	const auto Options = FOLDInteraction::Gather(Query);

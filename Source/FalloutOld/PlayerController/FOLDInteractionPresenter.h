@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Contracts/FOLDPlayMode.h"
-#include "Mechanics/Interaction/FOLDInteraction.h"
+#include "Actions/FOLDActionComponent.h"
 #include "FOLDInteractionPresenter.generated.h"
 
 class UFOLDInteractionPopup;
@@ -16,6 +16,15 @@ class FALLOUTOLD_API UFOLDInteractionPresenter : public UActorComponent
 public:
 	DECLARE_MULTICAST_DELEGATE_OneParam(FNotice, const FText&);
 	FNotice OnNotice;
+
+	DECLARE_MULTICAST_DELEGATE(FChanged);
+	FChanged OnTargetChanged;
+	void Aim(FFOLDActionRequest Order);
+	void StopAiming();
+	bool IsAiming() const { return Pending.ActionTag.IsValid(); }
+	bool UpdateAim(const FFOLDInteractionQuery& Query, FString& Hint);
+	const FFOLDActionRequest& Aimed() const { return Pending; }
+	const FFOLDActionPreview& Estimate() const { return EstimateView; }
 
 	void PrimaryAction();
 	void OpenMenu();
@@ -42,4 +51,8 @@ private:
 	TArray<FFOLDInteractionOption> Options;
 
 	TWeakObjectPtr<UFOLDInteractionPopup> Popup;
+
+	UPROPERTY(Transient)
+	FFOLDActionRequest Pending;
+	FFOLDActionPreview EstimateView;
 };

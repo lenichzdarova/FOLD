@@ -76,6 +76,7 @@ bool UFOLDSelectionComponent::Assign(AFOLDCharacter* Actor)
 	const bool bKeepMove = Previous && Hero && Combat && !Combat->HasEncounter()
 		&& Previous->Leader == Old->GetEntityInstance()->GetInstanceID()
 		&& !Previous->Members.Contains(Actor->GetEntityInstance()->GetInstanceID());
+	if (auto* Presenter = PC->FindComponentByClass<UFOLDInteractionPresenter>()) Presenter->StopAiming();
 	ClearSelection(bKeepMove);
 	if (IsValid(Hero))
 	{

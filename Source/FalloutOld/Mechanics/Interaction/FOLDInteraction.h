@@ -94,6 +94,7 @@ class FALLOUTOLD_API UFOLDInteractionRequest : public UObject
 public:
 	UPROPERTY()
 	FFOLDInteractionOption Selection;
+	FGuid CommandID;
 };
 
 namespace FOLDInteraction

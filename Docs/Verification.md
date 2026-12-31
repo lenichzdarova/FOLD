@@ -1,5 +1,11 @@
 # Проверка FOLD на Unreal Engine 5.8
 
+## M2.2 · #35 · 31.12.2026
+
+На базе e5e78ba. Активные навыки задаются в настройках цели. Skilldex, ПКМ и подсказка используют одну проверку. Импорт Retro с -UpdateActions добавил девять масок в DA_Retro, 165 текстур и 37 представлений в теме. Инкрементальные сборки Actions35 и Actions35b успешны. Прошли 5/5 Settlement.Access, Settlement.Bindings, Interaction.ChoiceOrder, UI.Context, UI.Retro.Theme и после исправления координат 3/3 Settlement.Bindings, UI.Context, UI.ScreenState.
+
+В изолированном PIE NAct35b из Base31b в 1920×1080 воспроизведены отмена наведения ПКМ, Skilldex → Взлом → ворота, повторная загрузка исходного слота и ПКМ → Взлом. Исправлена привязка меню к системному курсору. У клика (556,494) видны три строки, третья нажата в (672,690). Оба подхода открыли ворота, загрузка M2Context сохранила открытое состояние. Марк 32 ОЗ, 8 ОД, 3 пакета, T+0. Ввод синтезирован через Slate. Смену исполнителя и адаптивность проверяем в сквозной серии.
+
 ## M2.1 · #34 · 31.12.2026
 
 База `2c94f97`, UE 5.8.4. `--source-only` прошёл, две инкрементальные сборки Editor успешны. Automation `Actions34Tests` 6/6 (Interaction, Combat.Guards, Abilities.ActionPoints, Settlement.Bindings). После исправления `Actions34bTests` 2/2 (Navigation.Approach, Interaction.Completion). Проверены повторный callback при одинаковом дескрипторе, чужой дескриптор, повторный ID и граница ОД.

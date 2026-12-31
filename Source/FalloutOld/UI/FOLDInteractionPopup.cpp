@@ -9,6 +9,7 @@
 #include "Widgets/SNullWidget.h"
 #include "UI/FOLDRetroCanvas.h"
 #include "Core/FOLDGameplayTags.h"
+#include "Actions/FOLDTargetAction.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 
@@ -72,7 +73,8 @@ TSharedRef<SWidget> UFOLDInteractionPopup::BuildMenu()
 	for (int32 I=0; I<Rows.Num(); ++I)
 	{
 		const auto Tag = Commands.IsValidIndex(I) ? Commands[I] : FGameplayTag();
-		const FName Icon = Tag==FOLDTags::Attack ? TEXT("Fist") : Tag==FOLDTags::Trade ? TEXT("Coins") :
+		const auto* Rule = UFOLDTargetSettings::Find(Tag);
+		const FName Icon = Rule ? Rule->Icon : Tag==FOLDTags::Attack ? TEXT("Fist") : Tag==FOLDTags::Trade ? TEXT("Coins") :
 			Tag==FOLDTags::Talk ? TEXT("Radio") : Tag==FOLDTags::Inspect ? TEXT("Optics") :
 			Tag==FOLDTags::OpenDoor || Tag==FOLDTags::CloseDoor ? TEXT("DoorKey") :
 			Tag==FOLDTags::Loot || Tag==FOLDTags::PickUp ? TEXT("Pack") : TEXT("Unknown");

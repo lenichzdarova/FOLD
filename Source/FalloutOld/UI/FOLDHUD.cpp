@@ -1,4 +1,5 @@
 #include "UI/FOLDHUD.h"
+#include "UI/FOLDTargetBanner.h"
 #include "UI/FOLDPartyPanel.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Core/FOLDPlayModeSubsystem.h"
@@ -16,6 +17,7 @@
 #include "UI/FOLDPrimaryGameLayout.h"
 #include "PlayerController/FOLDNavigationPreview.h"
 #include "PlayerController/FOLDCursorComponent.h"
+#include "PlayerController/FOLDInteractionPresenter.h"
 
 void AFOLDHUD::DrawHUD()
 {
@@ -30,8 +32,23 @@ void AFOLDHUD::DrawHUD()
 		{
 			float W = 0.f;
 			float H = 0.f;
-			MouseX = FMath::Max(MouseX, Margin);
+			int32 Width, Height;
+			PlayerOwner->GetViewportSize(Width, Height);
+			const auto* Intent = PlayerOwner->FindComponentByClass<UFOLDInteractionPresenter>();
+			if (Intent && Intent->IsAiming() && Intent->Estimate().Result == EFOLDActionResult::Success)
+			{
+				const float R = 17.f * UWidgetLayoutLibrary::GetViewportScale(this);
+				const FLinearColor Color(.2f,1.f,.07f);
+				for (float DX : {-R,R})
+					for (float DY : {-R,R})
+					{
+						DrawLine(MouseX+DX,MouseY+DY,MouseX+DX*.55f,MouseY+DY,Color,2.f);
+						DrawLine(MouseX+DX,MouseY+DY,MouseX+DX,MouseY+DY*.55f,Color,2.f);
+					}
+			}
 			GetTextSize(Cursor->GetHint(), W, H, nullptr, 1.f);
+			MouseX = FMath::Clamp(MouseX,Margin,FMath::Max(Margin,Width-W-32.f));
+			MouseY = FMath::Clamp(MouseY,0.f,FMath::Max(0.f,Height-H-30.f));
 			DrawRect(FLinearColor(0.02f, 0.03f, 0.02f, 0.92f), MouseX + 14, MouseY + 18, W + 16, H + 10);
 			DrawText(Cursor->GetHint(), FLinearColor(0.72f, 0.95f, 0.47f), MouseX + 22, MouseY + 23);
 		}
@@ -84,6 +101,9 @@ void AFOLDHUD::StartUI(const UFOLDExperienceDefinition& Experience)
 		auto Panel = Extensions->RegisterExtensionAsWidgetForContext(FOLDTags::HUDParty,
 			PlayerOwner->GetLocalPlayer(), UFOLDPartyPanel::StaticClass(), -1);
 		if (Panel.IsValid()) WidgetHandles.Add(INDEX_NONE-1, Panel);
+		auto Banner = Extensions->RegisterExtensionAsWidgetForContext(FOLDTags::HUDNotices,
+			PlayerOwner->GetLocalPlayer(), UFOLDTargetBanner::StaticClass(), -1);
+		if (Banner.IsValid()) WidgetHandles.Add(INDEX_NONE-2, Banner);
 	}
 	Modes->OnModeChanged.AddUniqueDynamic(this, &ThisClass::OnModeChanged);
 	RefreshWidgets(Modes->GetMode());

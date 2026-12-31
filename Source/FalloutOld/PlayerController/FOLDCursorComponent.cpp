@@ -1,6 +1,7 @@
 #include "PlayerController/FOLDCursorComponent.h"
 
 #include "Character/FOLDHeroComponent.h"
+#include "PlayerController/FOLDInteractionPresenter.h"
 #include "Combat/FOLDCombatSubsystem.h"
 #include "GameplayActors/FOLDCharacter.h"
 #include "Core/FOLDGameplayTags.h"
@@ -88,6 +89,14 @@ void UFOLDCursorComponent::Refresh()
 	}
 	Focus.Interactor = Hero->GetOwner();
 	PC->GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), true, Focus.Hit);
+	auto* Presenter = PC->FindComponentByClass<UFOLDInteractionPresenter>();
+	if (Presenter && Presenter->IsAiming())
+	{
+		const bool bValid = Presenter->UpdateAim(Focus, Hint);
+		if (View) View->Highlight(bValid ? Focus.Hit.GetComponent() : nullptr);
+		SetIcon(bValid ? FOLDTags::Use.GetTag() : FOLDTags::DefaultCursor.GetTag());
+		return;
+	}
 	const auto* Combat = GetWorld()->GetSubsystem<UFOLDCombatSubsystem>();
 	if (Focus.Hit.GetActor() == Hero->GetOwner() && Combat && !Combat->HasEncounter())
 	{
